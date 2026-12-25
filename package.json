@@ -1,0 +1,32 @@
+{
+  "name": "toy-town",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Toy Town: uma cidade de brinquedos em 3D para jogar no iPhone.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "build:artefato": "tsc --noEmit && vite build --mode artefato",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "tipos": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "6.0.0",
+    "@fontsource/lilita-one": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

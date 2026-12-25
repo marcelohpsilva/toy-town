@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#8fd3f5}#c{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}</style></head><body><div id="c"></div>
+<script type="module">
+// Bancada de testes: anda o relógio na mão e fotografa a cena. Não entra no site publicado.
+import { Mundo } from '/src/cena/mundo.ts';
+import '@fontsource/lilita-one/latin-400.css';
+await document.fonts.load('60px "Lilita One"', 'AU! SUSTOS');
+const m = new Mundo(document.getElementById('c'));
+window.mundo = m;
+window.fotos = (tela, anim, tempos, o = {}) => {
+  if (o.margem) m.palco.margem = o.margem;
+  m.escolher(tela, anim); m.palhaco.reiniciar(); m.palco.moverCamera(0);
+  if (o.enquadro) m.palco.enquadrar(o.enquadro);
+  for (let i = 0; i < 90; i++) m.palco.moverCamera(1 / 30);
+  m.t = 0; m.avancar(0);
+  const saida = []; let t = 0; const passo = 1 / 60;
+  for (const alvo of tempos) {
+    while (t < alvo - 1e-6) { m.avancar(passo); t += passo; if (o.aCada) o.aCada(m, t); }
+    if (o.lado !== undefined) { m.palco.lado = o.lado; m.palco.moverCamera(0); }
+    m.desenhar(); saida.push(m.palco.ren.domElement.toDataURL('image/jpeg', .9));
+  }
+  return saida;
+};
+window.pronto = true;
+</script></body></html>

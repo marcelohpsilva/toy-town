@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toy Town</title>
+<meta name="description" content="Toy Town: uma cidade de brinquedos em 3D. Nesta primeira parte, a Bolinhas e o palhaço de mola.">
+<meta name="theme-color" content="#4aaeea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Toy Town">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icones/icone-192.png">
+<link rel="apple-touch-icon" href="./icones/icone-180.png">
+<style>
+/* O letreiro e o fundo aparecem antes de o jogo terminar de carregar. */
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#6bb13c}
+body{position:fixed;inset:0;font-family:"Nunito Variable",ui-rounded,system-ui,sans-serif;color:#1b2747;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#palco{position:fixed;inset:0;background:linear-gradient(#4aaeea,#b9e4f8 44%,#6bb13c 44%,#5fa335)}
+#letreiro{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + clamp(14px,4.2dvh,44px));margin:0;display:flex;justify-content:center;pointer-events:none;z-index:2}
+.cubos{--u:calc(min(86vw,350px,46dvh)/318);position:relative;width:calc(318*var(--u));height:calc(166*var(--u))}
+.cubos span{position:absolute;left:calc((var(--x) - 36)*var(--u));top:calc((var(--y) - 36)*var(--u));width:calc(72*var(--u));height:calc(80*var(--u))}
+.cubos svg{display:block;width:100%;height:100%;will-change:transform;transform-origin:50% 100%;animation:cair .62s cubic-bezier(.3,.05,.5,1) backwards;animation-delay:calc(var(--i)*70ms)}
+@keyframes cair{0%{transform:translateY(-420px) rotate(-18deg)}58%{transform:translateY(0) scale(1.1,.84)}74%{transform:translateY(-16px) rotate(3deg)}88%{transform:translateY(0) scale(1.04,.94)}100%{transform:none}}
+.jogando .cubos svg{animation:pular .5s cubic-bezier(.4,0,.9,.5) forwards;animation-delay:calc((6 - var(--i))*28ms)}
+@keyframes pular{0%{transform:none}22%{transform:translateY(8px) scale(1.1,.82)}100%{transform:translateY(-460px) rotate(40deg)}}
+@media (prefers-reduced-motion:reduce){.cubos svg{animation:none}.jogando #letreiro{display:none}}
+</style>
+</head>
+<body>
+<div id="palco"></div>
+<h1 id="letreiro" aria-label="Toy Town">
+<svg width="0" height="0" aria-hidden="true"><defs>
+<path id="lT" d="M6.3 20.8Q6.3 22 0.1 22Q-6.1 22 -6.1 20.8V-10.6H-13.6Q-14.7 -10.6 -15.1 -13.5Q-15.3 -14.9 -15.3 -16.3Q-15.3 -17.8 -15.1 -19.1Q-14.7 -22 -13.6 -22H13.6Q14.7 -22 15.1 -19.1Q15.3 -17.8 15.3 -16.3Q15.3 -14.9 15.1 -13.5Q14.7 -10.6 13.6 -10.6H6.3Z"/>
+<path id="lO" d="M0 22.8Q-8.9 22.8 -14.5 16.9Q-20.1 11.1 -20.1 -.1Q-20.1 -11.2 -14.5 -17Q-8.8 -22.7 .2 -22.7Q9.1 -22.7 14.6 -17.1Q20.1 -11.4 20.1 .1Q20.1 11.5 14.5 17.1Q8.9 22.8 0 22.8ZM0 -10.6Q-3 -10.6 -5.1 -7.8Q-7.2 -5 -7.2 0Q-7.2 5 -5.2 7.7Q-3.2 10.4 0 10.4Q3.2 10.4 5.2 7.7Q7.2 5 7.2 -.1Q7.2 -5.2 5.1 -7.9Q3 -10.6 0 -10.6Z"/>
+<path id="lY" d="M5.5 -19.8Q6.3 -21.9 13.5 -21.9Q15.3 -21.9 17.8 -21.7Q20.2 -21.4 20 -21.1L7.1 5V20.3Q7.1 21.3 3.6 21.8Q1.9 22 .2 22Q-1.5 22 -3.2 21.8Q-6.6 21.4 -6.6 20.3V5.4L-20 -20.9Q-20.3 -21.3 -17.5 -21.7Q-14.7 -22 -12.7 -22Q-5.1 -22 -4.3 -19.8L.3 -7Z"/>
+<path id="lW" d="M-24 -17.9Q-24.2 -18.5 -18.7 -18.5Q-12.6 -18.5 -12.5 -17.5L-9.9 4.7L-4.3 -17.8Q-4 -18.5 -.2 -18.5Q3.7 -18.5 3.9 -17.8L9.4 4.8L12.5 -17.6Q12.6 -18.2 14.9 -18.4Q17.2 -18.6 18.6 -18.6Q24.2 -18.6 24 -17.9L17.6 17.1Q17.4 17.9 14.6 18.2Q11.8 18.6 10.1 18.6Q3.6 18.6 3.2 17.1L-.3 2.6L-4.2 17.1Q-4.5 18 -7.9 18.4Q-9.7 18.6 -11.5 18.6L-14.9 18.4Q-18.4 18.1 -18.6 17.1Z"/>
+<path id="lN" d="M17.2 20.6Q17.2 21.9 11.3 21.9Q5.4 21.9 4.9 20.9L-5.6 1.4V20.9Q-5.6 22 -11.4 22Q-17.2 22 -17.2 20.9V-21.1Q-17.2 -22 -12.2 -22Q-10.3 -22 -7.7 -21.7Q-5.1 -21.3 -4.5 -20.4L5.5 -1.1V-20.7Q5.5 -21.9 11.3 -21.9Q17.2 -21.9 17.2 -20.7Z"/>
+<g id="cubo"><path d="M-33 -21a12 12 0 0 1 12 -12h42a12 12 0 0 1 12 12v48a12 12 0 0 1 -12 12h-42a12 12 0 0 1 -12 -12z" fill="#1b2747" stroke="#1b2747" stroke-width="5"/><rect x="-33" y="-33" width="66" height="66" rx="12" fill="currentColor"/><rect x="-25" y="-25" width="50" height="50" rx="6" fill="#fff8e7"/></g>
+</defs></svg>
+<div class="cubos" aria-hidden="true">
+<span style="--x:86;--y:38;--i:4;rotate:-5deg;color:#d7263d"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lT" fill="currentColor" transform="scale(.86)"/></svg></span>
+<span style="--x:161;--y:36;--i:5;rotate:3deg;color:#f0a800"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lO" fill="currentColor" transform="scale(.84)"/></svg></span>
+<span style="--x:236;--y:39;--i:6;rotate:-2deg;color:#2f62d9"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lY" fill="currentColor" transform="scale(.86)"/></svg></span>
+<span style="--x:45;--y:121;--i:0;rotate:3deg;color:#2c9a5b"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lT" fill="currentColor" transform="scale(.86)"/></svg></span>
+<span style="--x:121;--y:119;--i:2;rotate:-3deg;color:#7a3fc6"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lO" fill="currentColor" transform="scale(.84)"/></svg></span>
+<span style="--x:197;--y:120;--i:1;rotate:2deg;color:#d7263d"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lW" fill="currentColor" transform="scale(.9)"/></svg></span>
+<span style="--x:273;--y:121;--i:3;rotate:5deg;color:#f0a800"><svg viewBox="-36 -36 72 80"><use href="#cubo"/><use href="#lN" fill="currentColor" transform="scale(.86)"/></svg></span>
+</div>
+</h1>
+<div id="raiz"></div>
+<noscript><p style="position:fixed;inset:auto 24px 40px;text-align:center">O Toy Town precisa de JavaScript ligado para funcionar.</p></noscript>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

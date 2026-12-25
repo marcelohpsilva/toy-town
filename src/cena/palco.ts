@@ -1,0 +1,163 @@
+// Desenha a cena: câmera com o dedo, quadros por segundo e nitidez que se ajusta ao aparelho.
+import * as THREE from 'three';
+import { aproximar, limitar, misturar } from '../nucleo/matematica';
+
+export interface Enquadro {
+  /** Centro do que precisa aparecer e metade da largura e da altura. */
+  x: number; y: number; z: number; meiaLargura: number; meiaAltura: number;
+  /** Altura e lado de onde a câmera olha, em radianos. */
+  elevacao: number; lado?: number;
+}
+
+export interface Medida { qps: number; pior: number; ms: number; triangulos: number; chamadas: number; nitidez: number }
+
+export class Palco {
+  readonly ren: THREE.WebGLRenderer;
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.05, 90);
+  private alvo = new THREE.Vector3();
+  private atual = { x: 0, y: 1, z: 0, d: 6, el: 0.2 };
+  private enquadro: Enquadro = { x: 0, y: 1, z: 0, meiaLargura: 1.6, meiaAltura: 1.3, elevacao: 0.16 };
+  private lado = 0; private alto = 0; private zoom = 1;
+  private vLado = 0;
+  private dedos = new Map<number, { x: number; y: number }>();
+  private pinca = 0; private andou = 0; private desceu = 0;
+  /** Espaço ocupado pelos botões em cima e embaixo, em pixels. */
+  margem = { topo: 0, base: 0 };
+  girar = false;
+  distancia = 6;
+  private L = 1; private H = 1; private nitidez: number;
+  private quadros: number[] = [];
+  private lento = 0;
+  medida: Medida = { qps: 0, pior: 0, ms: 0, triangulos: 0, chamadas: 0, nitidez: 1 };
+  aoTocar: (x: number, y: number) => void = () => {};
+
+  constructor(readonly caixa: HTMLElement) {
+    this.ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.ren.shadowMap.enabled = true;
+    this.ren.shadowMap.type = THREE.PCFShadowMap;
+    this.nitidez = Math.min(devicePixelRatio || 1, 2);
+    const cv = this.ren.domElement;
+    cv.className = 'cena';
+    cv.setAttribute('aria-label', 'Cena em 3D. Arraste para girar, toque nos bonecos para eles reagirem.');
+    caixa.prepend(cv);
+    new ResizeObserver(() => this.medir()).observe(caixa);
+    this.medir();
+    this.ouvirDedos(cv);
+  }
+
+  private medir(): void {
+    this.L = this.caixa.clientWidth || 1;
+    this.H = this.caixa.clientHeight || 1;
+    this.ren.setPixelRatio(this.nitidez);
+    this.ren.setSize(this.L, this.H, false);
+    this.camera.aspect = this.L / this.H;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private ouvirDedos(cv: HTMLCanvasElement): void {
+    const meio = () => { const [a, b] = [...this.dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener('pointerdown', (e) => {
+      this.dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ }
+      if (this.dedos.size === 1) { this.andou = 0; this.desceu = performance.now(); }
+      if (this.dedos.size === 2) { this.pinca = meio(); this.andou = 99; }
+      this.vLado = 0;
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const d = this.dedos.get(e.pointerId);
+      if (!d) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      d.x = e.clientX; d.y = e.clientY;
+      if (this.dedos.size === 1) {
+        this.andou += Math.abs(dx) + Math.abs(dy);
+        if (this.andou < 6) return;
+        this.lado -= dx * 0.009; this.alto += dy * 0.006; this.vLado = -dx * 0.009;
+      } else if (this.dedos.size === 2) {
+        const m = meio();
+        if (this.pinca > 0) this.zoom = limitar(this.zoom * (this.pinca / m), 0.5, 1.7);
+        this.pinca = m;
+      }
+    });
+    const solta = (e: PointerEvent) => {
+      if (!this.dedos.delete(e.pointerId)) return;
+      if (e.type === 'pointerup' && this.andou < 8 && performance.now() - this.desceu < 450) this.aoTocar(e.clientX, e.clientY);
+    };
+    cv.addEventListener('pointerup', solta);
+    cv.addEventListener('pointercancel', solta);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = limitar(this.zoom * Math.exp(e.deltaY * 0.001), 0.5, 1.7); }, { passive: false });
+  }
+
+  enquadrar(e: Enquadro, voltar = true): void {
+    this.enquadro = e;
+    if (voltar) { this.lado = Math.atan2(Math.sin(this.lado), Math.cos(this.lado)); this.voltando = true; this.zoom = 1; }
+  }
+  private voltando = false;
+  /** Quanto a câmera acompanha quem está andando, em relação ao enquadramento. */
+  readonly passo = { x: 0, z: 0 };
+  /** Tremida curta da câmera, para o bóing grande. */
+  tremer(forca: number): void { this.tremor = forca; }
+  private tremor = 0;
+
+  moverCamera(dt: number): void {
+    const e = this.enquadro, util = Math.max(0.3, (this.H - this.margem.topo - this.margem.base) / this.H);
+    if (this.dedos.size) this.voltando = false;
+    if (this.voltando) {
+      const k = aproximar(6, dt);
+      this.lado *= 1 - k; this.alto *= 1 - k;
+      if (Math.abs(this.lado) < 0.002) this.voltando = false;
+    } else if (!this.dedos.size) {
+      this.lado += this.vLado; this.vLado *= Math.exp(-dt * 5);
+      if (this.girar) this.lado += dt * 0.5;
+    }
+    this.alto = limitar(this.alto, 0.03 - e.elevacao, 1.15 - e.elevacao);
+    const tv = Math.tan((this.camera.fov * Math.PI) / 360), th = tv * this.camera.aspect;
+    const d = Math.max(e.meiaLargura / th, e.meiaAltura / (tv * util)) * this.zoom, a = this.atual, k = dt ? aproximar(7, dt) : 1;
+    a.x = misturar(a.x, e.x + this.passo.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, e.z + this.passo.z, k); a.d = misturar(a.d, d, k); a.el = misturar(a.el, e.elevacao, k);
+    const el = a.el + this.alto, az = this.lado + (e.lado ?? 0);
+    this.distancia = a.d;
+    this.tremor *= Math.exp(-dt * 6);
+    const tr = this.tremor * a.d * 0.012, tt = performance.now();
+    this.camera.position.set(a.x + Math.sin(az) * Math.cos(el) * a.d + tr * Math.sin(tt * 0.071), Math.max(0.06, a.y + Math.sin(el) * a.d + tr * Math.cos(tt * 0.083)), a.z + Math.cos(az) * Math.cos(el) * a.d);
+    this.camera.lookAt(this.alvo.set(a.x, a.y, a.z));
+    // centraliza no espaço livre entre os botões
+    const desvio = (this.margem.base - this.margem.topo) / 2;
+    this.camera.setViewOffset(this.L, this.H, 0, desvio, this.L, this.H);
+    this.camera.updateMatrixWorld();
+  }
+
+  /** Conta os quadros e, se o aparelho não acompanhar, baixa um pouco a nitidez. */
+  contar(intervalo: number): void {
+    const q = this.quadros;
+    q.push(intervalo);
+    if (q.length > 90) q.shift();
+    if (q.length < 20) return;
+    const soma = q.reduce((s, v) => s + v, 0), ord = [...q].sort((a, b) => b - a), lentos = ord.slice(0, Math.max(1, Math.round(q.length * 0.05)));
+    this.medida.qps = (q.length * 1000) / soma;
+    this.medida.pior = 1000 / (lentos.reduce((s, v) => s + v, 0) / lentos.length);
+    this.medida.nitidez = this.nitidez;
+    if (this.teste) {
+      if (q.length < 60) return;
+      // se menos nitidez não deu mais quadros, o limite é do aparelho (modo de pouca energia): devolve a nitidez
+      if (this.medida.qps < this.teste.qps * 1.12) { this.limitado = true; this.nitidez = this.teste.nitidez; q.length = 0; this.medir(); }
+      this.teste = null;
+      return;
+    }
+    this.lento = this.medida.qps < 40 && !this.limitado ? this.lento + intervalo : 0;
+    if (this.lento > 2500 && this.nitidez > 1.3) { this.teste = { qps: this.medida.qps, nitidez: this.nitidez }; this.nitidez = Math.max(1.25, this.nitidez - 0.35); this.lento = 0; q.length = 0; this.medir(); }
+  }
+  private teste: { qps: number; nitidez: number } | null = null;
+  private limitado = false;
+
+  desenhar(cena: THREE.Scene): void {
+    const a = performance.now();
+    this.ren.render(cena, this.camera);
+    this.medida.ms = misturar(this.medida.ms || performance.now() - a, performance.now() - a, 0.1);
+    this.medida.triangulos = this.ren.info.render.triangles;
+    this.medida.chamadas = this.ren.info.render.calls;
+  }
+
+  /** Já houve quadros suficientes para o número valer? */
+  get medidaValida(): boolean { return this.quadros.length >= 60; }
+  /** Volta a contar do zero, por exemplo ao trocar de cena. */
+  zerarMedida(): void { this.quadros.length = 0; this.lento = 0; }
+}
