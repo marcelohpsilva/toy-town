@@ -30,6 +30,13 @@ export class Palco {
   private lento = 0;
   medida: Medida = { qps: 0, pior: 0, ms: 0, triangulos: 0, chamadas: 0, nitidez: 1 };
   aoTocar: (x: number, y: number) => void = () => {};
+  /** A cena pode ficar com o dedo. Aí ele arrasta coisas em vez de girar a câmera. */
+  aoPegar: (x: number, y: number) => boolean = () => false;
+  aoArrastar: (x: number, y: number) => void = () => {};
+  aoSoltar: (x: number, y: number) => void = () => {};
+  /** Quanto o dedo girou a câmera agora, em radianos. */
+  aoGirar: (radianos: number) => void = () => {};
+  private preso = -1;
 
   constructor(readonly caixa: HTMLElement) {
     this.ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -57,6 +64,8 @@ export class Palco {
   private ouvirDedos(cv: HTMLCanvasElement): void {
     const meio = () => { const [a, b] = [...this.dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     cv.addEventListener('pointerdown', (e) => {
+      if (this.preso < 0 && !this.dedos.size && this.aoPegar(e.clientX, e.clientY)) this.preso = e.pointerId;
+      if (this.preso >= 0) { try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ } this.vLado = 0; this.andou = 0; this.desceu = performance.now(); return; }
       this.dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ }
       if (this.dedos.size === 1) { this.andou = 0; this.desceu = performance.now(); }
@@ -64,6 +73,7 @@ export class Palco {
       this.vLado = 0;
     });
     cv.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.preso) { this.andou += Math.abs(e.movementX) + Math.abs(e.movementY); this.aoArrastar(e.clientX, e.clientY); return; }
       const d = this.dedos.get(e.pointerId);
       if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -71,7 +81,7 @@ export class Palco {
       if (this.dedos.size === 1) {
         this.andou += Math.abs(dx) + Math.abs(dy);
         if (this.andou < 6) return;
-        this.lado -= dx * 0.009; this.alto += dy * 0.006; this.vLado = -dx * 0.009;
+        this.lado -= dx * 0.009; this.alto += dy * 0.006; this.vLado = -dx * 0.009; this.aoGirar(dx * 0.009);
       } else if (this.dedos.size === 2) {
         const m = meio();
         if (this.pinca > 0) this.zoom = limitar(this.zoom * (this.pinca / m), 0.5, 1.7);
@@ -79,6 +89,7 @@ export class Palco {
       }
     });
     const solta = (e: PointerEvent) => {
+      if (e.pointerId === this.preso) { this.preso = -1; this.aoSoltar(e.clientX, e.clientY); return; }
       if (!this.dedos.delete(e.pointerId)) return;
       if (e.type === 'pointerup' && this.andou < 8 && performance.now() - this.desceu < 450) this.aoTocar(e.clientX, e.clientY);
     };

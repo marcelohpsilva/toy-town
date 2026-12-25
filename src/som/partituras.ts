@@ -1,9 +1,12 @@
 // Partituras: que som toca em que instante de cada animação. Os tempos vêm das próprias animações.
 import { ENCONTRO as E } from '../cena/encontro';
 import { PASSADA } from '../bonecos/bolinhas/modelo';
+import { ANDA, CARIMBADAS, CARIMBO, CHAMA, MULTA, PARA_DE_DANCAR, PILHA, RADIO, RAIVA, REV, carimbaVidro } from '../bonecos/robo/tempos';
+import { ABRACO, BOCEJO, COCHILO, PENA, QUEIXA, RONCO, SONAMBULO, TONTO_URSO, VARRE } from '../bonecos/urso/tempos';
 import { AGARRA, BATE1, BATE2, BATIDA, BOING, CORDA, ESPIA, LANCES, PARADA, PASSOS, QUEDAS, RECOLHE, SAI, SAIDA, SOLTA, VOLTA1, VOLTA2, voltasDaCorda } from '../bonecos/palhaco/animacoes';
 import type { Anim, Tela } from '../cena/mundo';
 import { TAU } from '../nucleo/matematica';
+import { sacudida } from './fala';
 import { CAIXINHA } from './musica';
 import type { NomeSom } from './receitas';
 
@@ -15,6 +18,8 @@ export interface Evento {
   abafado?: boolean;
   /** Corta (false) ou devolve (true) a bandinha. */
   musica?: boolean;
+  /** A bandinha perde a força e para, como fita no fim da pilha. Em segundos. */
+  derrete?: number;
   /** Cala sons que ainda estão tocando. */
   cala?: NomeSom[];
   /** Treme a câmera. */
@@ -33,7 +38,8 @@ function galope(de: number, ate: number, vol: (t: number) => number): Evento[] {
   return saida;
 }
 
-type Partitura = (volta: number) => Evento[];
+/** `volta` conta as repetições seguidas; `vez`, todas as vezes que a animação já apareceu. */
+type Partitura = (volta: number, vez: number) => Evento[];
 
 const palhaco: Partial<Record<Anim, Partitura>> = {
   surpresa: () => [s(0, 'tampaAbre', 0.9), s(0, 'boingGrande', 1, { treme: 1.6 }), s(0.06, 'tada', 1.1), { t: 1.6, musica: true }],
@@ -133,6 +139,86 @@ const bolinhas: Partial<Record<Anim, Partitura>> = {
   ],
 };
 
+const urso: Partial<Record<Anim, Partitura>> = {
+  parado: (_, vez) => {
+    if (vez % 2) {
+      const R = BOCEJO;
+      return [
+        s(R.abre - 0.02, 'urBocejo'), s(R.engole - 0.31, 'fup', 1.05), { t: R.engole - 0.01, cala: ['urBocejo'], musica: false },
+        // mastiga o pompom sem saber o que é
+        ...R.mastiga.map((q) => s(q, 'urNhom')), s(R.olha + 0.05, 'urHum', 1.1, { abafado: true }),
+        ...R.puxa.flatMap((q, i) => [s(q, 'esticaPano', 1, { tom: 3 * i }), s(q + 0.02, 'urForca', 0.9, { abafado: true, tom: 2 * i })]),
+        s(R.solta, 'plop', 1.1), s(R.solta + 0.08, 'urAcordou', 0.7), s(R.bate, 'tapinha', 1.4), s(R.bate + 0.02, 'fuic', 0.55, { tom: 4 }),
+        s(R.tosse, 'urForca', 0.7, { tom: 5 }), s(R.tosse + 0.05, 'fumf', 0.35, { tom: 5 }), { t: R.tosse + 0.6, musica: true },
+        s(R.outro, 'urBocejo', 0.55, { tom: -1, abafado: true }), s(R.tapa, 'tapinha', 0.8),
+      ];
+    }
+    const R = COCHILO;
+    return [
+      s(R.roncos[0], 'ronco', 0.95), s(R.acorda - 0.04, 'ploc', 0.8, { cala: ['ronco'] }), s(R.acorda, 'urAcordou', 0.9), s(R.disfarca + 0.2, 'urTudoBem', 0.9),
+      s(R.tomba + 0.3, 'rosna', 0.7), s(R.roncos[1], 'ronco'), s(R.roncos[2], 'ronco', 1.05),
+      // a bolha estoura. Ele percebe o ângulo, e ninguém respira
+      s(R.ploc, 'ploc', 1.1, { cala: ['ronco'], musica: false }), s(R.chao, 'fumf', 1.1, { treme: 1 }), s(R.chao + 0.04, 'fuic', 0.6), s(R.roncos[3] + 0.12, 'ronco', 0.9),
+      { t: R.levanta, cala: ['ronco'] }, s(R.levanta, 'chocalho', 1), s(R.levanta + 0.7, 'urHum', 0.6), { t: R.levanta + 0.6, musica: true },
+    ];
+  },
+  andando: () => {
+    const R = SONAMBULO;
+    return [
+      ...[0.05, 1.95, 3.85, 5.75].map((q, i) => s(q, 'ronco', 0.8 + 0.06 * i)),
+      ...repetir(5, (i) => s(R.sai + (i + 1) * R.D - 0.05, 'passoFofo', 1, { tom: i % 2 ? -3 : 0 })),
+      s(R.tomba + 0.1, 'rosna', 0.75), s(R.chao, 'fumf', 1.05, { treme: 0.9 }),
+      // deitado, as pernas não ficaram sabendo
+      ...repetir(8, (i) => [s(R.chao + 0.3 + i * R.D * 0.92, 'varrida', 0.45, { tom: i % 2 ? -4 : -1 }), s(R.chao + 0.45 + i * R.D * 0.92, 'passoFofo', 0.6)]),
+      { t: R.para, musica: false, cala: ['varrida', 'passoFofo'] }, s(R.ultimo + 0.3, 'passoFofo', 1.5, { tom: 3 }), s(R.para + 0.35, 'ronco', 0.7),
+      s(R.coca, 'cocaPano', 1), s(R.coca + 0.15, 'urSonho', 0.9), s(R.levanta, 'chocalho', 1), { t: R.levanta + 0.4, musica: true },
+    ];
+  },
+  trabalhando: () => {
+    const R = VARRE;
+    return [
+      s(0.05, 'surge', 0.9), ...R.golpes.map((q, i) => s(q + 0.18, 'varrida', 1 - 0.16 * i, { tom: -i })), s(R.golpes[1] + 0.35, 'urSonho', 0.7), s(R.golpes[3] - 0.5, 'urBocejo', 0.35, { tom: 1 }),
+      s(R.encosta - 0.05, 'urContente', 0.7), ...R.roncos.map((q, i) => s(q, 'ronco', 0.9 + 0.15 * i)),
+      // o apito do ronco devolve o monte inteiro
+      s(R.sopra, 'folhasVoam', 1.1), s(8.9, 'ronco', 0.8), s(R.escorrega, 'esticaPano', 0.45, { tom: 4 }), s(R.toc, 'vassouraCai', 1.1, { treme: 0.4, musica: false }),
+      { t: R.abre, cala: ['ronco'] }, s(R.abre + 0.05, 'ploc', 0.7), s(R.olha + 0.05, 'urUe', 1),
+      s(R.chao, 'fumf', 1.15, { treme: 1.1 }), s(R.chao + 0.03, 'fuic', 0.7), s(R.chao + 0.12, 'ronco', 0.8), { t: R.levanta, cala: ['ronco'] }, s(R.levanta, 'chocalho', 0.9), { t: R.levanta + 0.5, musica: true },
+    ];
+  },
+  reclamando: () => {
+    const R = QUEIXA;
+    return [
+      s(R.peito + 0.1, 'urAcordou', 0.9, { tom: -2 }), s(R.bocejo - 0.02, 'urBocejo', 1.05), s(R.tapa, 'tapinha', 1.3, { cala: ['urBocejo'] }),
+      // cada sacudida do dedo é uma sílaba, e a corda vai acabando
+      s(R.denovo, 'urQueixa', 1.05), ...[1, 3, 5].map((k) => s(R.denovo + sacudida(k), 'passoFofo', 1.5 - 0.15 * k, { treme: 0.15 })),
+      { t: R.para, musica: false }, s(R.ronco, 'ronco', 0.95), s(R.encosta, 'ploc', 1, { cala: ['ronco'] }), s(R.lembra, 'urAcordou', 1),
+      // bravo com o quê, mesmo?
+      s(R.esquece + 0.05, 'urUe', 0.95), s(R.tudobem + 0.1, 'urTudoBem', 1.05), s(R.tudobem + 0.62, 'fuic', 0.5, { tom: -2 }), { t: R.tudobem + 0.7, musica: true },
+    ];
+  },
+  piada: (_, vez) => {
+    const R = PENA;
+    return [
+      s(R.boanoite, 'urOi', 0.95), s(R.cai, 'rosna', 0.8), s(R.chao, 'fumf', 0.95, { treme: 0.7 }), ...R.roncos.map((q, i) => s(q, 'ronco', 0.85 + 0.12 * i)),
+      s(R.entra - 0.18, 'fup', 0.5, { tom: 9, musica: false }), s(R.entra, 'ploc', 0.7, { cala: ['ronco'] }),
+      ...R.ah.map((q, i) => s(q, 'urAh', 0.75 + 0.2 * i, { tom: [0, 2, 5][i] })), s(R.alarme + 0.12, 'urTudoBem', 0.85),
+      s(R.tchum, 'tchum', 1.15, { treme: 2.6 }), s(R.volta - 0.42, 'chapeuCai', 0.75, { tom: -3 }), s(R.chao2, 'fumf', 1.3, { treme: 1.8 }), s(R.chao2 + 0.03, 'fuic', 1), s(R.chao2 + 0.1, 'chocalho', 0.45),
+      // a pena volta. O espirro também, quando a cena já acabou
+      s(R.percebe + 0.15, 'urAh', 0.9), ...(vez % 2 ? [] : [s(15.1, 'tchum', 0.4, { depois: 1.1, tom: 3, abafado: true })]), { t: 15.15, musica: true },
+    ];
+  },
+  abraco: () => {
+    const R = ABRACO;
+    return [
+      s(R.olha, 'urTudoBem', 1, { musica: false }), s(R.abre, 'urOi', 0.7), s(R.vai + 0.08, 'passoFofo', 1.2), s(R.vai + 0.3, 'passoFofo', 1.3, { tom: -2 }),
+      s(R.gruda, 'abracaVidro', 1.1, { treme: 1.3 }), s(R.gruda + 0.25, 'urContente', 1), ...R.tapinhas.flatMap((q, i) => [s(q + 0.1, 'tapinha', 1.2, { tom: i }), s(q + 0.1, 'vidroToc', 0.22, { tom: -5 })]),
+      s(R.dorme, 'ronco', 0.95), s(R.desce[0] + 0.03, 'escorrega', 0.9), s(R.desce[1], 'escorrega', 1, { tom: -3 }), { t: R.some, cala: ['ronco'] },
+      s(R.fumf, 'fumf', 1.1, { treme: 0.6 }), s(R.fumf + 0.05, 'fuic', 0.5), s(R.ronco, 'ronco', 0.8), { t: R.ronco + 1.2, musica: true },
+    ];
+  },
+  tonto: () => [s(0, 'tontura', 0.9), ...repetir(4, (i) => s(0.3 + i * 0.6, 'passoFofo', 1.1, { tom: [0, -3, 2, -2][i] })), s(TONTO_URSO.senta + 0.22, 'fumf', 0.9), s(TONTO_URSO.senta + 0.26, 'fuic', 0.6), s(TONTO_URSO.dorme, 'ronco', 0.9)],
+  guarda: () => repetir(3, (i) => s(i * RONCO, 'ronco', 0.9)),
+};
 const juntos: Partial<Record<Anim, Partitura>> = {
   parado: palhaco.parado,
   encontro: () => [
@@ -157,7 +243,87 @@ const juntos: Partial<Record<Anim, Partitura>> = {
   ],
 };
 
-const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, juntos };
+const robo: Partial<Record<Anim, Partitura>> = {
+  parado: (_, vez) => vez % 2 ? [
+    // a antena pega uma música e só ela toca
+    s(RADIO.chia, 'chiadoDeRadio', 1, { musica: false }), ...repetir(3, (i) => s(RADIO.chia + 0.25 + i * 0.27, 'botao', 1.2, { tom: i * 2 })),
+    s(RADIO.toca, 'radinho', 1.05), ...repetir(RADIO.passos, (i) => s(RADIO.toca + i * RADIO.batida + 0.02, i % 2 ? 'servo' : 'passoLata', i % 2 ? 0.7 : 0.55, { tom: i % 4 })),
+    { t: PARA_DE_DANCAR, cala: ['radinho'] }, s(PARA_DE_DANCAR, 'botao', 1.5, { tom: -5 }),
+    // silêncio: ele percebe que tem plateia
+    s(RADIO.olha + 0.02, 'servo', 0.8, { tom: 5 }), s(RADIO.abaixa, 'servo', 0.9, { tom: -4 }), s(RADIO.abaixa + 0.32, 'garra', 1), s(RADIO.solta, 'antena', 1.1), s(RADIO.solta + 0.12, 'bipMomento', 0.8),
+    // o pé não parou
+    ...repetir(2, (i) => s(RADIO.pe + (i + 1) * RADIO.batida, 'passoLata', 0.75, { tom: 2 })), s(RADIO.fim, 'bipBravo', 0.55, { tom: 5 }), { t: 10.9, musica: true },
+  ] : [
+    s(REV.ola - 0.05, 'servo', 0.9), s(REV.ola + 0.28, 'bipOi'), ...repetir(3, (i) => s(REV.ola + 0.3 + i * 0.3, 'garra', 0.8, { tom: i })),
+    s(REV.desce, 'servo', 1, { tom: -5 }), s(REV.trava - 0.02, 'trava', 1, { treme: 0.5, musica: false }),
+    ...REV.puxa.flatMap((q, i) => [s(q, 'servo', 1.2, { tom: 3 + 3 * i }), s(q + 0.33, 'costas', 0.7, { tom: -4 })]),
+    s(REV.olha, 'servo', 0.7, { tom: 6 }), s(REV.olha + 0.42, 'bipDuvida', 0.75),
+    s(REV.maos, 'garra', 1.1), ...REV.estala.map((q, i) => s(q, 'costas', 0.85 + 0.08 * i, { tom: 1.5 * i, treme: 0.12 })),
+    s(REV.passa, 'antena', 1, { tom: -5 }), s(REV.passa + 0.06, 'bipSusto', 0.9), s(REV.firma, 'lata', 0.9, { tom: -3 }),
+    ...repetir(3, (i) => s(REV.orelha + i * 0.3, 'botao', 1.4, { tom: 2 * i })), s(REV.orelha + 0.75, 'bipMomento', 0.85), { t: 10.4, musica: true },
+  ],
+  andando: () => [
+    s(0.05, 'surge', 1),
+    ...repetir(4, (i) => s(ANDA.sai + (i + 0.82) * ANDA.D, 'passoLata', 0.95, { tom: i % 2 ? -3 : 0 })), s(ANDA.sai + 0.1, 'bipOi', 0.6),
+    // anda contra o bloco sem entender por que o quintal parou de passar
+    s(ANDA.bate, 'toco', 1.1, { treme: 0.5 }), s(ANDA.bate + 0.03, 'lata', 0.7),
+    ...repetir(ANDA.insiste, (i) => [s(ANDA.bate + (i + 0.82) * ANDA.D, 'passoLata', 0.8, { tom: i % 2 ? -2 : 1 }), s(ANDA.bate + (i + 0.35) * ANDA.D, 'toco', 0.4, { tom: 3 + i })]),
+    s(ANDA.bate + 1.0, 'bipDuvida', 0.9), { t: ANDA.para, musica: false },
+    s(ANDA.ve, 'servo', 0.9, { tom: 2 }), s(ANDA.ve + 0.33, 'bipSusto', 1.05),
+    s(ANDA.curva - 0.2, 'bipDesculpa', 0.8), { t: ANDA.testa, cala: ['bipDesculpa'] }, s(ANDA.testa, 'testada', 1.1, { treme: 1.1 }),
+    s(ANDA.gira - 0.12, 'trava', 0.75), s(ANDA.gira, 'giroDeLata', 1),
+    s(ANDA.fim + 0.08, 'tontura', 0.8), ...repetir(4, (i) => s(ANDA.volta + (i + 0.82) * 0.425, 'passoLata', 0.85, { tom: [-4, 2, -2, 3][i] })),
+    ...repetir(4, (i) => s(ANDA.meia + i * 0.15, 'costas', 0.5, { tom: 3 })), s(ANDA.meia + 0.72, 'bipMomento', 0.8), { t: ANDA.meia + 0.8, musica: true },
+  ],
+  trabalhando: (_, vez) => [
+    s(0.05, 'surge', 1, { tom: -4 }),
+    ...CARIMBADAS.flatMap((q, i) => [s(q, 'carimbada', 0.85 + 0.3 * Math.min(1, i / 14), { tom: Math.min(7, i * 0.45), ...(i > 9 ? { treme: 0.12 } : {}) }), ...(i < 5 ? [s(q + 0.18, 'servo', 0.5, { tom: 2 + i })] : [])]),
+    s(CARIMBADAS[1] + 0.12, 'bipContente', 0.8), { t: 5.1, musica: false }, s(5.4, 'bipSusto', 1), s(6.35, 'bipSusto', 1.1, { tom: 3 }),
+    ...CARIMBO.solto.map((q, i) => s(q, i === 1 ? 'toco' : 'carimbada', 1.2, { tom: -3 + 3 * i, treme: 0.4 })), s(CARIMBO.solto[2] + 0.14, 'servo', 1.2, { tom: 7 }),
+    s(CARIMBO.testa, 'testada', 0.6, { tom: 4, treme: 0.8 }), s(CARIMBO.testa, 'carimbada', 1.3),
+    // um segundo inteiro com o carimbo no olho
+    s(CARIMBO.tira, 'desgruda', 1.2), s(CARIMBO.tira + 0.74, 'bipContente', 1.05), { t: CARIMBO.tira + 1.2, musica: true },
+    ...(carimbaVidro(vez) ? [s(CARIMBO.vidro - 0.34, 'servo', 1.2, { tom: 5 }), s(CARIMBO.vidro, 'vidroToc', 0.9), s(CARIMBO.vidro, 'carimbada', 1.4, { treme: 0.9 }), s(CARIMBO.vidro + 0.4, 'bipOi', 0.9)] : []),
+  ],
+  reclamando: () => [
+    s(RAIVA.fala, 'bipReclama', 1.05), s(RAIVA.um, 'garra', 0.9), s(RAIVA.dois, 'garra', 0.9, { tom: 3 }), ...repetir(4, (i) => s(RAIVA.tres + 0.1 + i * 0.11, 'garra', 0.5, { tom: 5 })),
+    s(RAIVA.vapor1, 'vapor', 1), s(RAIVA.vapor1 + 0.12, 'bipSusto', 0.6, { musica: false }), { t: RAIVA.tapa1, cala: ['vapor'] }, s(RAIVA.tapa1, 'lata', 0.8, { tom: 4 }),
+    s(RAIVA.vapor2, 'vapor', 1.05, { tom: 2 }), { t: RAIVA.tapa2, cala: ['vapor'] }, s(RAIVA.tapa2, 'lata', 0.85, { tom: 6 }),
+    s(RAIVA.chia, 'chaleira', 1), ...repetir(7, (i) => s(RAIVA.chia + 0.7 + i * 0.18, 'lata', 0.16 + 0.07 * i, { tom: 7 + i })),
+    s(RAIVA.estoura, 'tampaVoa', 1.1, { treme: 1.6 }), s(RAIVA.estoura + 0.12, 'bipSuspiro', 0.8), s(RAIVA.tampa, 'tampaRoda', 0.9),
+    // paz, dignidade e silêncio
+    s(RAIVA.pum1, 'pumDeLata', 0.75), s(RAIVA.viu, 'servo', 0.6, { tom: 6 }),
+    s(RAIVA.curva - 0.08, 'bipDesculpa', 0.95), { t: RAIVA.pum2, cala: ['bipDesculpa'] }, s(RAIVA.pum2, 'pumDeLata', 1.2, { tom: -3, treme: 0.5 }),
+    s(RAIVA.disfarca + 0.15, 'bipMomento', 0.75, { tom: 5 }), s(RAIVA.disfarca + 0.75, 'bipMomento', 0.6, { tom: 7 }), { t: RAIVA.disfarca + 1.3, musica: true },
+  ],
+  piada: () => [
+    s(PILHA.fala, 'bipDerrete', 1.05), s(PILHA.fala - 0.2, 'servo', 0.8), s(1.15, 'bipFraco', 0.6), s(1.9, 'bipFraco', 0.6),
+    // a pilha leva a voz dele e a música do quintal junto
+    { t: PILHA.cai, derrete: 1.9 }, s(PILHA.cai + 0.5, 'servo', 0.6, { tom: -7 }), s(PILHA.morre - 0.02, 'apaga', 1.1, { cala: ['bipDerrete'] }),
+    // escuro e silêncio
+    s(PILHA.mexe, 'servo', 0.6, { tom: -3 }), ...PILHA.bate.map((q) => s(q, 'lata', 0.75, { tom: 5 })), s(PILHA.abre, 'portinha', 1),
+    ...PILHA.rola.map((q, i) => s(q, 'pilhaRola', 1, { tom: i })), s(PILHA.fecha, 'portinha', 1, { tom: -2 }),
+    s(PILHA.tapa, 'lata', 1.3, { tom: -4, treme: 0.9 }), s(PILHA.tapa + 0.02, 'liga', 1), s(PILHA.tapa + 0.35, 'bipRapido', 1), ...repetir(12, (i) => s(PILHA.tapa + 0.35 + i * 0.17, 'passoLata', 0.55, { tom: 4 + (i % 3) })),
+    s(PILHA.foge, 'pilhaPula', 1.05, { cala: ['bipRapido', 'passoLata'], treme: 0.5 }), s(PILHA.foge + 0.02, 'apaga', 0.9, { tom: 3 }),
+    s(PILHA.tomba + 0.1, 'servo', 0.35, { tom: -9 }), s(PILHA.blem, 'tomboDeLata', 1.1, { treme: 2.2 }),
+    s(PILHA.bip, 'bipFraco', 1), s(PILHA.bip + 0.42, 'bipFraco', 0.9, { tom: -1 }), ...PILHA.estica.map((q, i) => s(q, 'servo', 0.55 - 0.1 * i, { tom: -5 - 2 * i })), s(PILHA.apaga, 'bipFraco', 0.75, { tom: -5 }), { t: 16.95, musica: true },
+  ],
+  multa: () => [
+    s(0.02, 'bipBravo', 1, { musica: false }), s(MULTA.espera, 'servo', 0.8), s(MULTA.espera + 0.1, 'bipMomento', 1),
+    ...repetir(15, (i) => s(MULTA.imprime + (i * (MULTA.fim - MULTA.imprime)) / 15, 'impressora', 0.95)),
+    s(MULTA.fim + 0.1, 'garra', 1), s(MULTA.rasga - 0.04, 'rasga', 1.1), s(MULTA.rasga + 0.22, 'servo', 1, { tom: 4 }),
+    s(MULTA.vidro, 'tapaNoVidro', 1.15, { treme: 1.5 }), s(MULTA.vidro + 0.45, 'bipContente', 0.6, { tom: -3 }),
+    s(MULTA.espia, 'servo', 0.8), s(MULTA.espia + 0.45, 'bipDuvida', 0.9), s(MULTA.volta, 'servo', 0.7, { tom: -3 }), { t: MULTA.volta + 0.4, musica: true },
+  ],
+  chamando: () => [
+    s(0.2, 'servo', 0.7), s(0.62, 'servo', 0.7, { tom: -4 }), ...CHAMA.toques.map((q, i) => s(q, 'vidroToc', i < 3 ? 0.95 : 1.15, { tom: i % 2 })), s(2.42, 'bipDuvida', 1),
+    s(CHAMA.relogio, 'servo', 0.6), ...repetir(3, (i) => s(CHAMA.relogio + 0.2 + i * 0.31, 'botao', 1.2, { tom: -2 })), s(5.2, 'bipBravo', 0.8),
+    s(CHAMA.desiste, 'bipSuspiro', 1), s(CHAMA.desiste + 0.05, 'vapor', 0.6, { tom: -3 }),
+  ],
+  tonto: () => [s(0, 'tontura', 1), ...repetir(5, (i) => s(0.25 + i * 0.5, 'passoLata', 0.7, { tom: [0, -4, 3, -2, 1][i] })), s(3.12, 'bipBravo', 0.9)],
+};
+
+const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos };
 
 /** Eventos de uma volta da animação, em ordem. */
-export const partitura = (tela: Tela, anim: Anim, volta = 0): Evento[] => (TODAS[tela][anim]?.(volta) ?? []).sort((a, b) => a.t - b.t);
+export const partitura = (tela: Tela, anim: Anim, volta = 0, vez = volta): Evento[] => (TODAS[tela][anim]?.(volta, vez) ?? []).sort((a, b) => a.t - b.t);

@@ -77,8 +77,10 @@ export class Quintal {
     const n = 1700, g = new THREE.InstancedMesh(new THREE.ConeGeometry(0.022, 0.15, 3), material('#ffffff', 1), n), o = new THREE.Object3D(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
       // mais folhas perto do centro, sem pisar no palco dos bonecos
-      const a = R() * TAU, r = i < 420 ? 0.62 + 1.6 * R() : 1.1 + 9.4 * R();
-      o.position.set(Math.cos(a) * r, 0.05, Math.sin(a) * r);
+      const a = R() * TAU, r = i < 420 ? 0.62 + 1.6 * R() : 1.1 + 9.4 * R(), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      // na frente do palco a grama abre mais: é onde as coisas caem e rolam
+      const abre = z > -0.35 && (x / 1.02) ** 2 + (z / 0.8) ** 2 < 1 ? 1 / Math.sqrt((x / 1.02) ** 2 + (z / 0.8) ** 2) : 1;
+      o.position.set(x * abre, 0.05, z * abre);
       o.rotation.set((R() - 0.5) * 0.7, R() * 6, (R() - 0.5) * 0.7);
       o.scale.setScalar((i < 420 ? 0.4 : 0.6) + R() * (i < 420 ? 0.35 : 0.8));
       o.updateMatrix();

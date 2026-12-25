@@ -19,7 +19,11 @@ export interface Silaba {
   raspa?: number;
 }
 
-export type TipoFala = 'risada' | 'risadinha' | 'resmungo' | 'hunf' | 'suspiro' | 'grito' | 'ue' | 'cantarola' | 'tada' | 'opa' | 'ai' | 'dica' | 'panico' | 'soluco';
+/** Bipes do robô: mesma ideia, mas em notas de uma escala, porque ele faz questão de ser educado. */
+export type FalaDoRobo = 'bipOi' | 'bipDuvida' | 'bipSusto' | 'bipDesculpa' | 'bipDiscurso' | 'bipDerrete' | 'bipReclama' | 'bipRapido' | 'bipContente' | 'bipBravo' | 'bipMomento' | 'bipSuspiro';
+/** O urso fala devagar, com metade da boca, e às vezes não termina. */
+export type FalaDoUrso = 'urOi' | 'urHum' | 'urAcordou' | 'urBocejo' | 'urQueixa' | 'urTudoBem' | 'urAh' | 'urNhom' | 'urContente' | 'urUe' | 'urForca' | 'urSonho' | 'urRisada';
+export type TipoFala = FalaDoRobo | FalaDoUrso | 'risada' | 'risadinha' | 'resmungo' | 'hunf' | 'suspiro' | 'grito' | 'ue' | 'cantarola' | 'tada' | 'opa' | 'ai' | 'dica' | 'panico' | 'soluco';
 export interface Fala { tipo: TipoFala; dur: number; silabas: Silaba[] }
 
 const ABERTURA: Record<Vogal, [number, number]> = {
@@ -42,8 +46,93 @@ export const RISADA = { base: 290, alto: 750, passo: 0.142, cheio: 0.86, sopro: 
 
 const escolher = <T>(R: () => number, l: readonly T[]): T => l[Math.min(l.length - 1, Math.floor(R() * l.length))];
 
+/** Fita com a pilha no fim: até `de` anda normal, depois arrasta até quase parar em `ate`. Diz a velocidade em cada instante. */
+export const FITA = { de: 1.95, ate: 3.95 };
+export const velocidadeDaFita = (t: number): number => { const u = limitar((t - FITA.de) / (FITA.ate - FITA.de), 0, 1); return Math.max(0.05, (1 - u) ** 1.35); };
+
+const PENTA = [0, 2, 4, 7, 9];
+/** Bipes por grau da escala: 0 é o dó, 5 é o dó de cima. */
+function biparFala(tipo: FalaDoRobo, R: () => number): Fala {
+  const s: Silaba[] = [], base = 440 * 2 ** (Math.floor(R() * 4) / 12), nota = (g: number) => base * 2 ** ((12 * Math.floor(g / 5) + PENTA[((g % 5) + 5) % 5]) / 12);
+  let t = 0.01;
+  const cons: Consoante[] = ['b', 'p', 'd', 't', 'b', 'g'], vog: Vogal[] = ['i', 'é', 'ó', 'u', 'a', 'ê'];
+  const bip = (g: number, d: number, forca = 0.8, mais: Partial<Silaba> = {}) => { const f = nota(g); s.push({ t, d: d * 0.86, c: escolher(R, cons), v: escolher(R, vog), f0: f, f1: f, forca, ...mais }); t += d; };
+  const frase = (gs: readonly number[], d: number, ultima = 2.2, mais: Partial<Silaba> = {}) => gs.forEach((g, i) => bip(g, d * (i === gs.length - 1 ? ultima : 1), 0.72 + 0.2 * (i % 2 ? 0 : 1), mais));
+  const pausa = (d: number) => { t += d; };
+  switch (tipo) {
+    case 'bipOi': frase(escolher(R, [[0, 2, 5], [2, 0, 4], [0, 4, 2, 5], [4, 2, 6], [0, 0, 5]] as const), 0.1); break;
+    case 'bipDuvida': frase(escolher(R, [[2], [0, 2], [2, 1]] as const), 0.1, 1); { const f = nota(3); s.push({ t, d: 0.09, c: 'b', v: 'i', f0: f, f1: f, forca: 0.8 }, { t: t + 0.09, d: 0.15, c: '', v: 'i', f0: nota(6), f1: nota(6), forca: 0.85 }); t += 0.27; } break;
+    case 'bipSusto': bip(8, 0.055, 1, { c: 'p', v: 'i' }); bip(5 + Math.floor(R() * 3), 0.055, 0.9, { v: 'i' }); bip(9, 0.12, 1, { c: 'p', v: 'i' }); break;
+    case 'bipDesculpa': frase([5, 4, 3], 0.095, 1.5); pausa(0.05); frase([4, 3, 2], 0.095, 1.5); pausa(0.05); frase(escolher(R, [[2, 1, 0], [1, 2, 0], [2, 0, 0]] as const), 0.105, 2.6); break;
+    case 'bipMomento': frase(escolher(R, [[2, 2, 4, 2], [2, 4, 4, 2], [4, 2, 2, 4]] as const), 0.082, 2.4); break;
+    case 'bipBravo': bip(-5, 0.1, 0.9, { raspa: 0.8, v: 'u', c: 'g' }); bip(-6, 0.3, 1, { raspa: 1, v: 'ô', c: 'b' }); break;
+    case 'bipSuspiro': for (let i = 0; i < 9; i++) bip(5 - i, 0.07 + 0.012 * i, 0.8 - 0.05 * i, { c: i ? '' : 'h', v: i < 4 ? 'a' : 'u', sopro: 0.25 }); break;
+    case 'bipContente': [0, 2, 4, 5].forEach((g) => bip(g, 0.075, 0.8)); bip(7, 0.46, 1, { v: 'a', c: 't', tremor: 0.02, vel: 9 }); break;
+    case 'bipReclama': {
+      // conta as queixas: cada uma um pouco mais alta, mais rápida e mais rouca
+      [0.02, 0.4, 1.0, 1.62].forEach((quando, k) => { t = Math.max(t, quando); const n = [3, 5, 6, 7][k], sobe = [1, 2, 4, 6][k]; for (let i = 0; i < n; i++) bip(sobe + [0, 2, 1, 3, 2, 4, 1][(i + Math.floor(R() * 3)) % 7], [0.11, 0.1, 0.088, 0.075][k] * (i === n - 1 ? 1.5 : 1), 0.7 + 0.08 * k, { raspa: k * 0.2 }); });
+      break;
+    }
+    case 'bipRapido': { const n = 30; for (let i = 0; i < n; i++) bip(5 + Math.floor(R() * 8), 0.082, 0.7 + 0.3 * R()); break; }
+    case 'bipDiscurso': case 'bipDerrete':
+      // discurso solene: frases que sobem um degrau e descansam na última nota
+      frase([0, 0, 2], 0.15, 2.1); pausa(0.08); frase([4, 4, 2, 5], 0.14, 2.0); pausa(0.08); frase([5, 4, 5, 7, 6], 0.13, 2.2); pausa(0.06); frase([5, 4, 2, 4, 2, 1, 0], 0.14, 2.6);
+      break;
+  }
+  return { tipo, dur: t, silabas: s };
+}
+
+/** A queixa do urso anda no ritmo do dedo dele, que balança cada vez mais devagar: devolve o instante de cada meia sacudida. */
+export const RITMO_DA_QUEIXA = { dura: 2.75, pressa: 15 };
+export const sacudida = (k: number): number => { const { dura: T, pressa } = RITMO_DA_QUEIXA; return T * (1 - Math.sqrt(Math.max(0, 1 - (k * Math.PI) / (pressa * T)))); };
+function falaDoUrso(tipo: FalaDoUrso, R: () => number): Fala {
+  const s: Silaba[] = [], v = (a: number) => 1 + (R() * 2 - 1) * a, k = v(0.07);
+  let t = 0.01;
+  const diz = (d: number, c: Consoante, vog: Vogal, f0: number, f1: number, forca = 0.8, mais: Partial<Silaba> = {}, resta = 0) => { s.push({ t, d, c, v: vog, f0: f0 * k, f1: f1 * k, forca, ...mais }); t += d + resta; };
+  const grunhe: Consoante[] = ['b', 'm', 'g', 'b', 'n', 'v', 'd', 'l'], vog: Vogal[] = ['ô', 'ó', 'u', 'a', 'ô', 'ê'];
+  switch (tipo) {
+    case 'urOi': diz(0.2, '', 'ô', 142, 158, 0.75); diz(0.5, 'b', 'ó', 172, 112, 0.85, { v2: 'u', tremor: 0.02, vel: 5 }); break;
+    case 'urHum': diz(0.5, 'h', 'm', 118, 176 * v(0.1), 0.75); break;
+    case 'urAcordou': diz(0.17, 'h', 'ã', 262, 205, 1); t += 0.04; diz(0.12, 'g', 'ó', 190, 178, 0.8); diz(0.2, 'b', 'ó', 198, 150, 0.85, { v2: 'u' }); break;
+    case 'urBocejo': {
+      // sobe abrindo, treme lá em cima e desmonta
+      const alto = 236 * v(0.09);
+      diz(0.62, 'h', 'ô', 122, alto * 0.94, 0.7, { v2: 'a', sopro: 0.35 }); diz(0.66, '', 'a', alto * 0.95, alto * 0.86, 1, { v2: 'ó', sopro: 0.2, tremor: 0.03, vel: 5.5 }); diz(0.56, '', 'ó', alto * 0.85, 92, 0.8, { v2: 'u', sopro: 0.45 });
+      break;
+    }
+    case 'urQueixa':
+      // uma sílaba por sacudida de dedo: começa bravo e a corda acaba
+      for (let i = 0; i < 13; i++) {
+        const de = sacudida(i), ate = Math.min(RITMO_DA_QUEIXA.dura, sacudida(i + 1)), w = de / RITMO_DA_QUEIXA.dura, d = Math.min(0.62, ate - de), f = (i % 4 === 3 ? 196 : 172) * (1 - 0.42 * w) * v(0.06);
+        s.push({ t: 0.01 + de, d: d * 0.95, c: i > 10 ? 'm' : escolher(R, grunhe), v: escolher(R, vog), v2: w > 0.5 ? 'u' : undefined, f0: f * 1.05 * k, f1: f * (0.95 - 0.16 * w) * k, forca: 0.95 - 0.5 * w, raspa: 0.45 * (1 - w), sopro: 0.7 * w * w });
+        t = 0.01 + de + d;
+      }
+      break;
+    case 'urTudoBem': diz(0.17, '', 'm', 150, 138, 0.7, {}, 0.05); diz(0.36, 'h', 'm', 132, 172, 0.75); if (R() < 0.6) { t += 0.08; diz(0.32, 'b', 'ó', 150, 116, 0.55, { v2: 'm', sopro: 0.3 }); } break;
+    case 'urAh': diz(0.5, 'h', 'ã', 150, 232 * v(0.06), 0.9, { v2: 'a', sopro: 0.55, tremor: 0.03, vel: 12 }); break;
+    case 'urNhom': diz(0.16, 'nh', 'ó', 128 * v(0.12), 150, 0.75, { v2: 'm' }); diz(0.14, 'm', 'm', 140, 112, 0.5); break;
+    case 'urContente': diz(0.42, 'h', 'm', 138, 188 * v(0.06), 0.8); diz(0.72, '', 'm', 188, 118, 0.85, { v2: 'ó', tremor: 0.02, vel: 5 }); break;
+    case 'urUe': diz(0.2, '', 'u', 124, 134, 0.7); diz(0.4, '', 'é', 136, 226 * v(0.08), 0.8, { v2: 'ê' }); break;
+    case 'urForca': diz(0.42, 'g', 'm', 168, 236 * v(0.08), 0.9, { raspa: 0.8, tremor: 0.07, vel: 24 }); break;
+    case 'urSonho': { const n = 3 + Math.floor(R() * 2); for (let i = 0; i < n; i++) diz((0.17 + 0.1 * R()) * (i === n - 1 ? 1.7 : 1), escolher(R, grunhe), escolher(R, vog), 128 * v(0.12), 104 * v(0.1), 0.5, { sopro: 0.5, v2: i === n - 1 ? 'm' : undefined }, 0.05 * R()); break; }
+    case 'urRisada': { const n = 4 + Math.floor(R() * 2); for (let i = 0; i < n; i++) diz(0.115, 'h', i % 2 ? 'ô' : 'ó', (214 - 13 * i) * v(0.05), (150 - 9 * i), 0.9 - 0.08 * i, { sopro: 0.3 }, 0.045); break; }
+  }
+  return { tipo, dur: t, silabas: s };
+}
+
 /** Monta uma fala nova. A mesma semente dá sempre a mesma fala. */
 export function planejarFala(tipo: TipoFala, semente: number): Fala {
+  if (tipo.startsWith('bip')) {
+    const f = biparFala(tipo as FalaDoRobo, sorteio(semente * 7919 + tipo.length * 257 + tipo.charCodeAt(4)));
+    if (tipo !== 'bipDerrete') return f;
+    // estica as sílabas pela velocidade da fita, para a boca acompanhar a voz derretendo
+    const passou: number[] = [];
+    for (let i = 0, x = 0; i < 480; i++) { passou.push(x); x += velocidadeDaFita(i / 100) / 100; }
+    const real = (x: number) => { const i = passou.findIndex((v) => v >= x); return (i < 0 ? passou.length : i) / 100; };
+    const silabas = f.silabas.map((k) => { const t = real(k.t); return { ...k, t, d: real(k.t + k.d) - t }; }).filter((k) => k.t < FITA.ate);
+    return { tipo, dur: FITA.ate + 0.1, silabas };
+  }
+  if (tipo.startsWith('ur')) return falaDoUrso(tipo as FalaDoUrso, sorteio(semente * 7919 + tipo.length * 193 + tipo.charCodeAt(3) * 7));
   const R = sorteio(semente * 7919 + tipo.length * 131 + 17), s: Silaba[] = [];
   const v = (a: number) => 1 + (R() * 2 - 1) * a; // pequena variação
   let t = 0.01;

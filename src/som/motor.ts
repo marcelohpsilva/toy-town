@@ -172,6 +172,24 @@ export class Motor {
     this.musicaG = g;
     this.fonteMusica = f;
   }
+  /** Fita com a pilha no fim: a bandinha desacelera, desafina e para. */
+  derreterMusica(seg: number): void {
+    const c = this.ctx, f = this.fonteMusica, g = this.musicaG;
+    this.querMusica = false;
+    if (!c || !f || !g) return;
+    const t = c.currentTime;
+    f.playbackRate.setValueAtTime(1, t);
+    f.playbackRate.linearRampToValueAtTime(0.62, t + seg * 0.45);
+    f.playbackRate.linearRampToValueAtTime(0.06, t + seg);
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.setValueAtTime(g.gain.value, t + seg * 0.75);
+    g.gain.linearRampToValueAtTime(0, t + seg);
+    f.stop(t + seg + 0.05);
+    setTimeout(() => g.disconnect(), (seg + 0.2) * 1000);
+    this.musicaG = null;
+    this.fonteMusica = null;
+  }
   private fonteMusica: AudioBufferSourceNode | null = null;
   get tocandoMusica(): boolean { return !!this.musicaG; }
 

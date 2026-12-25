@@ -4,12 +4,12 @@ import { misturar, sorteio, suave, TAU } from '../nucleo/matematica';
 import { Filtro, TAXA, acabar, bater, chiado, estalo, filtrar, juntar, oscilar, passarPelaMola, polir, realcar, saturar, silencio, somar, type Curva, type Onda } from './dsp';
 import { TIMBRES, falarCom } from './voz';
 
-type Sorte = () => number;
-const sorte = (semente: number, sal: number): Sorte => sorteio(semente * 6133 + sal * 101 + 3);
-const varia = (R: Sorte, a: number) => 1 + (R() * 2 - 1) * a;
-const semitons = (n: number) => 2 ** (n / 12);
+export type Sorte = () => number;
+export const sorte = (semente: number, sal: number): Sorte => sorteio(semente * 6133 + sal * 101 + 3);
+export const varia = (R: Sorte, a: number) => 1 + (R() * 2 - 1) * a;
+export const semitons = (n: number) => 2 ** (n / 12);
 /** Passa por pontos (tempo, valor) em linha reta. */
-const pontos = (...p: number[]): Curva => (t) => {
+export const pontos = (...p: number[]): Curva => (t) => {
   if (t <= p[0]) return p[1];
   for (let i = 2; i < p.length; i += 2) if (t < p[i]) return p[i - 1] + ((p[i + 1] - p[i - 1]) * (t - p[i - 2])) / (p[i] - p[i - 2]);
   return p[p.length - 1];
@@ -90,7 +90,7 @@ export const rangido = (s: number, { dur: D = 0.8, de = 90, ate = 420, f = 1650,
 
 // ---------- madeira, lata, vidro, pano ----------
 /** Placa batida: muitos modos sorteados entre duas frequências. Quanto menor o t60, mais seco o material. */
-function placa(R: Sorte, { de = 145, ate = 2150, n = 25, t60 = 0.22, seca = 0.75, toque = 2350, forca = 1, dura = 0.003 } = {}): Onda {
+export function placa(R: Sorte, { de = 145, ate = 2150, n = 25, t60 = 0.22, seca = 0.75, toque = 2350, forca = 1, dura = 0.003 } = {}): Onda {
   const modos: [number, number, number][] = [];
   for (let i = 0; i < n; i++) { const f = de * (ate / de) ** ((i + R()) / n); modos.push([f, (0.35 + 0.65 * R()) * (de / f) ** 0.32 * (R() < 0.5 ? -1 : 1), t60 * (de / f) ** seca * varia(R, 0.25)]); }
   return juntar([bater(modos)], [estalo(dura, toque, 0.6, 1 + Math.floor(R() * 9999), forca)]);
@@ -139,7 +139,7 @@ export const tremelique = (s: number, { pausa = 0.045, solta = 0.085, lata = 0.3
 
 // ---------- sopros de brinquedo ----------
 /** Palheta de borracha: o apito dentro de um brinquedo de apertar. */
-function apito(dur: number, f: Curva, vol: Curva, semente: number, { largura = 0.27, ar = 0.16, corpo = [1250, 2750, 4400], raspa = 0 } = {}): Onda {
+export function apito(dur: number, f: Curva, vol: Curva, semente: number, { largura = 0.27, ar = 0.16, corpo = [1250, 2750, 4400], raspa = 0 } = {}): Onda {
   const base = oscilar(dur, f, (t) => vol(t) * (raspa ? 1 - raspa * (0.5 + 0.5 * Math.sin(TAU * 62 * t)) : 1), 'pulso', largura), F = corpo.map((c, i) => new Filtro(c, [2.6, 3.4, 4][i] ?? 3)), y = new Float32Array(base.length), R = sorteio(semente * 313 + 7), sopro = new Filtro(4800, 0.8);
   for (let i = 0; i < y.length; i++) {
     const x = base[i], v = vol(i / TAXA);

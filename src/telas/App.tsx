@@ -11,6 +11,8 @@ const ABAS: [Aba, string, () => React.JSX.Element][] = [['bolinhas', 'Bolinhas',
 const ATOS: Record<Exclude<Aba, 'sons'>, [Anim, string][]> = {
   bolinhas: [['parado', 'Parada'], ['correr', 'Correr'], ['latir', 'Latir'], ['coco', 'Cocô'], ['petisco', 'Petisco'], ['roubo', 'Roubar']],
   palhaco: [['parado', 'Parado'], ['andando', 'Andar'], ['trabalhando', 'Trabalhar'], ['reclamando', 'Reclamar'], ['piada', 'A piada']],
+  robo: [['parado', 'Parado'], ['andando', 'Andar'], ['trabalhando', 'Trabalhar'], ['reclamando', 'Reclamar'], ['piada', 'A piada']],
+  urso: [['parado', 'Parado'], ['andando', 'Andar'], ['trabalhando', 'Trabalhar'], ['reclamando', 'Reclamar'], ['piada', 'A piada']],
   juntos: [['encontro', 'O susto']],
 };
 const instalado = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;

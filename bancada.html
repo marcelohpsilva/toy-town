@@ -8,7 +8,8 @@ const m = new Mundo(document.getElementById('c'));
 window.mundo = m;
 window.fotos = (tela, anim, tempos, o = {}) => {
   if (o.margem) m.palco.margem = o.margem;
-  m.escolher(tela, anim); m.palhaco.reiniciar(); m.palco.moverCamera(0);
+  if (o.ajuste) { const b = m[tela], a = b.atualizar.bind(b), f = new Function('x', o.ajuste); b.atualizar = (dt, e) => a(dt, { ...e, ajuste: f }); }
+  m.escolher(tela, anim); m.palhaco.reiniciar(); if (o.vez !== undefined) m.vez = o.vez; m.palco.moverCamera(0);
   if (o.enquadro) m.palco.enquadrar(o.enquadro);
   for (let i = 0; i < 90; i++) m.palco.moverCamera(1 / 30);
   m.t = 0; m.avancar(0);

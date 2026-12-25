@@ -125,7 +125,7 @@ const LINHAS_BOCA = 7, LINHAS_DENTE = 3;
 const v = new THREE.Vector3();
 
 /** Pupila: uma calota pousada no olho. Muda de tamanho sem afundar no branco. */
-class Pupila {
+export class Pupila {
   readonly geometria: THREE.SphereGeometry;
   private angulo = -1;
   constructor(private r: number) { this.geometria = new THREE.SphereGeometry(r, 26, 6, 0, TAU, 0, 0.5); }

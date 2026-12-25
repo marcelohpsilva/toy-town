@@ -17,6 +17,17 @@ export function trilha(t: number, ...k: number[]): number {
   return k[k.length - 1];
 }
 
+/** Contas em linha reta com uma tremidinha na chegada, como engrenagem que bate no fim. mec(t, tempo, valor, ...) */
+export function mec(t: number, ...k: number[]): number {
+  if (t <= k[0]) return k[1];
+  let i = 2;
+  while (i < k.length && t >= k[i]) i += 2;
+  if (i < k.length) return k[i - 1] + ((k[i + 1] - k[i - 1]) * (t - k[i - 2])) / (k[i] - k[i - 2]);
+  i = k.length;
+  const u = t - k[i - 2], salto = i >= 4 ? k[i - 1] - k[i - 3] : 0;
+  return k[i - 1] + salto * 0.1 * Math.exp(-u * 9) * Math.sin(u * 42);
+}
+
 /** Sobe e desce em volta de c, com largura w. */
 export const pulso = (t: number, c: number, w: number) => Math.exp(-(((t - c) / w) ** 2));
 

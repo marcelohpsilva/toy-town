@@ -14,6 +14,8 @@ export interface Timbre {
   /** Ressonância do corpo do boneco, em hertz. */
   corpo: number;
   brilho: number;
+  /** Quanto o tom vacila sozinho. Sem isso, voz grave e comprida vira teclado. */
+  bamba?: number;
 }
 
 export const TIMBRES = {
@@ -21,6 +23,10 @@ export const TIMBRES = {
   palhaco: { boca: 1.17, sopro: 0.1, mola: 0.36, corpo: 760, brilho: 5000 },
   /** Filhote de poodle de borracha. */
   cachorrinha: { boca: 1.67, sopro: 0, mola: 0, corpo: 2090, brilho: 3900 },
+  /** Barriga de pano com sono dentro. */
+  urso: { boca: 0.93, sopro: 0.36, mola: 0, corpo: 620, brilho: 3200, bamba: 0.62 },
+  /** Garganta de alto-falante dentro de uma lata. */
+  robo: { boca: 1.28, sopro: 0, mola: 0, corpo: 1480, brilho: 6500 },
   /** Robozinho de plástico, minúsculo. */
   robozinho: { boca: 1.62, sopro: 0.02, mola: 0, corpo: 2300, brilho: 7000 },
 } satisfies Record<string, Timbre>;
@@ -109,11 +115,12 @@ export function cantar(fala: Fala, T: Timbre, semente = 1): Onda {
   const R = sorteio(semente * 3571 + 11), S = fala.silabas, fim = S[S.length - 1], n = Math.ceil((fim.t + fim.d + 0.05) * TAXA), y = new Float32Array(n);
   const b1 = new Boca(), b2 = new Boca(), b3 = new Boca(), b4 = new Boca(), b5 = new Boca(), chia = new Filtro(3000, 1), brilho = new Filtro(T.brilho, 0.6), nariz = new Filtro(1000, 0.7);
   let q = quadroEm(S, 0, T), voz = 0, sopro = 0, ch = 0, nasal = 0, fase = 0, periodo = 0, forca = 1, desvio = 0, f0 = q.f0;
-  const ABRE = 0.62;
+  const ABRE = 0.62, bamba = T.bamba ?? 0, onda = [0, 1, 2, 3].map(() => R() * TAU);
   for (let i = 0; i < n; i++) {
     if (i % BLOCO === 0) {
-      q = quadroEm(S, i / TAXA, T);
-      f0 = q.f0;
+      const t = i / TAXA;
+      q = quadroEm(S, t, T);
+      f0 = q.f0 * (1 + 0.03 * bamba * (Math.sin(TAU * 2.3 * t + onda[0]) + 0.7 * Math.sin(TAU * 5.9 * t + onda[1]) + 0.45 * Math.sin(TAU * 13.1 * t + onda[2])));
       // cantor agudo abre a boca: a primeira ressonância nunca fica abaixo da nota
       const f1 = Math.max(q.f1 * T.boca, f0 * 1.04), larg = 1 + 0.4 * limitar((f0 - 350) / 400, 0, 1);
       b1.ajustar(f1, 95 * larg + 60 * q.nasal);
@@ -130,8 +137,8 @@ export function cantar(fala: Fala, T: Timbre, semente = 1): Onda {
     if (fase >= 1) {
       fase -= 1;
       periodo++;
-      desvio = (R() - 0.5) * (0.014 + 0.05 * q.raspa);
-      forca = 1 - R() * 0.06 - (periodo % 2) * 0.42 * q.raspa;
+      desvio = (R() - 0.5) * (0.014 + 0.05 * q.raspa + 0.06 * bamba);
+      forca = 1 - R() * (0.06 + 0.3 * bamba) - (periodo % 2) * 0.42 * q.raspa;
     }
     let g = 0;
     if (fase < ABRE) { const e = fase / ABRE; g = 2 * e - 3 * e * e; }
@@ -143,6 +150,48 @@ export function cantar(fala: Fala, T: Timbre, semente = 1): Onda {
     y[i] = v + chia.passar(R() * 2 - 1).faixa * ch * 0.42;
   }
   return y;
+}
+
+/** Ajustes da voz de lata: quanto há de boca, de bipe e de oitava, a trepidação e o eco da lata. */
+export const LATA = { boca: 1.9, bipe: 0.08, oitava: 0.52, largura: 0.22, anel: 0.5, fAnel: 124, segura: 2, volta: 0.5, corpo: 1420, quanto: 1.05, corta: 4300, sujo: 2.2 };
+/** Voz do robô: a vogal de um alto-falante barato somada a um bipe por sílaba, tudo dentro de uma lata. */
+export function biparCom(fala: Fala, semente = 1): Onda {
+  const L = LATA, voz = cantar(fala, TIMBRES.robo, semente), n = voz.length, y = new Float32Array(n);
+  let pico = 1e-9;
+  for (const v of voz) pico = Math.max(pico, Math.abs(v));
+  // bipe de chip: pulso com uma oitava por cima, que liga e desliga seco
+  for (const s of fala.silabas) {
+    const a = Math.round(s.t * TAXA), m = Math.round(s.d * TAXA), raspa = s.raspa ?? 0;
+    let p = 0, q = 0;
+    for (let i = 0; i < m && a + i < n; i++) {
+      const u = i / TAXA, f = tomDaSilaba(s, u), dt = f / TAXA, env = suave(u / 0.004) * (1 - suave((u - s.d + 0.014) / 0.014)) * s.forca;
+      p = (p + dt) % 1; q = (q + dt * 2.003) % 1;
+      const pulso = (p < L.largura ? 1 : -1) + polir(p, dt) - polir((p + 1 - L.largura) % 1, dt) + 1 - 2 * L.largura;
+      y[a + i] += env * (L.bipe * pulso + L.oitava * Math.sin(TAU * q)) * (1 - raspa * 0.6 * (0.5 + 0.5 * Math.sin(TAU * 71 * u)));
+    }
+  }
+  // segura cada amostra por um instante, como um chip de brinquedo, e passa pela lata
+  const chip = new Filtro(L.corta, 0.7), corpo = new Filtro(L.corpo, 1.6), fino = new Filtro(330, 0.7), A = Math.round(0.00092 * TAXA), B = Math.round(0.00137 * TAXA), la = new Float32Array(A), lb = new Float32Array(B), passo = Math.round(L.segura);
+  let segura = 0;
+  for (let i = 0; i < n; i++) {
+    if (i % passo === 0) segura = ((voz[i] / pico) * L.boca + y[i]) * (1 - L.anel + L.anel * Math.sin((TAU * L.fAnel * i) / TAXA));
+    const x = chip.passar(segura).grave, a = la[i % A], b = lb[i % B], v = x + L.volta * (a - 0.9 * b);
+    la[i % A] = v; lb[i % B] = v;
+    y[i] = fino.passar(v + L.quanto * corpo.passar(v).faixa).agudo;
+  }
+  return acabar(saturar(y, L.sujo), 0.002, 0.02);
+}
+/** Passa um som por uma fita que perde a força. */
+export function naFita(y: Onda, velocidade: (t: number) => number, dur: number): Onda {
+  const z = new Float32Array(Math.ceil(dur * TAXA)), f = new Filtro(6000, 0.7);
+  for (let i = 0, p = 0; i < z.length; i++) {
+    const v = velocidade(i / TAXA), k = Math.floor(p);
+    if (k + 1 >= y.length) break;
+    if (i % 32 === 0) f.ajustar(700 + 6000 * v, 0.7);
+    z[i] = f.passar(y[k] + (y[k + 1] - y[k]) * (p - k)).grave * Math.min(1, 0.25 + v * 1.1);
+    p += v;
+  }
+  return acabar(z, 0.002, 0.12);
 }
 
 /** Voz pronta: garganta, corpo de brinquedo e, no palhaço, a mola. */

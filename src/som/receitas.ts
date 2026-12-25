@@ -1,12 +1,14 @@
 // Catálogo de sons: nome para mostrar, de quem é, volume e quantas variações existem.
 import { aparar, nivelar, type Onda } from './dsp';
 import * as E from './efeitos';
-import { planejarFala, type TipoFala } from './fala';
+import { FITA, planejarFala, velocidadeDaFita, type FalaDoRobo, type FalaDoUrso, type TipoFala } from './fala';
 import { musica } from './musica';
-import { TIMBRES, falarCom } from './voz';
+import * as L from './robo';
+import * as U from './urso';
+import { TIMBRES, biparCom, falarCom, naFita } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Bolinhas' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Bolinhas' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -32,7 +34,11 @@ const voz = (nome: string, fala: TipoFala, volume: number, variacoes = 5): Recei
 });
 const efeito = (dono: Dono, nome: string, volume: number, variacoes: number, faz: (s: number) => Onda, mais: Partial<Receita> = {}): Receita => ({ nome, dono, canal: 'efeitos', volume, variacoes, faz, ...mais });
 
-const P: Dono = 'Palhaço de mola', B: Dono = 'Bolinhas', Q: Dono = 'Quintal';
+const bipe = (nome: string, fala: FalaDoRobo, volume: number, variacoes = 5): Receita => ({ nome, dono: R, canal: 'vozes', volume, variacoes, fala, faz: (s) => biparCom(planejarFala(fala, s), s) });
+
+const urro = (nome: string, fala: FalaDoUrso, volume: number, variacoes = 5): Receita => ({ nome, dono: Z, canal: 'vozes', volume, variacoes, fala, faz: (s) => U.falarUrso(planejarFala(fala, s), s) });
+
+const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Bolinhas', Q: Dono = 'Quintal';
 
 export const RECEITAS = {
   // palhaço
@@ -65,6 +71,79 @@ export const RECEITAS = {
   cabecada: efeito(P, 'Bolinha na cabeça', -17, 5, E.cabecada),
   chapeuCai: efeito(P, 'Chapéu caindo', -21, 5, E.chapeuCai),
   luva: efeito(P, 'Luva de pano', -28, 5, E.luva, { baixo: true }),
+  // robô
+  bipOi: bipe('Bi-pó-bi! (oi)', 'bipOi', -18),
+  bipDuvida: bipe('Bip?', 'bipDuvida', -18),
+  bipSusto: bipe('Bipe de susto', 'bipSusto', -17),
+  bipDesculpa: bipe('Mil desculpas', 'bipDesculpa', -17.5),
+  bipMomento: bipe('Um momentinho', 'bipMomento', -18),
+  bipReclama: bipe('Contando as queixas', 'bipReclama', -16.5),
+  bipBravo: bipe('Bipe bravo', 'bipBravo', -16),
+  bipSuspiro: bipe('Bipe de desânimo', 'bipSuspiro', -18.5),
+  bipContente: bipe('Bipe satisfeito', 'bipContente', -17),
+  bipDerrete: { ...bipe('A voz derrete', 'bipDerrete', -16), faz: (s) => naFita(biparCom(planejarFala('bipDiscurso', s), s), velocidadeDaFita, FITA.ate + 0.15) },
+  bipRapido: bipe('Pilha demais', 'bipRapido', -16.5),
+  lata: efeito(R, 'Toque na lata', -18, 6, L.lataToque),
+  passoLata: efeito(R, 'Passo de lata', -21, 8, L.passoLata, { baixo: true }),
+  servo: efeito(R, 'Motorzinho', -25, 6, L.servo, { baixo: true }),
+  trava: efeito(R, 'Emperrou', -16, 5, L.trava),
+  costas: efeito(R, 'Costas estalando', -18, 5, L.costas),
+  antena: efeito(R, 'Antena', -20, 5, L.antena),
+  botao: efeito(R, 'Botão da orelha', -24, 6, L.botao, { baixo: true }),
+  portinha: efeito(R, 'Porta das pilhas', -20, 5, L.portinha),
+  garra: efeito(R, 'Garra', -22, 6, L.garra, { baixo: true }),
+  chiadoDeRadio: efeito(R, 'Procurando estação', -21, 5, L.chiadoDeRadio),
+  radinho: efeito(R, 'Música da antena', -18, 5, L.radinho),
+  testada: efeito(R, 'Testada no bloco', -14.5, 5, L.testada),
+  giroDeLata: efeito(R, 'Girando no lugar', -18, 5, L.giroDeLata),
+  carimbada: efeito(R, 'Carimbada', -18, 8, L.carimbada, { baixo: true }),
+  desgruda: efeito(R, 'Carimbo desgrudando', -17, 5, L.desgruda),
+  vapor: efeito(R, 'Vapor pela orelha', -19, 6, L.vapor),
+  chaleira: efeito(R, 'Chaleira', -16.5, 5, L.chaleira),
+  tampaVoa: efeito(R, 'Tampa voando', -13.5, 5, L.tampaVoa),
+  tampaRoda: efeito(R, 'Tampa rodando', -19, 5, L.tampaRoda),
+  pumDeLata: efeito(R, 'Pum de lata', -15, 6, (s) => L.pumDeLata(s, s === 6), { raro: 9 }),
+  pilhaRola: efeito(R, 'Rolando as pilhas', -20, 5, L.pilhaRola),
+  liga: efeito(R, 'Pilha de volta', -16, 5, L.liga),
+  apaga: efeito(R, 'Apagou', -18, 5, L.apaga),
+  pilhaPula: efeito(R, 'Pilha fugindo', -18, 5, L.pilhaPula),
+  tomboDeLata: efeito(R, 'BLÉM! (tombo)', -12.5, 5, L.tomboDeLata),
+  bipFraco: efeito(R, 'Último bipe', -23, 5, L.bipFraco),
+  impressora: efeito(R, 'Impressora', -20, 8, L.impressora),
+  rasga: efeito(R, 'Rasgando papel', -18, 5, L.rasga),
+  tapaNoVidro: efeito(R, 'Multa no vidro', -14, 5, L.tapaNoVidro),
+  // urso
+  ronco: efeito(Z, 'Ronco com apito', -17, 8, U.ronco),
+  urOi: urro('Oi, devagar', 'urOi', -17.5),
+  urHum: urro('Hmm?', 'urHum', -19),
+  urAcordou: urro('Hã?! (acordou)', 'urAcordou', -16),
+  urBocejo: urro('Bocejo', 'urBocejo', -15.5),
+  urQueixa: urro('Tentando reclamar', 'urQueixa', -16.5),
+  urTudoBem: urro('Tudo bem', 'urTudoBem', -18.5),
+  urAh: urro('Ah… ah…', 'urAh', -17),
+  urNhom: urro('Nhom', 'urNhom', -18.5),
+  urContente: urro('Abraço', 'urContente', -17),
+  urUe: urro('Ué? sonolento', 'urUe', -17.5),
+  urForca: urro('Fazendo força', 'urForca', -17),
+  urSonho: urro('Falando dormindo', 'urSonho', -20.5),
+  urRisada: urro('Cócegas', 'urRisada', -16.5),
+  tchum: efeito(Z, 'TCHUM!', -12, 5, U.tchum),
+  fumf: efeito(Z, 'Fumf! (tombo de pano)', -15.5, 6, U.fumf),
+  passoFofo: efeito(Z, 'Passo fofo', -24, 8, U.passoFofo, { baixo: true }),
+  tapinha: efeito(Z, 'Tapinha de pata', -20, 6, U.tapinha, { baixo: true }),
+  fuic: efeito(Z, 'Apito da barriga', -16.5, 6, U.fuic),
+  rosna: efeito(Z, 'Rosnado de inclinar', -18, 5, U.rosna),
+  chocalho: efeito(Z, 'Chocalho de dentro', -20, 5, U.chocalho),
+  esticaPano: efeito(Z, 'Puxando a touca', -21, 5, U.esticaPano),
+  cocaPano: efeito(Z, 'Coçando a barriga', -23, 5, U.cocaPano),
+  fup: efeito(Z, 'Engoliu o pompom', -15.5, 5, U.fup),
+  plop: efeito(Z, 'Desengasgou', -15.5, 5, U.plop),
+  ploc: efeito(Z, 'Bolha estourando', -18, 6, U.ploc),
+  varrida: efeito(Z, 'Varrendo', -21, 6, U.varrida),
+  folhasVoam: efeito(Z, 'Folhas voando', -17, 5, U.folhasVoam),
+  vassouraCai: efeito(Z, 'Vassoura caindo', -17, 5, U.vassouraCai),
+  abracaVidro: efeito(Z, 'Abraço no vidro', -14.5, 5, U.abracaVidro),
+  escorrega: efeito(Z, 'Focinho no vidro', -18.5, 5, U.escorrega),
   // Bolinhas
   latido: efeito(B, 'Latido de apertar', -15, 6, E.latido),
   aperto: efeito(B, 'Fic! (toque nela)', -17, 6, E.aperto),
@@ -85,6 +164,12 @@ export const RECEITAS = {
   // quintal
   panico: { ...voz('Robozinhos em pânico', 'panico', -22, 6), dono: Q, faz: (s) => falarCom(planejarFala('panico', s), TIMBRES.robozinho, s) },
   musica: { nome: 'Bandinha de brinquedo', dono: Q, canal: 'musica', volume: -27, variacoes: 1, faz: () => musica() },
+  toco: efeito(Q, 'Bloco de madeira', -18, 6, L.toco),
+  vidroToc: efeito(Q, 'Toc no vidro', -16, 6, L.vidroToc),
+  esfrega: efeito(Q, 'Limpando o vidro', -21, 5, L.esfrega),
+  papelCai: efeito(Q, 'Papel caindo', -23, 5, L.papelCai),
+  tontura: efeito(Q, 'Tontura', -18, 5, L.tontura),
+  surge: efeito(Q, 'Coisa aparecendo', -24, 5, L.surge, { baixo: true }),
   clique: efeito(Q, 'Botão', -27, 5, E.clique, { oculto: true, baixo: true }),
 } satisfies Record<string, Receita>;
 
