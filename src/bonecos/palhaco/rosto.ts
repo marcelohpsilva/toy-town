@@ -78,6 +78,8 @@ function pintura(): THREE.CanvasTexture {
 export interface Expressao {
   /** Pupilas: -1 a 1. X positivo = lado +Z. */
   olhoX: number; olhoY: number;
+  /** 1 junta as pupilas no nariz; -1 manda uma para cada lado. */
+  vesgo: number;
   /** Abertura das pálpebras de cada olho: 0 fechado, 1 aberto, 1.25 esbugalhado. */
   palpE: number; palpD: number;
   /** Pálpebra de baixo: 0 solta, 1 olho sorrindo. */
@@ -95,7 +97,7 @@ export interface Expressao {
 }
 
 export const NEUTRO: Expressao = {
-  olhoX: 0, olhoY: 0, palpE: 0.92, palpD: 0.92, aperta: 0, pupila: 1, sobE: 0, sobD: 0, raiva: 0, boca: 0.08, riso: 0.65, larga: 1, torta: 0, lingua: 0, nariz: 1,
+  olhoX: 0, olhoY: 0, vesgo: 0, palpE: 0.92, palpD: 0.92, aperta: 0, pupila: 1, sobE: 0, sobD: 0, raiva: 0, boca: 0.08, riso: 0.65, larga: 1, torta: 0, lingua: 0, nariz: 1,
 };
 
 /** Expressões prontas. Cada uma muda só o que precisa. */
@@ -240,7 +242,7 @@ export class Rosto {
     this.toco.visible = e.nariz < 0.6;
     for (const o of this.olhos) {
       const abre = o.s > 0 ? e.palpE : e.palpD, sb = this.sobr[o.s > 0 ? 0 : 1], alt = o.s > 0 ? e.sobE : e.sobD;
-      o.pupila.rotation.set(0, -limitar(e.olhoX, -1.1, 1.1) * 0.62, limitar(e.olhoY, -1.1, 1.1) * 0.6, 'YZX');
+      o.pupila.rotation.set(0, -limitar(e.olhoX - o.s * e.vesgo, -1.2, 1.2) * 0.62, limitar(e.olhoY, -1.1, 1.1) * 0.6, 'YZX');
       o.calota.tamanho(limitar(e.pupila, 0.25, 1.4));
       const cresce = 1 + 0.14 * Math.max(0, abre - 1) / 0.35;
       o.bola.parent!.scale.setScalar(cresce);

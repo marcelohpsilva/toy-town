@@ -399,4 +399,4 @@ const tonto: Quadro = (x) => {
   if (c > 3.1) { olhar(x, suave((c - 3.1) / 0.15)); fazer(p, CARA.bravo, 0.55 * janela(c, 3.1, 4.2, 0.15)); x.boca = c < 4.1 ? 'reta' : 'sorriso'; }
 };
 
-export const ANIMACOES: Record<AnimRobo, Quadro> = { parado: (x) => (x.vez % 2 ? radio(x) : reverencia(x)), andando, trabalhando, reclamando, piada, multa, chamando, tonto, caixa, festa };
+export const ANIMACOES: Record<AnimRobo, Quadro> = { parado: (x) => (x.vez % 2 ? radio(x) : reverencia(x)), andando, trabalhando, reclamando, piada, multa, chamando, tonto, caixa, festa, montagem: () => {} };

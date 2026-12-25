@@ -2,7 +2,7 @@
 import { limitar, mec, suave } from '../../nucleo/matematica';
 import { SEQUESTRO } from '../../cena/sequestro';
 
-export const DURACAO_ROBO = { parado: 11.2, andando: 10.6, trabalhando: 13, reclamando: 12.6, piada: 17, multa: 9.8, chamando: 7.4, tonto: 4.4, caixa: SEQUESTRO.acaba, festa: 4.6 } as const;
+export const DURACAO_ROBO = { parado: 11.2, andando: 10.6, trabalhando: 13, reclamando: 12.6, piada: 17, multa: 9.8, chamando: 7.4, tonto: 4.4, caixa: SEQUESTRO.acaba, festa: 4.6, montagem: 1e9 } as const;
 export type AnimRobo = keyof typeof DURACAO_ROBO;
 export const REV = { ola: 0.85, desce: 2.5, trava: 2.86, puxa: [3.6, 4.35], olha: 5.0, maos: 5.95, estala: [6.35, 6.6, 6.85, 7.1, 7.35], passa: 7.62, firma: 8.4, orelha: 9.05 } as const;
 export const RADIO = { chia: 1.0, toca: 2.0, batida: 0.42, passos: 11, olha: 7.35, abaixa: 8.35, solta: 9.15, pe: 9.5, fim: 10.45 } as const;

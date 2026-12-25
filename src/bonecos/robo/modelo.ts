@@ -42,6 +42,9 @@ const DIRETO = new Set<keyof PoseRobo>(['pilha', 'orelha', 'treme', 'carga', 'cy
 
 export const repouso = (s: number): MaoRobo => ({ esp: 'corpo', x: 0.03, y: 0.1, z: s * 0.6, livre: 1, rx: 0, ry: 0, rz: 0, torce: 0, garra: 0.35 });
 
+/** Onde está um braço solto. `local`: medido no tronco, em vez de no quintal. */
+export interface BracoSolto { ombro: THREE.Vector3; pulso: THREE.Vector3; polo: THREE.Vector3; local: boolean }
+
 export interface CtxRobo {
   p: PoseRobo; m: [MaoRobo, MaoRobo]; boca: NomeDaBoca; c: number; t: number; dt: number; vez: number;
   olhoY: number; olhoP: number; outroY: number; outroP: number; b: Robo; passou: (x: number) => boolean;
@@ -72,8 +75,8 @@ export class Robo extends Boneco {
   private topo = new THREE.Vector3(); private topoV = new THREE.Vector3();
   private cargaVista = -1;
   private antes = ''; private caido = 0; private subindo = 0; private ultimoTombo = 0;
-  /** Peças que a mão do jogador tirou do lugar: ficam escondidas aqui. */
-  readonly falta = { cabeca: false, braco: false };
+  /** Peças fora do lugar: a cena diz onde cada uma está. Com null, a peça volta para o corpo. */
+  readonly solta: { cabeca: { m: THREE.Matrix4; local: boolean } | null; bracos: [BracoSolto | null, BracoSolto | null] } = { cabeca: null, bracos: [null, null] };
 
   constructor(envMap: THREE.Texture | null = null, readonly leve = false) {
     super();
@@ -157,10 +160,16 @@ export class Robo extends Boneco {
     H.position.set(0, TRONCO.alto + PESCOCO + s.pesc, 0);
     H.rotation.set(s.cabT + tr * 1.2 * Math.sin(r * 101), -s.cabY, s.cabP, 'YZX');
     H.scale.setScalar(s.cabS);
+    const fora = this.solta.cabeca;
+    if (fora) {
+      T.updateWorldMatrix(true, false);
+      livre.copy(fora.m);
+      if (!fora.local) livre.premultiply(inversa.copy(T.matrixWorld).invert());
+      livre.decompose(H.position, H.quaternion, H.scale);
+    }
     H.updateMatrix();
     ligar(this.pescoco, v1.set(0, TRONCO.alto - 0.02, 0), v2.set(0, 0.02, 0).applyMatrix4(H.matrix));
-    H.visible = !this.falta.cabeca;
-    this.pescoco.visible = !this.falta.cabeca;
+    this.pescoco.visible = !fora;
     // tampa e orelhas
     this.cab.tampa.position.y = CABECA.alto - 0.01 + s.tampa * 0.32;
     this.cab.tampa.rotation.set(s.tampaT * 0.5, 0, s.tampaT + tr * 2 * Math.sin(r * 113));
@@ -211,11 +220,15 @@ export class Robo extends Boneco {
       const h = m[i], lado = i ? -1 : 1, B = this.bracos[i], alvo = this.alvo[i].set(h.x, h.y, h.z), giro = q1.setFromEuler(e1.set(h.rx, h.ry, h.rz, 'YXZ'));
       if (h.esp === 'cabeca') { alvo.applyMatrix4(H.matrix); giro.premultiply(H.quaternion); }
       if (h.esp === 'raiz') { alvo.applyMatrix4(q2inv(T)); giro.premultiply(q2.copy(T.quaternion).invert()); }
-      this.pos[i].lerp(alvo, a);
+      const fora = this.solta.bracos[i];
+      if (fora) { alvo.copy(fora.pulso); if (!fora.local) T.worldToLocal(alvo); this.pos[i].copy(alvo); } else this.pos[i].lerp(alvo, a);
       // ombro, cotovelo e punho: dois canos e uma dobradiça. Se faltar braço, ele estica como telescópio
-      const S = v1.set(TRONCO.ombro[0], TRONCO.ombro[1], lado * TRONCO.ombro[2]), W = this.pos[i], d = Math.max(0.05, S.distanceTo(W)), k = Math.max(1, d / (L1 + L2 - 0.012)), l1 = L1 * k, l2 = L2 * k;
+      const S = v1.set(TRONCO.ombro[0], TRONCO.ombro[1], lado * TRONCO.ombro[2]), W = this.pos[i];
+      if (fora) { S.copy(fora.ombro); if (!fora.local) T.worldToLocal(S); }
+      const d = Math.max(0.05, S.distanceTo(W)), k = Math.max(1, d / (L1 + L2 - 0.012)), l1 = L1 * k, l2 = L2 * k;
       dir.subVectors(W, S).divideScalar(d);
       const cosA = limitar((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), polo = v2.set(-0.55, -0.5, lado * 0.7);
+      if (fora) { polo.copy(fora.polo); if (!fora.local) polo.transformDirection(inversa.copy(T.matrixWorld).invert()); }
       polo.addScaledVector(dir, -polo.dot(dir)).normalize();
       cot.copy(S).addScaledVector(dir, l1 * cosA).addScaledVector(polo, l1 * Math.sqrt(Math.max(0, 1 - cosA * cosA)));
       B.ombro.position.copy(S); B.cotovelo.position.copy(cot);
@@ -228,8 +241,6 @@ export class Robo extends Boneco {
       B.mao.position.copy(W); B.mao.quaternion.copy(this.gir[i]);
       this.garras[i] = misturar(this.garras[i], h.garra, a);
       B.dedos.forEach((f, j) => (f.rotation.z = (j ? 1 : -1) * misturar(-0.16, 0.62, this.garras[i])));
-      const some = i === 1 && this.falta.braco;
-      for (const o of [B.cima, B.cotovelo, B.baixo, B.mao]) o.visible = !some;
     }
   }
 
@@ -253,5 +264,5 @@ export class Robo extends Boneco {
     this.soprar(tipo, a, b, forca);
   }
 }
-const inversa = new THREE.Matrix4();
+const inversa = new THREE.Matrix4(), livre = new THREE.Matrix4();
 function q2inv(o: THREE.Object3D): THREE.Matrix4 { return inversa.copy(o.matrix).invert(); }

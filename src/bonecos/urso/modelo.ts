@@ -88,7 +88,7 @@ export class Urso extends Boneco {
     tudo.add(T, ...this.pernas, ...this.pes);
     // touca
     const barra = malha(barraDaTouca(leve), feltro), pomG = comPele(new Cola().por(bola(0.095, 0.095, 0.095, leve, 20), C.felpa).geometria());
-    this.pompom = malha(pomG, pelucia({}, 0.9, 0.3));
+    this.pompom = malha(pomG, pelucia({}, 0.9, 0.1));
     this.pompom.userData.parte = 'pompom';
     this.toucaG.position.set(-0.035, 0.265, 0.02);
     this.toucaG.rotation.set(0.1, 0, 0.16);

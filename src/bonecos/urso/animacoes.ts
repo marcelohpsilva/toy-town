@@ -294,4 +294,4 @@ const tonto: Quadro = (x) => {
 };
 
 const parado: Quadro = (x) => (x.vez % 2 ? bocejo : cochilo)(x);
-export const ANIMACOES: Record<AnimUrso, Quadro> = { parado, andando, trabalhando, reclamando, piada, abraco, tonto, levado, guarda, caixa, solto };
+export const ANIMACOES: Record<AnimUrso, Quadro> = { parado, andando, trabalhando, reclamando, piada, abraco, tonto, levado, guarda, caixa, solto, costura: () => {} };

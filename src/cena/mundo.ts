@@ -13,6 +13,7 @@ import { partitura, type Evento } from '../som/partituras';
 import { receita, type Dono, type NomeSom } from '../som/receitas';
 import { CenaBolinhas } from './cenas/bolinhas';
 import { CenaCaixa } from './cenas/caixa';
+import { CenaConsertos } from './cenas/consertos';
 import type { Alvo, Cena } from './cenas/cena';
 import { CenaJuntos } from './cenas/juntos';
 import { CenaPalhaco } from './cenas/palhaco';
@@ -25,11 +26,13 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa';
-export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso;
+export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos';
+/** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
+export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda';
+export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto;
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos };
 
 export class Mundo {
   readonly palco: Palco;
@@ -60,6 +63,8 @@ export class Mundo {
   private volta = 0;
   private prox = 0;
   private brilho: THREE.Texture | null;
+  /** Reflexo do quintal, para as peças de metal. */
+  get reflexo(): THREE.Texture | null { return this.brilho; }
   private nariz = new THREE.Vector3();
 
   constructor(caixa: HTMLElement, malhas?: MalhasBolinhas | null) {
@@ -203,10 +208,15 @@ export class Mundo {
   async preparar(): Promise<void> { this.palco.moverCamera(0); await this.palco.ren.compileAsync(this.quintal.cena, this.palco.camera); }
 
   // ---------- toque ----------
-  private raio(px: number, py: number): THREE.Raycaster {
+  raio(px: number, py: number): THREE.Raycaster {
     const { palco } = this, r = palco.ren.domElement.getBoundingClientRect(), raio = new THREE.Raycaster();
     raio.setFromCamera(new THREE.Vector2(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2), palco.camera);
     return raio;
+  }
+  /** Onde um ponto do quintal aparece na tela, em pixels. */
+  naTela(p: THREE.Vector3): [number, number] {
+    const r = this.palco.ren.domElement.getBoundingClientRect(), q = p.clone().project(this.palco.camera);
+    return [((q.x + 1) / 2) * r.width + r.left, ((1 - q.y) / 2) * r.height + r.top];
   }
   /** O que está embaixo do dedo. */
   tocarEm(px: number, py: number): Alvo {

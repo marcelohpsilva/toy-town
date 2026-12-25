@@ -356,7 +356,7 @@ const caixa: Partial<Record<Anim, Partitura>> = {
   ],
 };
 
-const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos, caixa };
+const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos, caixa, consertos: {} };
 
 /** Eventos de uma volta da animação, em ordem. */
 export const partitura = (tela: Tela, anim: Anim, volta = 0, vez = volta): Evento[] => (TODAS[tela][anim]?.(volta, vez) ?? []).sort((a, b) => a.t - b.t);

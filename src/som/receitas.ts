@@ -3,12 +3,13 @@ import { aparar, nivelar, type Onda } from './dsp';
 import * as E from './efeitos';
 import { FITA, planejarFala, velocidadeDaFita, type FalaDoRobo, type FalaDoUrso, type TipoFala } from './fala';
 import { musica } from './musica';
+import * as K from './consertos';
 import * as L from './robo';
 import * as U from './urso';
 import { TIMBRES, biparCom, falarCom, naFita } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Bolinhas' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Bolinhas' | 'Consertos' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -38,7 +39,7 @@ const bipe = (nome: string, fala: FalaDoRobo, volume: number, variacoes = 5): Re
 
 const urro = (nome: string, fala: FalaDoUrso, volume: number, variacoes = 5): Receita => ({ nome, dono: Z, canal: 'vozes', volume, variacoes, fala, faz: (s) => U.falarUrso(planejarFala(fala, s), s) });
 
-const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Bolinhas', Q: Dono = 'Quintal';
+const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Bolinhas', Q: Dono = 'Quintal', N: Dono = 'Consertos';
 
 export const RECEITAS = {
   // palhaço
@@ -161,6 +162,16 @@ export const RECEITAS = {
   freada: efeito(B, 'Freada', -20, 5, E.freada),
   patina: efeito(B, 'Patinando no lugar', -20, 5, E.patina),
   disparada: efeito(B, 'Disparada', -19, 5, E.disparada),
+  // consertos
+  encaixa: efeito(N, 'Peça encaixando', -16, 6, K.encaixa),
+  salta: efeito(N, 'Peça saltando fora', -16, 6, K.salta),
+  rosca: efeito(N, 'Parafuso girando', -21, 8, K.rosca, { baixo: true }),
+  apertou: efeito(N, 'Aperto certo', -16, 5, K.apertou),
+  fura: efeito(N, 'Agulha no pano', -19, 7, K.fura),
+  linha: efeito(N, 'Linha correndo', -22, 6, K.linha),
+  no: efeito(N, 'Nó', -18, 5, K.no),
+  descostura: efeito(N, 'Pontos arrebentando', -16, 5, K.descostura),
+  consertou: efeito(N, 'Consertou!', -15, 5, K.consertou),
   // quintal
   panico: { ...voz('Robozinhos em pânico', 'panico', -22, 6), dono: Q, faz: (s) => falarCom(planejarFala('panico', s), TIMBRES.robozinho, s) },
   musica: { nome: 'Bandinha de brinquedo', dono: Q, canal: 'musica', volume: -27, variacoes: 1, faz: () => musica() },
