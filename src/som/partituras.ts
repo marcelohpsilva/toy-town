@@ -5,6 +5,8 @@ import { ANDA, CARIMBADAS, CARIMBO, CHAMA, MULTA, PARA_DE_DANCAR, PILHA, RADIO, 
 import { ABRACO, BOCEJO, COCHILO, PENA, QUEIXA, RONCO, SONAMBULO, TONTO_URSO, VARRE } from '../bonecos/urso/tempos';
 import { AGARRA, BATE1, BATE2, BATIDA, BOING, CORDA, ESPIA, LANCES, PARADA, PASSOS, QUEDAS, RECOLHE, SAI, SAIDA, SOLTA, VOLTA1, VOLTA2, voltasDaCorda } from '../bonecos/palhaco/animacoes';
 import type { Anim, Tela } from '../cena/mundo';
+import { RONCOS_DA_CAIXA, SEQUESTRO as Q } from '../cena/sequestro';
+import { LINHAS_DA_MULTA, linhaImpressa } from '../bonecos/robo/cenas';
 import { TAU } from '../nucleo/matematica';
 import { sacudida } from './fala';
 import { CAIXINHA } from './musica';
@@ -323,7 +325,38 @@ const robo: Partial<Record<Anim, Partitura>> = {
   tonto: () => [s(0, 'tontura', 1), ...repetir(5, (i) => s(0.25 + i * 0.5, 'passoLata', 0.7, { tom: [0, -4, 3, -2, 1][i] })), s(3.12, 'bipBravo', 0.9)],
 };
 
-const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos };
+const caixa: Partial<Record<Anim, Partitura>> = {
+  parado: () => repetir(6, (i) => s(0.02 + i * RONCO, 'ronco', 0.55)),
+  caixa: () => [
+    ...RONCOS_DA_CAIXA.filter((q) => q < Q.some || q >= Q.passa1).map((q) => s(q, 'ronco', q < Q.chega ? 0.8 : q >= Q.passa1 ? 1.05 : q > Q.vira ? 0.75 : 1)),
+    s(Q.porta, 'abaAbre', 1), ...repetir(Q.passos, (i) => s(Q.sai + (i + 0.82) * Q.D, 'passoLata', 0.8, { tom: i % 2 ? -3 : 0 })), s(1.35, 'bipOi', 0.7),
+    s(Q.pergunta - 0.12, 'bipDuvida', 1), ...repetir(3, (i) => s(Q.pergunta + 0.14 + i * 0.12, 'garra', 0.8, { tom: i })), s(Q.apito + 0.05, 'antena', 0.9), s(Q.apito + 0.42, 'antena', 0.6, { tom: 4 }),
+    s(Q.bravo, 'bipBravo', 1.05), s(Q.bravo + 0.13, 'passoLata', 1), s(Q.vira, 'servo', 0.9),
+    // a impressora encobre os passos dela
+    ...repetir(LINHAS_DA_MULTA, (i) => s(linhaImpressa(i), 'impressora', 0.6)), { t: Q.espia - 0.2, musica: false },
+    ...repetir(5, (i) => s(Q.entra + 0.12 + i * 0.26, 'patinha', 0.45, { tom: [0, -3, 2, -2, 1][i] })),
+    s(Q.morde, 'fuic', 0.95, { tom: 2 }),
+    // um segundo parado, com o apito do ronco no meio do silêncio
+    ...repetir(4, (i) => s(Q.segue + 0.3 + i * 0.24, 'patinha', 0.45, { tom: [1, -2, 2, -3][i] })), s(Q.some - 0.15, 'disparada', 0.45), { t: Q.some, cala: ['ronco'] },
+    s(Q.fim + 0.02, 'garra', 0.9), s(Q.rasga - 0.03, 'rasga', 1), s(Q.entrega, 'servo', 0.9, { tom: 3 }), s(Q.entrega + 0.1, 'bipMomento', 0.95), s(Q.nada + 0.12, 'bipDuvida', 0.9), s(Q.nada + 0.34, 'servo', 0.5, { tom: 5 }),
+    s(Q.bolha + 0.12, 'servo', 0.5, { tom: 7 }), s(Q.ploc, 'ploc', 1.3), s(Q.susto + 0.05, 'bipSusto', 1.15), s(Q.susto + 0.03, 'tampaVoa', 0.25, { tom: 7 }),
+    s(Q.acusa, 'servo', 0.9, { tom: -4 }), s(Q.acusa + 0.32, 'botao', 1.4, { tom: -4 }), s(Q.vidro, 'tapaNoVidro', 1.05, { treme: 1.2 }), s(Q.bronca, 'bipReclama', 1), { t: Q.passa1 + 0.42, cala: ['bipReclama'] },
+    // três passagens. Ele ouve todas e não vê nenhuma
+    s(Q.passa1 + 0.05, 'disparada', 0.8), ...galope(Q.passa1, Q.passa1 + 1.05, (t) => 0.35 + 0.65 * Math.sin((Math.PI * (t - Q.passa1)) / 1.05)), s(Q.passa1 + 0.5, 'bipDuvida', 0.7, { tom: 4 }),
+    s(Q.passa2 + 0.05, 'disparada', 0.8, { tom: -2 }), ...galope(Q.passa2, Q.passa2 + 1.05, (t) => 0.35 + 0.65 * Math.sin((Math.PI * (t - Q.passa2)) / 1.05)), s(Q.passa2 + 0.5, 'bipSusto', 0.7),
+    ...galope(Q.passa3, Q.freia, (t) => 0.3 + 0.7 * ((t - Q.passa3) / 0.6)), s(Q.freia - 0.02, 'freada', 1), { t: Q.solta, cala: ['ronco'] }, s(Q.solta, 'fumf', 0.85), s(Q.solta + 0.04, 'fuic', 0.5), s(Q.solta + 0.12, 'aperto', 0.6),
+    s(Q.foge, 'disparada', 0.9), ...galope(Q.foge, Q.sumiu, (t) => Math.max(0.06, 1 - (t - Q.foge) / 0.95)),
+    s(Q.volta, 'servo', 1), s(Q.ve, 'bipSusto', 0.9, { tom: 2 }), s(Q.ve + 0.42, 'bipDuvida', 0.9),
+    s(Q.acorda, 'urHum', 0.9), s(Q.continencia, 'urTudoBem', 1.15), s(Q.continencia - 0.02, 'tapinha', 0.9), s(Q.olha, 'servo', 0.8, { tom: -3 }), s(Q.olha + 0.4, 'antena', 0.7, { tom: -6 }),
+    s(Q.dorme + 0.1, 'ronco', 1), s(Q.suspiro + 0.05, 'bipSuspiro', 0.85), { t: Q.acaba - 0.2, musica: true },
+  ],
+  resgate: () => [
+    s(0, 'aperto', 1.2, { tom: 3 }), s(0.05, 'ganido', 0.8, { tom: 4 }), s(0.34, 'fumf', 1.1, { treme: 0.8 }), s(0.38, 'fuic', 0.8), ...[0.59, 2.49].map((t) => s(t, 'ronco', 0.95)),
+    s(0.4, 'bipSusto', 0.8), s(0.72, 'disparada', 0.9), ...galope(0.75, 1.9, (t) => Math.max(0.06, 1 - (t - 0.75) / 1.1)), s(0.85, 'bipContente', 1), ...repetir(6, (i) => s(0.77 + i * 0.385, 'passoLata', 0.7, { tom: i % 2 ? 3 : 0 })), { t: 3.6, musica: true },
+  ],
+};
+
+const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos, caixa };
 
 /** Eventos de uma volta da animação, em ordem. */
 export const partitura = (tela: Tela, anim: Anim, volta = 0, vez = volta): Evento[] => (TODAS[tela][anim]?.(volta, vez) ?? []).sort((a, b) => a.t - b.t);

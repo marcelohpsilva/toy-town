@@ -70,6 +70,18 @@ export const garra = (s: number): Onda => { const R = sorte(s, 68), k = varia(R,
 /** Bloco de madeira: seco e redondo. */
 export const toco = (s: number): Onda => { const R = sorte(s, 69), k = varia(R, 0.07); return acabar(juntar([placa(R, { de: 300 * k, ate: 3400, n: 14, t60: 0.1, seca: 0.8 })], [bater([[385 * k, 0.8, 0.085], [905 * k, 0.35, 0.05]])])); };
 
+/** Papelão: oco, largo e sem brilho nenhum. */
+export const papelao = (s: number): Onda => {
+  const R = sorte(s, 111), k = varia(R, 0.1);
+  return acabar(juntar([placa(R, { de: 128 * k, ate: 980, n: 16, t60: 0.11, seca: 0.7, toque: 900, forca: 0.8, dura: 0.006 })], [bater([[212 * k, 0.8, 0.09], [388 * k, 0.6, 0.07]])], [filtrar(chiado(0.16, (t) => Math.exp(-t / 0.03), s), 'faixa', 1300 * k, 0.7), 0, 0.5]), 0.001, 0.03);
+};
+/** Dobra de papelão abrindo: um rasgo curto e a chapa batendo. */
+export const abaAbre = (s: number): Onda => {
+  const R = sorte(s, 112), d = 0.2 * varia(R, 0.2), y = silencio(d + 0.05);
+  for (let t = 0.01; t < d; t += (1 / (90 + 260 * (t / d))) * varia(R, 0.4)) somar(y, estalo(0.0022, 900 + 1500 * R(), 1.1, 1 + Math.floor(R() * 9999), 0.3 + 0.6 * R()), t);
+  return acabar(juntar([y], [papelao(s + 3), d * 0.8, 0.6]));
+};
+
 /** Procurando estação: chiado, apitos que cruzam e um pedacinho de música. */
 export const chiadoDeRadio = (s: number): Onda => {
   const R = sorte(s, 70), d = 1.0, y = filtrar(chiado(d, (t) => (0.35 + 0.4 * Math.abs(Math.sin(TAU * 3.1 * t + s))) * suave(t / 0.02) * (1 - suave((t - d + 0.03) / 0.03)), s), 'faixa', 2300, 0.7);

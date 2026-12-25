@@ -3,38 +3,11 @@
 import { TAU, janela, limitar, mec, misturar, suave, trilha } from '../../nucleo/matematica';
 import { fazer, salto } from '../boneco';
 import { ALTO_DA_BANCADA, LADO_DO_CUBO } from './aderecos';
-import type { CtxRobo, MaoRobo } from './modelo';
+import { caixa, festa } from './cenas';
+import { ERGUIDA, mao, olhar, passo, tique, type Quadro } from './gestos';
+import type { MaoRobo } from './modelo';
 import { CARAS_ROBO as CARA } from './rosto';
 import { ANDA, CARIMBADAS, CARIMBO, CHAMA, MULTA, PARA_DE_DANCAR, PILHA, PILHA_NO_CHAO, RADIO, RAIVA, REV, carimbaVidro, giroPreso, papelImpresso, type AnimRobo } from './tempos';
-
-type Quadro = (x: CtxRobo) => void;
-
-/** Vira para o jogador: primeiro a cabeça, em tranco, e os olhos completam. */
-function olhar({ p, olhoY, olhoP }: CtxRobo, k = 1, cabeca = 0.6): void {
-  p.cabY += olhoY * cabeca * k; p.cabP += olhoP * cabeca * k;
-  p.olhoX = misturar(p.olhoX, limitar(olhoY * (1 - cabeca) * 2.2, -1, 1), k); p.olhoY = misturar(p.olhoY, limitar(olhoP * (1 - cabeca) * 2.2, -1, 1), k);
-}
-const mao = (h: MaoRobo, alvo: Partial<MaoRobo>): void => { Object.assign(h, alvo); };
-/** Garra em pé ao lado da cabeça, pronta para acenar ou discursar. */
-const ERGUIDA = { esp: 'corpo', x: 0.16, y: 0.93, z: 0.98, garra: 0.8 } as const;
-/** Pequenos cliques de quem nunca fica completamente parado. */
-function tique({ p, t }: CtxRobo, k = 1): void {
-  const n = Math.floor(t / 1.7), u = t - n * 1.7, a = [0.05, -0.06, 0.02, -0.03][n % 4], b = [0.05, -0.06, 0.02, -0.03][(n + 3) % 4];
-  p.cabT += k * mec(u, 0, b, 0.07, a);
-  p.cy += k * 0.006 * Math.sin(t * 3.1);
-}
-/** Um passo: `n` conta os passos, `u` vai de 0 a 1 dentro dele. O pé de fora sobe e o corpo inteiro balança junto. */
-function passo({ p, m }: CtxRobo, n: number, u: number, S: number, k = 1, alto = 0.12): void {
-  const e = suave((u - 0.12) / 0.68), par = n % 2 === 0, lado = par ? 1 : -1, ar = Math.sin(Math.PI * limitar((u - 0.08) / 0.74, 0, 1));
-  const vai = S * (e - 0.5) * k, fica = S * (0.5 - e) * k;
-  p.p1x += par ? fica : vai; p.p2x += par ? vai : fica;
-  if (par) { p.p2y += alto * ar * k; p.p2r += 0.16 * ar * k; } else { p.p1y += alto * ar * k; p.p1r += 0.16 * ar * k; }
-  p.rola -= lado * 0.11 * ar * k; p.cz += lado * 0.035 * ar * k; p.cabT += lado * 0.12 * ar * k;
-  const bate = u > 0.8 ? Math.exp(-(u - 0.8) * 22) : 0;
-  p.cy -= 0.018 * bate * k; p.pesc -= 0.012 * bate * k; p.tampa += 0.09 * bate * k;
-  m[0].x += lado * misturar(-0.17, 0.17, e) * k; m[1].x -= lado * misturar(-0.17, 0.17, e) * k;
-  m[0].z += 0.03 * k; m[1].z -= 0.03 * k;
-}
 
 // ---------- parado: reverência que emperra ----------
 const reverencia: Quadro = (x) => {
@@ -426,4 +399,4 @@ const tonto: Quadro = (x) => {
   if (c > 3.1) { olhar(x, suave((c - 3.1) / 0.15)); fazer(p, CARA.bravo, 0.55 * janela(c, 3.1, 4.2, 0.15)); x.boca = c < 4.1 ? 'reta' : 'sorriso'; }
 };
 
-export const ANIMACOES: Record<AnimRobo, Quadro> = { parado: (x) => (x.vez % 2 ? radio(x) : reverencia(x)), andando, trabalhando, reclamando, piada, multa, chamando, tonto };
+export const ANIMACOES: Record<AnimRobo, Quadro> = { parado: (x) => (x.vez % 2 ? radio(x) : reverencia(x)), andando, trabalhando, reclamando, piada, multa, chamando, tonto, caixa, festa };

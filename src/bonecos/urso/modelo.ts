@@ -38,8 +38,6 @@ export const repousoUrso = (s: number): MaoUrso => ({ esp: 'corpo', x: 0.06, y: 
 export interface CtxUrso {
   p: PoseUrso; m: [MaoUrso, MaoUrso]; c: number; t: number; dt: number; vez: number;
   olhoY: number; olhoP: number; outroY: number; outroP: number; b: Urso; passou: (x: number) => boolean;
-  /** Quem carrega o urso pela barriga, se alguém carrega. */
-  preso: THREE.Vector3 | null;
 }
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), CIMA = new THREE.Vector3(0, 1, 0), inv = new THREE.Matrix4();
@@ -116,8 +114,8 @@ export class Urso extends Boneco {
   }
 
   // ---------- quadro a quadro ----------
-  atualizar(dt: number, e: Entrada<AnimUrso, CtxUrso> & { preso?: THREE.Vector3 | null } = {}): void {
-    const { anim = 'parado', t = 0, vez = 0, camera, outro, ajuste, preso = null } = e, c = t % DURACAO_URSO[anim];
+  atualizar(dt: number, e: Entrada<AnimUrso, CtxUrso> = {}): void {
+    const { anim = 'parado', t = 0, vez = 0, camera, outro, ajuste } = e, c = t % DURACAO_URSO[anim];
     this.relogio += dt;
     const p: PoseUrso = { ...POSE }, m: [MaoUrso, MaoUrso] = [repousoUrso(1), repousoUrso(-1)], P = this.passeio;
     P.x = P.y = P.z = P.giro = 0;
@@ -126,7 +124,7 @@ export class Urso extends Boneco {
     this.raiz.updateMatrixWorld();
     const [olhoY, olhoP] = this.mirar(camera), [outroY, outroP] = this.mirar(outro);
     this.verCamera(camera);
-    const x: CtxUrso = { p, m, c, t, dt, vez, olhoY, olhoP, outroY, outroP, b: this, passou: this.passagem(anim, c), preso };
+    const x: CtxUrso = { p, m, c, t, dt, vez, olhoY, olhoP, outroY, outroP, b: this, passou: this.passagem(anim, c) };
     ANIMACOES[anim](x);
     ajuste?.(x);
     this.reagir(x, dt);
@@ -246,6 +244,32 @@ export class Urso extends Boneco {
       s.quaternion.setFromUnitVectors(v4.set(0, 0, 1), v3.set(b[n], b[n + 1], b[n + 2]));
       s.scale.setScalar(1 - k * 0.045);
     });
+  }
+
+  private pend = { a: 0, v: 0, x: 0, z: 0, vx: 0, vz: 0, novo: true };
+  private gancho: { p: THREE.Vector3; giro: number; k: number } | null = null;
+  /** Alguém o segura pela touca: ele balança como roupa no varal. `k` vai de 0, no chão, a 1, pendurado. */
+  pendurar(p: THREE.Vector3 | null, giro = 0, k = 1, dt = 0): void {
+    const q = this.pend;
+    if (!p) { this.gancho = null; q.novo = true; q.a = q.v = 0; return; }
+    if (q.novo || dt <= 0) { q.novo = false; q.x = p.x; q.z = p.z; q.vx = q.vz = 0; }
+    else {
+      const vx = (p.x - q.x) / dt, vz = (p.z - q.z) / dt, f = Math.min(60, 1 / dt), ax = Math.max(-26, Math.min(26, (vx - q.vx) * f * 0.5)), az = Math.max(-26, Math.min(26, (vz - q.vz) * f * 0.5)), lado = ax * Math.sin(giro) + az * Math.cos(giro);
+      q.x = p.x; q.z = p.z; q.vx += (vx - q.vx) * 0.5; q.vz += (vz - q.vz) * 0.5;
+      for (let i = 0, h = dt / 4; i < 4; i++) { q.v += (-46 * q.a - 2.6 * q.v + lado * 3) * h; q.a = Math.max(-1.1, Math.min(1.1, q.a + q.v * h)); }
+    }
+    this.gancho = { p, giro, k };
+  }
+  protected override posicionar(): void {
+    super.posicionar();
+    const g = this.gancho, r = this.raiz;
+    r.rotation.order = 'YXZ'; r.rotation.x = 0;
+    if (!g) return;
+    // o ponto da touca que está na boca, medido na pose do quadro anterior
+    r.worldToLocal(this.cab.miolo.localToWorld(v1.set(-0.058, 0.39, 0.028)));
+    r.rotation.set(this.pend.a * g.k, g.giro, 0);
+    v1.multiplyScalar(this.escala).applyEuler(r.rotation);
+    r.position.lerp(v2.copy(g.p).sub(v1), g.k);
   }
 
   centro(em: THREE.Vector3): THREE.Vector3 { return this.ponto('cabeca', 0, 0.3, 0, em).add(this.raiz.position).multiplyScalar(0.5); }

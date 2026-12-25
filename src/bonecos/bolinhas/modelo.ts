@@ -5,13 +5,14 @@ import { TAU, janela, limitar, misturar, pulso, sorteio, suave, trilha } from '.
 import { grupo, malha, material, paraGeometria } from '../../nucleo/pecas';
 import { OLHO, gerarBolinhas, type MalhasBolinhas, type Nivel, type NomeDaParte } from './gerador';
 import { ENCONTRO as E, LUGAR } from '../../cena/encontro';
+import { SEQUESTRO as S, naBoca, rotaDaBolinhas } from '../../cena/sequestro';
 import { balao, casinha, coco, petisco, robozinho } from './objetos';
 
-export type AnimBolinhas = 'parado' | 'correr' | 'latir' | 'coco' | 'petisco' | 'roubo' | 'encontro';
+export type AnimBolinhas = 'parado' | 'correr' | 'latir' | 'coco' | 'petisco' | 'roubo' | 'encontro' | 'caixa' | 'resgate';
 
 /** Duração de uma volta completa de cada animação, em segundos. */
 export const DURACAO_BOLINHAS: Record<AnimBolinhas, number> = {
-  parado: 7, correr: TAU / 16.5, latir: 4.6, coco: 8.2, petisco: 6.6, roubo: 7.4, encontro: E.fim,
+  parado: 7, correr: TAU / 16.5, latir: 4.6, coco: 8.2, petisco: 6.6, roubo: 7.4, encontro: E.fim, caixa: S.acaba, resgate: 4.6,
 };
 /** Passada da corrida, em radianos por segundo. Os sons de passinho usam o mesmo número. */
 export const PASSADA = 16.5;
@@ -310,7 +311,38 @@ export class Bolinhas {
       }
       if (c > 8.5 && c < 9.2) p.cabY = olhar * trilha(c, 8.5, 0, 8.65, 1, 9.0, 1, 9.2, 0);
     },
+    // na caixa: espia por trás, vem na ponta das patas e leva o vigia dormindo
+    caixa: (p, t, olhar) => {
+      const c = t % S.acaba, r = rotaDaBolinhas(c), tem = naBoca(c);
+      this.raiz.position.set(r.x, r.y, r.z); this.raiz.visible = r.visivel; p.gira = r.giro; p.lingua = 0; p.boca = 0.05;
+      if (c < S.entra - 0.1) { const v = c - S.espia, k = trilha(v, 0.8, 0, 0.92, 1, 1.2, 1, 1.3, 0); p.cabY = -0.5 * (1 - k); p.cabP = -0.32 * (1 - k) - 0.06; p.olho = 1 + 0.2 * k; p.cabT = -0.12 * (1 - k); return; }
+      if (r.corre) { this.corrida(p, t, r.corre); p.cabP += 0.2; if (c < S.foge) p.cabP += 0.06; this.jato((t * 1.9) % 0.6, -0.5, 0.05, 0, -2.4, 1, 1.4, GRAMA_TERRA, 0.5); }
+      if (r.anda) this.furtiva(p, t, 1);
+      const abaixa = Math.max(trilha(c, S.chegou - 0.15, 0, S.morde - 0.2, 0.9, S.morde - 0.12, 0.75, S.morde, 1, S.morde + 0.08, 1, S.morde + 0.5, 0), trilha(c, S.freia, 0, S.solta - 0.05, 1, S.solta + 0.05, 1, S.solta + 0.22, 0));
+      p.inclina -= 0.14 * abaixa; p.cabP -= 0.15 * abaixa;
+      if (c > S.chegou && c < S.morde) p.boca = 0.06 + 0.75 * suave((c - S.morde + 0.34) / 0.14) * (1 - suave((c - S.morde + 0.04) / 0.04));
+      if (tem) p.boca = 0.16;
+      // o urso apitou. Ninguém respira
+      if (c > S.gelo && c < S.segue + 0.15) { const v = c - S.gelo; p.olho = 1.3; p.raboL = 0.6; p.raboW = 0; p.cabY = olhar * trilha(v, 0.42, 0, 0.5, 1, 0.95, 1, 1.05, 0); p.x += 0.004 * Math.sin(t * 80); }
+      if (c > S.freia && c < S.foge) { const f = pulso(c, S.freia + 0.05, 0.16); p.inclina += 0.24 * f; p.f1 += 0.6 * f; p.f2 += 0.6 * f; }
+      if (c > S.solta && c < S.foge) { p.boca = 0.3; p.lingua = 1; p.cabY = olhar * 0.9 * suave((c - S.solta - 0.08) / 0.1); p.cabT = 0.28; p.raboW = 0.7 * Math.sin(t * 19); p.olho = 1.1; }
+    },
+    // alguém tocou nela a tempo: abre a boca de susto e foge
+    resgate: (p, t, olhar) => {
+      const s = t, a = Math.sin(limitar(s / 0.36, 0, 1) * Math.PI), foge = suave((s - 0.75) / 0.15);
+      p.y += 0.4 * a; p.f1 = p.f2 = 0.7 * a; p.t1 = p.t2 = -0.7 * a; p.planta = a > 0 ? 0 : 1; p.boca = 0.75 * (1 - suave((s - 0.3) / 0.2)) + 0.05; p.olho = 1.3; p.raboL = 0.6; p.lingua = 0;
+      p.cabY = olhar * suave((s - 0.22) / 0.1) * (1 - foge);
+      if (foge > 0) { this.corrida(p, t, foge); p.raboL = 0.7; this.jato((t * 1.9) % 0.6, -0.5, 0.05, 0, -2.4, 1, 1.4, GRAMA_TERRA, 0.5); }
+    },
   };
+
+  /** Na ponta das patas, com a cabeça baixa: cada pata sobe devagar e pousa sem barulho. */
+  private furtiva(p: Pose, t: number, k = 1): void {
+    const f = t * 9.5, sobe = (a: number) => Math.max(0, Math.sin(f + a));
+    p.y -= 0.05 * k; p.inclina -= 0.07 * k; p.cabP += 0.05 * k * Math.sin(f * 2); p.rola += 0.05 * k * Math.sin(f);
+    p.f1 += 0.75 * k * sobe(0); p.f2 += 0.75 * k * sobe(Math.PI); p.t1 += 0.6 * k * sobe(Math.PI * 1.5); p.t2 += 0.6 * k * sobe(Math.PI * 0.5);
+    p.planta = 1 - 0.6 * k; p.raboL = -0.15 * k; p.raboW = 0.12 * Math.sin(f);
+  }
 
   private latido(p: Pose, c: number, t: number, olhar: number): void {
     let b = 0;

@@ -15,7 +15,7 @@ window.fotos = (tela, anim, tempos, o = {}) => {
   m.t = 0; m.avancar(0);
   const saida = []; let t = 0; const passo = 1 / 60;
   for (const alvo of tempos) {
-    while (t < alvo - 1e-6) { m.avancar(passo); t += passo; if (o.aCada) o.aCada(m, t); }
+    while (t < alvo - 1e-6) { m.avancar(passo); t += passo; for (const e of o.eventos ?? []) if (e[0] <= t && e[0] > t - passo) new Function('m', e[1])(m); }
     if (o.lado !== undefined) { m.palco.lado = o.lado; m.palco.moverCamera(0); }
     m.desenhar(); saida.push(m.palco.ren.domElement.toDataURL('image/jpeg', .9));
   }

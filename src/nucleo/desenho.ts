@@ -87,7 +87,8 @@ export const papelDeQueixas = (): THREE.CanvasTexture => {
 };
 
 /** Multa para quem cutucou demais: um dedo proibido e um risquinho por cutucada. */
-export function desenharMulta(x: CanvasRenderingContext2D, w: number, h: number, cutucadas: number, semente = 5): void {
+/** `motivo`: "dedo" para quem cutuca demais, "olho" para quem viu tudo e não falou nada. */
+export function desenharMulta(x: CanvasRenderingContext2D, w: number, h: number, cutucadas: number, motivo: 'dedo' | 'olho' = 'dedo', semente = 5): void {
   const R = sorteio(semente + cutucadas * 13);
   x.clearRect(0, 0, w, h);
   // papel picotado em cima e embaixo
@@ -97,6 +98,17 @@ export function desenharMulta(x: CanvasRenderingContext2D, w: number, h: number,
   for (let i = 22; i >= 0; i--) x.lineTo(i * d, i % 2 ? h : h - 10);
   x.fill();
   x.lineCap = x.lineJoin = 'round';
+  if (motivo === 'olho') {
+    // um olho arregalado e uma boca com zíper
+    const k = w / 420;
+    x.save(); x.translate(w / 2, h * 0.2); x.scale(k, k); x.strokeStyle = '#1b2747'; x.lineWidth = 9;
+    x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(0, 0, 108, 66, 0, 0, TAU); x.fill(); x.stroke();
+    x.fillStyle = '#2f7de1'; x.beginPath(); x.arc(0, 2, 45, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#1b2747'; x.beginPath(); x.arc(0, 2, 22, 0, TAU); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(15, -13, 11, 0, TAU); x.fill();
+    for (const a of [-0.95, -0.5, 0, 0.5, 0.95]) { x.beginPath(); x.moveTo(Math.sin(a) * 100, -Math.cos(a) * 72); x.lineTo(Math.sin(a) * 124, -Math.cos(a) * 100); x.stroke(); }
+    x.translate(0, 122); x.strokeStyle = '#d7263d'; x.lineWidth = 11; x.beginPath(); x.moveTo(-92, 0); x.quadraticCurveTo(0, 16, 92, 0); x.stroke();
+    x.lineWidth = 8; for (let i = -4; i <= 4; i++) { const y = 8 - 0.5 * i * i; x.beginPath(); x.moveTo(i * 20, y - 15); x.lineTo(i * 20, y + 15); x.stroke(); }
+    x.restore();
+  } else {
   // dedo proibido
   x.save(); x.translate(w / 2, h * 0.265);
   const k = w / 420; x.scale(k, k);
@@ -105,6 +117,7 @@ export function desenharMulta(x: CanvasRenderingContext2D, w: number, h: number,
   x.quadraticCurveTo(38, -20, 46, -2); x.quadraticCurveTo(62, -12, 68, 6); x.quadraticCurveTo(84, 0, 86, 20); x.lineTo(84, 52); x.quadraticCurveTo(80, 84, 40, 88); x.lineTo(16, 88); x.quadraticCurveTo(-12, 88, -34, 52); x.lineTo(-52, 24); x.quadraticCurveTo(-52, 4, -34, 14); x.lineTo(-16, 34); x.fill(); x.stroke();
   x.strokeStyle = '#d7263d'; x.lineWidth = 19; x.beginPath(); x.arc(12, 6, 116, 0, TAU); x.stroke(); x.beginPath(); x.moveTo(-70, -76); x.lineTo(94, 88); x.stroke();
   x.restore();
+  }
   // queixas
   x.strokeStyle = TINTA_CANETA; x.lineWidth = w * 0.0125;
   for (let i = 0; i < 3; i++) escritaInventada(x, R, w * 0.1, h * (0.575 + i * 0.065), w * (0.78 - (i === 2 ? 0.3 : 0)), h * 0.034);

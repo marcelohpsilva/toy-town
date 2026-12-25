@@ -12,6 +12,7 @@ import type { Motor } from '../som/motor';
 import { partitura, type Evento } from '../som/partituras';
 import { receita, type Dono, type NomeSom } from '../som/receitas';
 import { CenaBolinhas } from './cenas/bolinhas';
+import { CenaCaixa } from './cenas/caixa';
 import type { Alvo, Cena } from './cenas/cena';
 import { CenaJuntos } from './cenas/juntos';
 import { CenaPalhaco } from './cenas/palhaco';
@@ -24,11 +25,11 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos';
+export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa';
 export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso;
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa };
 
 export class Mundo {
   readonly palco: Palco;
@@ -97,6 +98,7 @@ export class Mundo {
     b.raiz.visible = b.cenario.visible = false;
     b.soprar = (tipo, ponto, direcao, forca) => this.sopros.soltar(tipo, ponto, direcao, forca);
     b.noVidro = (acao, onde = [0, 0]) => { const [x, y] = Array.isArray(onde) ? onde : this.vidro.atras(onde); this.vidro.por(acao, x, y, Math.max(5, this.paciencia.conta)); if (acao === 'toc') this.palco.tremer(0.35); };
+    b.pontoDoVidro = (x, y, longe, em) => this.vidro.noMundo(x, y, longe, em);
     this.quintal.cena.add(b.raiz, b.cenario);
     return b;
   }

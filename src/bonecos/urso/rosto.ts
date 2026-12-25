@@ -35,7 +35,7 @@ export const CARAS_URSO = {
 const v = new THREE.Vector3();
 const N_ARO = 26;
 /** Bolha: quase invisível no meio, clara na borda e com um brilho de janela. */
-function bolhaDeSono(): THREE.MeshBasicMaterial {
+export function bolhaDeSono(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#d9f3ff', transparent: true, depthWrite: false });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN; varying vec3 vO;').replace('#include <project_vertex>', '#include <project_vertex>\nvN = normalize(normalMatrix * normal); vO = -mvPosition.xyz;');

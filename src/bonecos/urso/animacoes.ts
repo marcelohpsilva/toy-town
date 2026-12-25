@@ -2,43 +2,11 @@
 import { TAU, janela, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
 import { fazer, salto } from '../boneco';
 import { CABO, FOLHAS } from './aderecos';
-import type { CtxUrso, MaoUrso } from './modelo';
+import { caixa, guarda, levado, solto } from './cenas';
+import { amassar, balanco, fumf, mao, olhar, ronco, roncos, type Quadro } from './gestos';
+import type { CtxUrso } from './modelo';
 import { CARAS_URSO as CARA } from './rosto';
 import { ABRACO, BOCEJO, COCHILO, PENA, QUEIXA, RONCO, SONAMBULO, TONTO_URSO, VARRE, type AnimUrso } from './tempos';
-
-type Quadro = (x: CtxUrso) => void;
-const mao = (h: MaoUrso, alvo: Partial<MaoUrso>): void => { Object.assign(h, alvo); };
-
-/** Vira para o jogador, com a cabeça devagar e os olhos na frente. */
-function olhar({ p, olhoY, olhoP }: CtxUrso, k = 1, cabeca = 0.55): void {
-  p.cabY += olhoY * cabeca * k; p.cabP += olhoP * cabeca * k;
-  p.olhoX = misturar(p.olhoX, limitar(olhoY * (1 - cabeca) * 2.4, -1, 1), k); p.olhoY = misturar(p.olhoY, limitar(olhoP * (1 - cabeca) * 2.4, -1, 1), k);
-}
-/** Balanço de quem está de pé por costume. */
-function balanco({ p, t }: CtxUrso, k = 1): void {
-  p.rola += 0.035 * k * Math.sin(t * 1.25); p.cabT += 0.05 * k * Math.sin(t * 1.25 - 0.8); p.barriga += 0.14 * k * (0.5 + 0.5 * Math.sin(t * 2.1)); p.cy -= 0.006 * k * (1 + Math.sin(t * 2.1));
-}
-/** Ronco: a barriga enche, a boca treme e, na volta, a bolha cresce no nariz. `u` vai de 0 a 1. */
-function ronco({ p, c }: CtxUrso, u: number, k = 1): void {
-  if (u < 0 || u >= 1) return;
-  const cheio = suave(u / 0.44) * (1 - suave((u - 0.5) / 0.46)), puxa = janela(u, 0.02, 0.42, 0.05);
-  p.barriga += 0.62 * cheio * k; p.pesc += 0.02 * cheio * k; p.cabP += 0.1 * cheio * k; p.cy += 0.012 * cheio * k;
-  p.boca = Math.max(p.boca, k * puxa * (0.26 + 0.1 * Math.sin(c * 74))); p.larga = 1; p.franze = Math.max(p.franze, 0.5 * puxa * k);
-  p.bolha = k * trilha(u, 0, 1, 0.42, 0.16, 0.52, 0.16, 0.97, 1);
-}
-/** Vários roncos seguidos. Devolve verdadeiro enquanto algum acontece. */
-function roncos(x: CtxUrso, quando: readonly number[], k = 1): boolean {
-  let sim = false;
-  for (const q of quando) { const u = (x.c - q) / RONCO; if (u >= 0 && u < 1) { ronco(x, u, k); sim = true; } }
-  return sim;
-}
-/** Queda de pano: bate, amassa e assenta sem quicar. */
-function amassar({ p }: CtxUrso, v: number, forca = 1): void { if (v > 0) p.amassa *= 1 - 0.24 * forca * Math.exp(-v * 7) * Math.cos(v * 17); }
-/** Poeira e um tufo de algodão por alguma costura. */
-function fumf({ b }: CtxUrso, x: number, z: number, algodao = true): void {
-  for (const s of [1, -1]) b.soltarDe('poeira', 'raiz', x, 0.06, z + s * 0.3, 0.3, 0.35, s, 1.1);
-  if (algodao) b.soltarDe('algodao', 'raiz', x, 0.3, z, 0, 1, 0.1, 0.7);
-}
 
 // ---------- parado: cochila num ângulo impossível ----------
 const cochilo: Quadro = (x) => {
@@ -325,21 +293,5 @@ const tonto: Quadro = (x) => {
   if (c > R.dorme) ronco(x, (c - R.dorme) / RONCO, 1);
 };
 
-// ---------- na cena da caixa ----------
-/** Dorme em pé, de sentinela, com a pata na testa. */
-const guarda: Quadro = (x) => {
-  const { p, m, c } = x;
-  fazer(p, CARA.dormindo); p.cabP -= 0.16; p.cabT += 0.16 + 0.05 * Math.sin(c * 1.1); p.rola += 0.05 * Math.sin(c * (TAU / 5.7)); p.frente += 0.04;
-  mao(m[0], { esp: 'cabeca', x: 0.32, y: 0.5, z: 0.3, dobra: 0.5 }); mao(m[1], { x: 0.0, y: 0.08, z: -0.42 });
-  ronco(x, (c % RONCO) / RONCO);
-};
-/** Pendurado na boca de alguém, mole como pano. */
-const levado: Quadro = (x) => {
-  const { p, m, c } = x;
-  fazer(p, CARA.dormindo); p.riso = 1; ronco(x, (c % RONCO) / RONCO);
-  for (const i of [0, 1]) mao(m[i], { mole: 1, x: 0.5, y: 0.4, z: (i ? -1 : 1) * 0.3 });
-  p.cabP = 0.12 * Math.sin(c * 6); p.cabT = 0.1 * Math.sin(c * 5);
-};
-
 const parado: Quadro = (x) => (x.vez % 2 ? bocejo : cochilo)(x);
-export const ANIMACOES: Record<AnimUrso, Quadro> = { parado, andando, trabalhando, reclamando, piada, abraco, tonto, levado, guarda };
+export const ANIMACOES: Record<AnimUrso, Quadro> = { parado, andando, trabalhando, reclamando, piada, abraco, tonto, levado, guarda, caixa, solto };

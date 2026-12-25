@@ -1,5 +1,7 @@
 // Tempos das animações do urso, em segundos. Movimento e sons usam os mesmos números.
-export const DURACAO_URSO = { parado: 12.4, andando: 11.6, trabalhando: 14, reclamando: 12.4, piada: 15.2, abraco: 9.4, tonto: 5.4, levado: 3.8, guarda: 5.7 } as const;
+import { SEQUESTRO } from '../../cena/sequestro';
+
+export const DURACAO_URSO = { parado: 12.4, andando: 11.6, trabalhando: 14, reclamando: 12.4, piada: 15.2, abraco: 9.4, tonto: 5.4, levado: 3.8, guarda: 5.7, caixa: SEQUESTRO.acaba, solto: 4.6 } as const;
 export type AnimUrso = keyof typeof DURACAO_URSO;
 
 /** Um ronco inteiro: puxa o ar roncando e solta num apito de brinquedo. */

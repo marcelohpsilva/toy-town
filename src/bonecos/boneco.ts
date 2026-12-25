@@ -82,8 +82,14 @@ export abstract class Boneco {
 
   /** Onde está a câmera, visto pelo boneco. */
   protected readonly camera = new THREE.Vector3(6, 1.6, 0);
-  /** Ponto no caminho entre o peito dele e o vidro da tela: 0 é o boneco, 1 é a câmera. */
-  ate(k: number, em = new THREE.Vector3()): THREE.Vector3 { return em.set(0.2, this.alturaDosOlhos * 0.72, 0).lerp(this.camera, k); }
+  /** Ponto no caminho entre o peito dele e o vidro da tela: 0 é o boneco, 1 é a câmera. `onde` escolhe um lugar do vidro. */
+  ate(k: number, onde?: [number, number]): THREE.Vector3 {
+    const em = new THREE.Vector3(0.2, this.alturaDosOlhos * 0.72, 0);
+    if (!onde) return em.lerp(this.camera, k);
+    return em.lerp(this.raiz.worldToLocal(this.pontoDoVidro(onde[0], onde[1], (1 - k) * em.distanceTo(this.camera) * this.escala, new THREE.Vector3())), Math.min(1, k * 1.6));
+  }
+  /** A cena diz onde fica, no quintal, um lugar do vidro. */
+  pontoDoVidro: (x: number, y: number, longe: number, em: THREE.Vector3) => THREE.Vector3 = (_x, _y, _l, em) => em;
   protected verCamera(c: THREE.Vector3 | null | undefined): void {
     if (!c) return;
     this.raiz.worldToLocal(this.camera.copy(c));

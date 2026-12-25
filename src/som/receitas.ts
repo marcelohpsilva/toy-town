@@ -167,6 +167,8 @@ export const RECEITAS = {
   toco: efeito(Q, 'Bloco de madeira', -18, 6, L.toco),
   vidroToc: efeito(Q, 'Toc no vidro', -16, 6, L.vidroToc),
   esfrega: efeito(Q, 'Limpando o vidro', -21, 5, L.esfrega),
+  papelao: efeito(Q, 'Batida no papelão', -18, 6, L.papelao),
+  abaAbre: efeito(Q, 'Porta de papelão', -19, 5, L.abaAbre),
   papelCai: efeito(Q, 'Papel caindo', -23, 5, L.papelCai),
   tontura: efeito(Q, 'Tontura', -18, 5, L.tontura),
   surge: efeito(Q, 'Coisa aparecendo', -24, 5, L.surge, { baixo: true }),

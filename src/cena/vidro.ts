@@ -6,7 +6,7 @@ import { TAU, sorteio, suave, trilha } from '../nucleo/matematica';
 
 /** Distância do vidro até a câmera. */
 const D = 0.5;
-interface Coisa { tipo: NoVidro; m: THREE.Mesh; t: number; x: number; y: number; giro: number; saiu: number; dur: number }
+interface Coisa { tipo: NoVidro; m: THREE.Mesh; t: number; x: number; y: number; giro: number; saiu: number; dur: number; k: number }
 
 const plano = new THREE.PlaneGeometry(1, 1);
 const adesivo = (map: THREE.Texture, ordem: number) => new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 1, polygonOffset: true, polygonOffsetFactor: -ordem });
@@ -55,12 +55,14 @@ export class Vidro {
     const l = this.camera.worldToLocal(p.clone()), h = Math.tan((this.camera.fov * Math.PI) / 360) * Math.max(0.01, -l.z);
     return [l.x / (h * this.camera.aspect), l.y / h];
   }
+  /** O contrário de `atras`: o ponto da cena que fica atrás daquele lugar do vidro, a certa distância da câmera. */
+  noMundo(x: number, y: number, longe: number, em: THREE.Vector3): THREE.Vector3 { const h = Math.tan((this.camera.fov * Math.PI) / 360) * longe; return this.camera.localToWorld(em.set(x * h * this.camera.aspect, y * h, -longe)); }
   /** `x` e `y` vão de -1 a 1 dentro da parte livre da tela. */
-  por(tipo: NoVidro, x = 0, y = 0, cutucadas = 5): void {
+  por(tipo: NoVidro, x = 0, y = 0, cutucadas = 5, { motivo = 'dedo', tamanho = 1, dura }: { motivo?: 'dedo' | 'olho'; tamanho?: number; dura?: number } = {}): void {
     let map: THREE.Texture;
     if (tipo === 'bilhete') {
       if (!this.multa) { const c = document.createElement('canvas'); c.width = 420; c.height = 580; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.multa = { c, t }; }
-      desenharMulta(this.multa.c.getContext('2d')!, 420, 580, cutucadas);
+      desenharMulta(this.multa.c.getContext('2d')!, 420, 580, cutucadas, motivo);
       this.multa.t.needsUpdate = true;
       map = this.multa.t;
       this.coisas = this.coisas.filter((o) => { if (o.tipo === 'bilhete') this.tirar(o); return o.tipo !== 'bilhete'; });
@@ -68,7 +70,7 @@ export class Vidro {
     const m = new THREE.Mesh(plano, adesivo(map, this.coisas.length));
     m.renderOrder = 20 + (tipo === 'bilhete' ? 5 : 0);
     this.grupo.add(m);
-    this.coisas.push({ tipo, m, t: 0, x, y, giro: tipo === 'bilhete' ? -0.07 : tipo === 'carimbo' ? 0.2 - 0.4 * ((this.coisas.length * 0.618) % 1) : 0, saiu: 0, dur: { bilhete: 7.5, carimbo: 6, nariz: 3.2, bafo: 2.4, toc: 0.24 }[tipo] });
+    this.coisas.push({ tipo, m, t: 0, x, y, giro: tipo === 'bilhete' ? -0.07 : tipo === 'carimbo' ? 0.2 - 0.4 * ((this.coisas.length * 0.618) % 1) : 0, saiu: 0, dur: { bilhete: dura ?? 7.5, carimbo: 6, nariz: 3.2, bafo: 2.4, toc: 0.24 }[tipo], k: tamanho });
   }
   private tirar(o: Coisa): void { this.grupo.remove(o.m); (o.m.material as THREE.Material).dispose(); }
   limpar(): void { for (const o of this.coisas) this.tirar(o); this.coisas = []; }
@@ -108,7 +110,7 @@ export class Vidro {
       if (t > o.dur + (o.saiu ? 9 : 0)) { this.tirar(o); return false; }
       o.m.position.set(x, y, 0);
       o.m.rotation.z = giro;
-      o.m.scale.set(base * largura * s, base * largura * prop * s, 1);
+      o.m.scale.set(base * largura * s * o.k, base * largura * prop * s * o.k, 1);
       mat.opacity = op;
       return true;
     });
