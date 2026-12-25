@@ -1,12 +1,13 @@
 // Tela dos consertos: troca de gesto, guarda o dedo para a peça e separa toque de arrasto.
-import type { Anim, Mundo } from '../../mundo';
+import type { Anim, AnimConserto, Mundo } from '../../mundo';
 import { Cena, type Alvo } from '../cena';
+import { Corda } from './corda';
 import { Costurar } from './costurar';
 import { Encaixar } from './encaixar';
 import type { Gesto } from './gesto';
 import { Parafusar } from './parafusar';
 
-const GESTOS: Partial<Record<Anim, new (m: Mundo) => Gesto>> = { encaixar: Encaixar, parafusar: Parafusar, costurar: Costurar };
+const GESTOS: Record<AnimConserto, new (m: Mundo) => Gesto> = { encaixar: Encaixar, parafusar: Parafusar, costurar: Costurar, corda: Corda };
 
 export class CenaConsertos extends Cena {
   private feitos: Partial<Record<Anim, Gesto>> = {};
@@ -17,7 +18,7 @@ export class CenaConsertos extends Cena {
 
   entrar(anim: Anim): void {
     this.gesto?.sair();
-    const Tipo = GESTOS[anim] ?? Encaixar;
+    const Tipo = GESTOS[anim as AnimConserto] ?? Encaixar;
     this.gesto = this.feitos[anim] ??= new Tipo(this.m);
     this.m.palco.enquadrar(this.gesto.enquadro);
     this.m.quintal.focarSombra(0, 0, 1.7);
