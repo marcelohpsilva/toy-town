@@ -23,6 +23,8 @@ interface Opcoes {
   mascara?: (x: number, y: number, z: number) => number;
   /** Normais medidas na forma, não na malha: a versão leve fica com a mesma luz da completa. */
   normalDaForma: boolean;
+  /** Mais pontos nas pontas das partes compridas, como orelhas e patas. Muda a malha, não a forma. */
+  adensarPontas?: boolean;
 }
 
 // ---------- esfera de triângulos parecidos ----------
@@ -126,8 +128,17 @@ function pele(bolas: Bola[], o: Opcoes): Malha {
   };
 
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), Q = new Float32Array(n * 3);
+  // com poucos triângulos, as partes compridas precisam de mais pontos nas pontas do que perto do eixo
+  const alcance = (eixo: number, lado: number) => Math.sqrt(Math.max(0.05, ...bolas.map((b) => lado * b[eixo] + (b[3 + eixo] || b[3]))));
+  const mais = [0, 1, 2].map((e) => alcance(e, 1)), menos = [0, 1, 2].map((e) => alcance(e, -1));
   for (let i = 0; i < n; i++) {
-    const j = i * 3, x = pos[j], y = pos[j + 1], z = pos[j + 2];
+    const j = i * 3;
+    let x = pos[j], y = pos[j + 1], z = pos[j + 2];
+    if (o.adensarPontas) {
+      x *= x > 0 ? mais[0] : menos[0]; y *= y > 0 ? mais[1] : menos[1]; z *= z > 0 ? mais[2] : menos[2];
+      const l = 1 / Math.sqrt(x * x + y * y + z * z);
+      x *= l; y *= l; z *= l;
+    }
     esculpir(x, y, z);
     P[j] = saida[0]; P[j + 1] = saida[1]; P[j + 2] = saida[2];
     const s = saida[3];
@@ -187,17 +198,17 @@ interface Parte { bolas: Bola[]; caracois: number; tamanho: number; detalhe: [nu
 
 // detalhe: [completa e aprovada, leve, distante]. A ordem define as sementes: não reordenar.
 export const PARTES = {
-  tronco: { bolas: [[0, 0, 0, 0.5, 0.45, 0.47], [-0.28, -0.01, 0, 0.4, 0.41, 0.43], [0.3, 0.06, 0, 0.37, 0.39, 0.38], [0.42, 0.28, 0, 0.25]], caracois: 330, tamanho: 0.098, detalhe: [42, 24, 12] },
-  cabeca: { bolas: [[0, 0, 0, 0.33], [-0.05, 0.27, 0, 0.27, 0.23, 0.27], [0.1, -0.1, 0.13, 0.19], [0.1, -0.1, -0.13, 0.19]], caracois: 210, tamanho: 0.085, detalhe: [38, 22, 11], mascara: vaoDosOlhos },
+  tronco: { bolas: [[0, 0, 0, 0.5, 0.45, 0.47], [-0.28, -0.01, 0, 0.4, 0.41, 0.43], [0.3, 0.06, 0, 0.37, 0.39, 0.38], [0.42, 0.28, 0, 0.25]], caracois: 330, tamanho: 0.098, detalhe: [42, 21, 12] },
+  cabeca: { bolas: [[0, 0, 0, 0.33], [-0.05, 0.27, 0, 0.27, 0.23, 0.27], [0.1, -0.1, 0.13, 0.19], [0.1, -0.1, -0.13, 0.19]], caracois: 210, tamanho: 0.085, detalhe: [38, 20, 11], mascara: vaoDosOlhos },
   focinho: { bolas: [[-0.06, 0.02, 0, 0.14, 0.12, 0.14], [0.09, -0.01, 0, 0.115, 0.085, 0.105]], caracois: 60, tamanho: 0.045, detalhe: [16, 9, 5], mascara: () => 0.45 },
   queixo: { bolas: [[0.04, -0.015, 0, 0.11, 0.055, 0.1], [0.12, -0.01, 0, 0.085, 0.045, 0.08]], caracois: 30, tamanho: 0.04, detalhe: [12, 6, 3], mascara: () => 0.35 },
-  orelhaE: { bolas: orelha(1), caracois: 90, tamanho: 0.07, detalhe: [22, 12, 6] },
-  orelhaD: { bolas: orelha(-1), caracois: 90, tamanho: 0.07, detalhe: [22, 12, 6] },
+  orelhaE: { bolas: orelha(1), caracois: 90, tamanho: 0.07, detalhe: [22, 14, 7] },
+  orelhaD: { bolas: orelha(-1), caracois: 90, tamanho: 0.07, detalhe: [22, 14, 7] },
   pompom: { bolas: [[0, 0, 0, 0.16]], caracois: 64, tamanho: 0.066, detalhe: [20, 10, 5] },
-  pata0: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 9, 4] },
-  pata1: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 9, 4] },
-  pata2: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 9, 4] },
-  pata3: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 9, 4] },
+  pata0: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 10, 5] },
+  pata1: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 10, 5] },
+  pata2: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 10, 5] },
+  pata3: { bolas: PATA, caracois: 46, tamanho: 0.07, detalhe: [16, 10, 5] },
 } satisfies Record<string, Parte>;
 
 export type NomeDaParte = keyof typeof PARTES;
@@ -211,9 +222,11 @@ export function gerarBolinhas(nivel: Nivel): MalhasBolinhas {
   for (const nome of Object.keys(PARTES) as NomeDaParte[]) {
     const p: Parte = PARTES[nome];
     semente += 11;
+    // nas orelhas e patas leves os triângulos são maiores que os caracóis: a normal da forma criaria riscos escuros
+    const daForma = nivel > 0 && !/orelha|pata/.test(nome);
     saida[nome] = pele(p.bolas, {
       detalhe: p.detalhe[nivel], semente, caracois: p.caracois, tamanho: p.tamanho, altura: 0.78, sulco: 0.36,
-      mascara: p.mascara, normalDaForma: nivel > 0,
+      mascara: p.mascara, normalDaForma: daForma, adensarPontas: nivel > 0,
     });
   }
   return saida;
@@ -226,5 +239,5 @@ export function tufo(bolas: Bola[], caracois: number, tamanho: number, detalhe: 
 
 /** Bolas unidas sem caracóis: formas lisas e gordinhas, como um sapato. */
 export function bolota(bolas: Bola[], detalhe: number): Malha {
-  return pele(bolas, { detalhe, semente: 1, caracois: 0, tamanho: 1, altura: 1, sulco: 0, normalDaForma: true });
+  return pele(bolas, { detalhe, semente: 1, caracois: 0, tamanho: 1, altura: 1, sulco: 0, normalDaForma: true, adensarPontas: true });
 }

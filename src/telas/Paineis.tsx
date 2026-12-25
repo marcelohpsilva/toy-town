@@ -28,7 +28,7 @@ export function PainelDeSom({ jogo }: { jogo: Jogo }) {
 }
 
 const seg = (ms: number) => `${(ms / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-const MALHAS = [['auto', 'Automática'], ['completa', 'Completa'], ['leve', 'Leve']] as const;
+const MALHAS = [['auto', 'Automático'], ['completa', 'Completo'], ['leve', 'Leve']] as const;
 
 /** Relê a medição duas vezes por segundo, só enquanto está na tela. */
 function useMedida(jogo: Jogo) {
