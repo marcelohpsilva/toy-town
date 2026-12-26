@@ -4,15 +4,15 @@ import { fazer } from '../../bonecos/boneco';
 import { Robo, type AnimRobo } from '../../bonecos/robo/modelo';
 import { CARAS_ROBO } from '../../bonecos/robo/rosto';
 import { TAU, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
-import { Cola, PANO, encaixe, grupo, malha, verniz } from '../../nucleo/pecas';
+import { ACO, Cola, PANO, TINTA, encaixe, grupo, malha, verniz } from '../../nucleo/pecas';
 import type { Maquina } from '../../regras/cidade';
 import type { Anim, Mundo } from '../mundo';
 import { Caminhada, Rota, andarRobo, type Ponto } from './andar';
 import type { Ator } from './moradores';
 import { chaveDeCorda } from './pecinhas';
-import { CALCADA, VAGA } from './planta';
+import { CALCADA, LATA, VAGA } from './planta';
 
-const FORA: Ponto = { x: 2.9, z: CALCADA }, DESPEJA: Ponto = { x: -0.13, z: 3.36 }, FRENTE = -Math.PI / 2;
+const FORA: Ponto = { x: 2.9, z: CALCADA }, DESPEJA: Ponto = { x: -0.13, z: 3.5 }, FRENTE = -Math.PI / 2;
 /** Onde a chave entra, nas costas, medido no tronco. */
 export const NAS_COSTAS = encaixe(-0.33, 0.44, 0, 0, Math.PI, 0);
 type Fase = 'parado' | 'acorda' | 'vai' | 'fora' | 'traz' | 'despeja' | 'recolhe' | 'apaga';
@@ -26,8 +26,29 @@ function saco(): THREE.Mesh {
   return m;
 }
 
+/** A casa dele: uma lata de biscoito em pé, com porta recortada, janela acesa e a tampa de telhado. */
+function lata(): THREE.Mesh {
+  const c = new Cola(), R = 0.2, H = 0.4, arco = (l: number, a: number, r: number) => { const f = new THREE.Shape(); f.moveTo(-l, 0); f.lineTo(-l, a); f.absarc(0, a, l, Math.PI, 0, true); f.lineTo(l, 0); const g = new THREE.ShapeGeometry(f, 10), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r; p.setXYZ(i, Math.sin(x) * r, p.getY(i), Math.cos(x) * r); } g.computeVertexNormals(); return g; };
+  c.por(new THREE.CylinderGeometry(R, R, H, 28, 1), '#c3ced8', [0, H / 2, 0], ACO).por(new THREE.CylinderGeometry(R + 0.003, R + 0.003, H - 0.1, 28, 1, true), '#e8762c', [0, H / 2, 0], TINTA);
+  for (const y of [0.012, H - 0.012]) c.por(new THREE.TorusGeometry(R + 0.002, 0.012, 6, 28), '#dbe3ea', encaixe(0, y, 0, Math.PI / 2), ACO);
+  // faixa creme com rebites, porta e janela
+  c.por(new THREE.CylinderGeometry(R + 0.005, R + 0.005, 0.035, 28, 1, true), '#fff1d2', [0, 0.31, 0], TINTA);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; c.por(new THREE.SphereGeometry(0.008, 6, 4), '#c3ced8', [Math.sin(a) * (R + 0.006), 0.31, Math.cos(a) * (R + 0.006)], ACO); }
+  c.por(arco(0.078, 0.135, R + 0.006), '#fff1d2', undefined, TINTA).por(arco(0.06, 0.13, R + 0.009), '#2a3550', undefined, TINTA).por(new THREE.SphereGeometry(0.011, 8, 6), '#ffd23c', [0.04, 0.09, R + 0.008], ACO);
+  const janela = encaixe(Math.sin(0.86) * (R + 0.007), 0.205, Math.cos(0.86) * (R + 0.007), 0, 0.86); c.por(new THREE.CircleGeometry(0.047, 16), '#fff1d2', janela, TINTA).por(new THREE.CircleGeometry(0.036, 16), '#ffe58a', janela.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.004)), TINTA);
+  // a tampa virou telhado, meio torta, com antena e tampinha de capacho
+  const T = encaixe(0, H + 0.035, 0, 0.06, 0, -0.13); c.por(new THREE.CylinderGeometry(R + 0.035, R + 0.035, 0.05, 28), '#17a398', T, TINTA).por(new THREE.CylinderGeometry(0.12, 0.14, 0.02, 24), '#fff1d2', T.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.035, 0)), TINTA);
+  c.por(new THREE.CylinderGeometry(0.006, 0.006, 0.13, 6), '#c3ced8', [-0.08, H + 0.12, 0], ACO).por(new THREE.SphereGeometry(0.02, 10, 8), '#e4202c', [-0.08, H + 0.19, 0], TINTA);
+  c.por(new THREE.CylinderGeometry(0.075, 0.08, 0.014, 18), '#d7263d', [0, 0.008, R + 0.1], TINTA);
+  const m = malha(c.geometria(), verniz(null)); m.position.set(LATA.x, 0.05, LATA.z); m.rotation.y = LATA.giro; m.raycast = () => {};
+  return m;
+}
+
 export class Trambolho {
   readonly grupo = grupo();
+  readonly casa = lata(); private sacode = 9;
+  /** A lata balança: é aqui que ele mora. */
+  mostrarCasa(): void { this.sacode = 0; }
   maquina: Maquina | null = null;
   fase: Fase = 'parado';
   /** Punhados que as regras já puseram no monte e ele ainda não chegou trazendo. */
@@ -41,7 +62,7 @@ export class Trambolho {
   constructor(private readonly m: Mundo) {
     this.chave = malha(chaveDeCorda().geometria(), verniz(m.reflexo)); this.chave.matrixAutoUpdate = false; this.chave.raycast = () => {};
     this.chave.visible = this.saco.visible = false;
-    this.grupo.add(this.chave, this.saco);
+    this.casa.visible = false; this.grupo.add(this.chave, this.saco, this.casa);
   }
   get trabalhando(): boolean { return !!this.maquina?.pronta && this.maquina.corda > 0; }
   /** Fora de cena, buscando coisa. */
@@ -49,6 +70,8 @@ export class Trambolho {
   pedido(a: Ator): 'maos' | 'martelo' | 'corda' | null { const e = a.estragos[0]; return e ? (e === 'amassado' ? 'martelo' : 'maos') : this.fase === 'parado' && this.maquina?.pronta && !this.trabalhando ? 'corda' : null; }
   /** Volta para a vaga, sem caminhada. O saco e a chave somem: se há Trambolho, o próximo quadro devolve; se a cidade não tem um, eles não ficam para trás. */
   estacionar(): void { this.ir('parado'); this.devendo = 0; this.espera = 1.4; this.chave.visible = this.saco.visible = false; }
+  /** A casa existe enquanto houver Trambolho, mesmo com ele na rua. */
+  cuidarDaCasa(dt: number): void { this.sacode += dt; const u = this.sacode, k = Math.exp(-u * 3.2); this.casa.visible = !!this.maquina; this.casa.rotation.z = u < 2 ? 0.13 * k * Math.sin(u * 21) : 0; this.casa.scale.y = u < 2 ? 1 + 0.1 * k * Math.sin(u * 16) : 1; }
   private ir(f: Fase, caminho?: Ponto[], pressa = 1): void { this.fase = f; this.u = 0; this.despejou = false; this.anda = caminho ? new Caminhada(new Rota(caminho), 'robo', this.escala, pressa) : null; }
   private escala = 0.3;
 

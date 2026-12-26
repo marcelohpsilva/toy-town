@@ -48,8 +48,8 @@ export const FILA: readonly Ponto[] = [{ x: 0.6, z: 2.5 }, { x: 1.12, z: 2.54 },
 export const CALCADA_DE_ESPERA: readonly Ponto[] = [{ x: 0.62, z: 3.38 }, { x: 1.14, z: 3.42 }, { x: 1.66, z: 3.38 }];
 export const RAMPA = { z: 2.92 };
 export const MONTE_EM = { x: -1.06, z: 3.02, r: 0.72, alto: 0.6 };
-/** A vaga do robô de corda e a calçada por onde passam ele e a Snow. */
-export const VAGA = { x: 0.06, z: 3.24, giro: -1.25 }, CALCADA = 3.72;
+/** A vaga do robô de corda, a lata em que ele mora, logo atrás, e a calçada por onde passam ele e a Snow. */
+export const VAGA = { x: 0.31, z: 3.42, giro: -1.35 }, LATA = { x: -0.02, z: 3.14, giro: -0.42, alto: 0.62 }, CALCADA = 3.72;
 
 /** Onde a sucata cai: duas fileiras na grama da frente, perto do dedo e longe de tudo o que ainda vai abrir. */
 export const GRAMA: readonly Ponto[] = [...Array.from({ length: 7 }, (_, i) => ({ x: -1.74 + 0.58 * i, z: 4.2 + 0.05 * (i % 2) })), ...Array.from({ length: 7 }, (_, i) => ({ x: -1.5 + 0.5 * i, z: 4.72 - 0.05 * (i % 2) }))];

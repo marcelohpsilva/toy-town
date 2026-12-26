@@ -22,7 +22,7 @@ import { Mineradora } from '../cidade/mineradora';
 import { Elenco, type Ator } from '../cidade/moradores';
 import { Monte } from '../cidade/monte';
 import { CORES_DE_SUCATA } from '../cidade/pecinhas';
-import { LOTES, MONTE_EM, PORTAO, endereco, indice, lugarDoMontinho, meioDaArea, noLote, semGrama, sombra, vista, vistaDaAba, vistaDoLote, vistaDoPortao } from '../cidade/planta';
+import { LATA, LOTES, MONTE_EM, PORTAO, endereco, indice, lugarDoMontinho, meioDaArea, noLote, semGrama, sombra, vista, vistaDaAba, vistaDoLote, vistaDoPortao } from '../cidade/planta';
 import { Quartel } from '../cidade/quartel';
 import { Torre } from '../cidade/torre';
 import { Tropa } from '../cidade/tropa';
@@ -123,7 +123,7 @@ export class CenaCidade extends Cena {
   override sair(): void {
     const { quintal: q } = this.m;
     this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
-    this.ensaio = this.mira = null; this.armado = -1; this.vaiEnsinar = false;
+    this.ensaio = this.mira = this.lar = null; this.armado = -1; this.vaiEnsinar = false;
     this.visita.parar(); this.elenco.trambolho.estacionar();
     q.esconderCidade(false); q.cortarGrama(null);
   }
@@ -318,11 +318,18 @@ export class CenaCidade extends Cena {
   private continencia(): void { this.tropa.pular(); this.m.dizer('corneta', { vol: 0.8 }); }
   private tocarBoneco(a: Ator): void {
     const { m, elenco } = this, p = m.partida!;
-    elenco.cutucar(a);
+    elenco.cutucar(a); this.ondeMora(a);
     if (a.servico !== null) { m.pedirOficina(a.servico); return; }
     if (a.papel === 'maquina') { if (!this.elenco.trambolho.trabalhando) m.pedirOficina('corda'); else m.abrirFicha({ tipo: 'maquina' }); }
     else if (a.papel === 'espera') m.abrirFicha({ tipo: 'construir', onde: a.vaga >= 0 ? endereco(a.vaga) : null });
     else if (a.papel === 'mora') { if (!a.anda) p.recolher(endereco(a.vaga)); m.abrirFicha({ tipo: 'morador', id: a.quem.id }); }
+  }
+  /** Onde mora quem acabou de ser tocado: a casa balança e uma seta pula em cima dela. */
+  private lar: { x: number; y: number; z: number; t: number } | null = null;
+  private ondeMora(a: Ator): void {
+    this.lar = null;
+    if (a.papel === 'maquina') { this.elenco.trambolho.mostrarCasa(); this.lar = { x: LATA.x, y: LATA.alto + 0.08, z: LATA.z, t: 0 }; }
+    else if (a.papel === 'mora') { const v = this.obras[a.vaga], q = this.predio(a.vaga), o = noLote(a.vaga, 'casa'); if (!v || !q) return; if (!v.montando) v.balancar(); this.lar = { x: o.x, y: LOTES[a.vaga].y + TOPO[q.tipo], z: o.z, t: 0 }; }
   }
   private dono(i: number): Ator | undefined { return this.elenco.gente.find((x) => x.papel === 'mora' && x.vaga === i); }
   /** Quebrada, leva uma martelada. Com alguma coisa guardada, entrega. Sem nada, conta quem é. */
@@ -566,7 +573,8 @@ export class CenaCidade extends Cena {
   private apontar(dt: number): void {
     const c = this.cidade;
     if ((this.pensa -= dt) < 0) { this.pensa = 0.25; this.passo = c ? proximoPasso(c) : ''; }
-    const em = this.ensaio ? this.mira : c && this.ocioso > PACIENCIA && !this.ficha && this.estreia < 0 ? this.lugarDoPasso(c) : null, s = this.seta.sprite.position;
+    if (this.lar && (this.lar.t += dt) > 3) this.lar = null;
+    const em = this.lar ?? (this.ensaio ? this.mira : c && this.ocioso > PACIENCIA && !this.ficha && this.estreia < 0 ? this.lugarDoPasso(c) : null), s = this.seta.sprite.position;
     this.seta.mostrar(em ? 'seta' : null, '#ffd23c');
     if (em) this.seta.avancar(dt, em.x, em.y, em.z, 1); else this.seta.avancar(dt, s.x, s.y, s.z);
   }

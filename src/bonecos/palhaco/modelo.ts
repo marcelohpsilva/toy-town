@@ -16,6 +16,8 @@ export { DURACAO_PALHACO, type AnimPalhaco };
 
 /** Altura da base da caixa: ela fica apoiada nos sapatos. */
 export const BASE = 0.2;
+/** Lugares do sapato, em palmos a partir do meio dele: o laço, o tornozelo, o calcanhar e o bico. */
+const PEITO = { x: 0.17, y: 0.215 }, TORNOZELO = { x: -0.02, y: 0.19 }, CALCANHAR = -0.12, BICO = 0.54;
 /** Borda de cima da caixa. */
 export const BORDA = BASE + ALTURA;
 /** Comprimento da mola em repouso. */
@@ -166,6 +168,8 @@ export class Palhaco {
 
     // a luva do lado +Z tem o polegar para dentro, no lado -Z
     this.maos = [1, -1].map((s) => (tintas ? { grupo: L.maoLeve(-s, tintas.fixa), dedos: [], polegar: grupo() } : mao(-s, brilho)));
+    // de longe, luva branca do tamanho certo some: a do palhaço da cidade é maior
+    if (leve) for (const M of this.maos) M.grupo.scale.setScalar(1.4);
     for (const s of [0, 1]) {
       const t = leve ? null : new Tubo(20, 10, (u) => (Math.floor(u * 9.99) % 2 ? '#ffffff' : '#17b0a0')), m = t ? malha(t.geometria, material(0xffffff, 0.9, { vertexColors: true })) : malha(mangaG!, tintas!.roupa);
       m.userData.parte = 'mao';
@@ -422,17 +426,24 @@ export class Palhaco {
     mola.refazer(0.027);
   }
 
+  /**
+   * Os sapatos carregam a caixa, então a caixa manda no espaço que eles têm: o pé só sobe e só inclina o que cabe debaixo dela,
+   * girando no calcanhar. A meia sai reta do sapato e o alto dela acompanha o pé por baixo da tábua. Sem isso, o sapato entrava na
+   * caixa e no chão, e a meia, curta e dobrada em cima dela mesma, virava do avesso a cada nota da manivela.
+   */
   private moverSapatos(s: Pose): void {
     for (let i = 0; i < 2; i++) {
-      const lado = i ? -1 : 1, sx = i ? s.s2x : s.s1x, sy = i ? s.s2y : s.s1y, sr = i ? s.s2r : s.s1r, sp = this.sapatos[i];
-      sp.position.set(0.27 + sx, Math.max(0, sy), lado * 0.235);
-      sp.rotation.set(0, -lado * 0.2, sr);
-      const { t, m: meia } = this.meias[i], topo = v1.set(0.2, 0.05, lado * 0.225).applyMatrix4(this.caixa.matrix), pe = v2.set(0.0, 0.19, 0).applyQuaternion(sp.quaternion).add(sp.position);
-      if (topo.y < pe.y + 0.02) topo.y = pe.y + 0.02;
+      const lado = i ? -1 : 1, sx = i ? s.s2x : s.s1x, sy = i ? s.s2y : s.s1y, sr = i ? s.s2r : s.s1r, sp = this.sapatos[i], x = 0.27 + sx, z = lado * 0.235;
+      // vão entre o peito do pé e o fundo da caixa. Só o pé que saiu inteiro pela frente tem o céu livre
+      const vao = misturar(Math.max(0, v1.set(limitar(x + PEITO.x, -0.5, 0.5), 0, z).applyMatrix4(this.caixa.matrix).y - PEITO.y), 1, suave((x - 0.5) / 0.1)), y = limitar(sy, 0, vao + 0.025);
+      const gira = limitar(sr, -0.5, Math.asin(Math.min(1, (vao - y + 0.04) / (PEITO.x - CALCANHAR)))), apoio = gira > 0 ? CALCANHAR : BICO;
+      sp.position.set(x + apoio * (1 - Math.cos(gira)), y - apoio * Math.sin(gira), z);
+      sp.rotation.set(0, -lado * 0.2, gira);
+      const { t, m: meia } = this.meias[i], pe = v2.set(TORNOZELO.x, TORNOZELO.y, 0).applyQuaternion(sp.quaternion).add(sp.position), topo = v1.set(limitar(misturar(0.27 + TORNOZELO.x, pe.x, 0.6), -0.4, 0.4), 0.045, z).applyMatrix4(this.caixa.matrix);
+      if (topo.y < pe.y + 0.035) topo.y = pe.y + 0.035;
       if (!t) { ligar(meia, pe, topo); continue; }
-      const bojo = limitar(0.32 - topo.distanceTo(pe), 0, 0.2) * 0.35;
-      for (let k = 0; k < t.aneis; k++) { const u = k / (t.aneis - 1); t.ponto(k, misturar(pe.x, topo.x, u) - bojo * Math.sin(u * Math.PI), misturar(pe.y, topo.y, u), misturar(pe.z, topo.z, u)); }
-      t.refazer(0.058);
+      for (let k = 0; k < t.aneis; k++) { const u = k / (t.aneis - 1); t.ponto(k, misturar(pe.x, topo.x, u), misturar(pe.y, topo.y, u), misturar(pe.z, topo.z, u)); }
+      t.refazer((u) => 0.058 + 0.007 * Math.sin(u * Math.PI));
     }
   }
 

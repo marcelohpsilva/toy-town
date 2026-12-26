@@ -78,7 +78,7 @@ export function andarUrso(x: CtxUrso, { n, u, S, k }: Caminhada['passo']): void 
 export function andarPalhaco({ p, m }: Contexto, { n, u, S, k }: Caminhada['passo']): void {
   const f = (n + u) * Math.PI, a = Math.sin(f), b = -a, A = (S / 2) * k;
   p.s1x = -A * Math.cos(f); p.s2x = A * Math.cos(f); p.s1y = 0.2 * Math.max(0, a) * k; p.s2y = 0.2 * Math.max(0, b) * k; p.s1r = 0.5 * Math.max(0, a) * k; p.s2r = 0.5 * Math.max(0, b) * k;
-  p.by = 0.07 * Math.abs(a) * k; p.bRola = 0.11 * a * k; p.bInclina = -0.05 * k; p.bAperta = 1 + 0.035 * Math.cos(2 * f) * k;
+  p.by = 0.1 * Math.abs(a) * k; p.bRola = 0.11 * a * k; p.bInclina = -0.05 * k; p.bAperta = 1 + 0.035 * Math.cos(2 * f) * k;
   p.lx = -0.3 * k; p.lz = 0.1 * a * k; p.alt = 1.12 + 0.07 * Math.cos(2 * f); p.cabP = 0.22 * k; p.cabT = 0.13 * Math.sin(f + 0.8) * k;
   fazerCara(p, { ...CARAS.feliz, boca: 0.32, riso: 0.1, palpE: 1.12, palpD: 1.12, sobE: 0.7, sobD: 0.7, raiva: -0.4 }, k);
   for (const i of [0, 1]) { const s = i ? -1 : 1, g = f + i * Math.PI; m[i] = levar(m[i], mao({ x: 0.28 + 0.2 * Math.sin(g), y: 0.3 + 0.22 * Math.sin(g + 1.2), z: s * 0.66, rx: s * (0.9 + 0.35 * Math.sin(g)), rz: -0.4 + 0.5 * Math.cos(g), abre: 0.9, dobra: 0.05 }), k); }

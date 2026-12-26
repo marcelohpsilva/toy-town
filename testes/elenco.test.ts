@@ -47,3 +47,31 @@ describe('elenco da cidade', () => {
     expect(e.ator(3)!.mala).toBeNull();
   });
 });
+
+// ---------- em pé ----------
+const T = new THREE.Vector3(), Q = new THREE.Quaternion();
+const tronco = (b: Robo | Urso | Palhaco): THREE.Object3D => (b instanceof Palhaco ? b.caixa : (b as unknown as { tronco: { grupo: THREE.Object3D } }).tronco.grupo);
+/** Quanto o corpo está em pé: 1 é reto, 0 é deitado. */
+const emPe = (o: THREE.Object3D): number => { o.updateWorldMatrix(true, false); return T.set(0, 1, 0).applyQuaternion(o.getWorldQuaternion(Q)).y; };
+/** De onde ele vem antes de andar. */
+const VINDO_DE: Record<string, (e: Elenco, a: Elenco['gente'][number], c: Cidade, t: number) => number> = {
+  'do sono ou de qualquer ponto da rotina': (e, a, _c, t) => { a.ato = a.quem.id % 4; a.t = 3 + (a.quem.id % 7); roda(e, 0.5, t); return 0.5; },
+  'do monte, de cambalhota': (e, a, _c, t) => { a.voo = { de: new THREE.Vector3(-1, 0.6, 3), t: 0, dura: 0.78, alto: 1.25 }; roda(e, 1.1, t); return 1.1; },
+  'do monte, com a cambalhota cortada no meio': (e, a, _c, t) => { a.voo = { de: new THREE.Vector3(-1, 0.6, 3), t: 0, dura: 0.78, alto: 1.25 }; roda(e, 0.4, t); a.voo = null; return 0.4; },
+  'de um susto': (e, a, _c, t) => { e.assustar(a); roda(e, 0.2, t); return 0.2; },
+  'da tontura': (e, _a, _c, t) => { for (let i = 0; i < 60; i++) e.avancar(1 / 30, i / 30, 'tonto'); return t * 0; },
+  'da bronca em coro': (e, _a, _c, t) => { e.comecarCoro(); for (let i = 0; i < 90; i++) e.avancar(1 / 30, i / 30, 'coro'); return t * 0; },
+  'do conserto': (e, a, c, t) => { c.oficina.push({ id: 91, origem: 'morador', quem: a.quem, estragos: ['sujo'], feitos: [] }); e.sincronizar(c); roda(e, 0.6, t); c.oficina = c.oficina.filter((s) => s.id !== 91); e.sincronizar(c); return 0.6; },
+};
+describe('ninguém anda deitado', () => {
+  for (const tipo of ['robo', 'urso', 'palhaco'] as const) for (const [de, vem] of Object.entries(VINDO_DE)) it(`${tipo} começa a andar vindo ${de}`, () => {
+    for (let vez = 0; vez < 6; vez++) {
+      const e = new Elenco(mundo()), c = cidade('a', quem(10 + vez, tipo), quem(40, 'urso'), ['sujo']); c.moradores.push({ ...quem(30, 'urso'), consertado: 0 }); c.areas.caixa![3] = casa(30);
+      e.sincronizar(c, true); roda(e, 0.4);
+      const a = e.ator(10 + vez)!; let t = 1 + vem(e, a, c, 1);
+      if (!a.anda) e.visitar(a, e.ator(30)!);
+      expect(a.anda ?? a.voo).toBeTruthy();
+      for (let i = 0; i < 60 && a.anda; i++) { e.avancar(1 / 30, (t += 1 / 30), 'parado'); expect(emPe(a.b.raiz), 'corpo inteiro').toBeGreaterThan(0.999); if (i > 10) expect(emPe(tronco(a.b)), 'tronco').toBeGreaterThan(0.86); }
+    }
+  });
+});

@@ -91,7 +91,7 @@ function andando(x: Contexto): void {
     p.s1y = 0.2 * Math.max(0, p1) * anda; p.s2y = 0.2 * Math.max(0, p2) * anda;
     p.s1x = 0.2 * Math.cos(f) * -anda; p.s2x = 0.2 * Math.cos(f + Math.PI) * -anda;
     p.s1r = (0.55 * Math.max(0, p1) - 0.2 * Math.max(0, -Math.cos(f)) * Math.max(0, p1)) * anda; p.s2r = 0.55 * Math.max(0, p2) * anda;
-    p.by = 0.07 * Math.abs(Math.sin(f)) * anda; p.bRola = 0.11 * Math.sin(f) * anda; p.bInclina = -0.05 * anda;
+    p.by = 0.1 * Math.abs(Math.sin(f)) * anda; p.bRola = 0.11 * Math.sin(f) * anda; p.bInclina = -0.05 * anda;
     p.bAperta = 1 + 0.035 * Math.cos(f * 2) * anda;
     // o corpo é arrastado: tomba para trás e chacoalha
     p.lx = -0.42 * anda * (1 - 0.35 * suave((c - 1.2) / 1.2)); p.lz = 0.1 * Math.sin(f) * anda; p.alt = 1.12 + 0.07 * Math.cos(f * 2);
