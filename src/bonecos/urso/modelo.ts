@@ -228,6 +228,8 @@ export class Urso extends Boneco {
       if (i > 2) { const q = v3.copy(p); M.worldToLocal(q); if (q.x > 0.12 && q.z < 0.5 && q.z > -0.35) p.addScaledVector(lateral, (0.5 - q.z) * 0.16 * e); }
       if (p.y < 0.09 * e) p.y = 0.09 * e;
     });
+    // num tranco forte o pano não estica: cada pedaço volta para perto do anterior
+    for (let i = 1; i < ELOS; i++) { const d = v3.subVectors(c.p[i], c.p[i - 1]), l = d.length(); if (l > elo * 1.25) c.p[i].copy(c.p[i - 1]).addScaledVector(d, (elo * 1.25) / l); }
     if (this.puxa > 0) {
       // dá a volta pelo lado do rosto até chegar ao ponto que puxa
       const f = this.puxaPara;

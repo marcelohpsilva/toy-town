@@ -36,6 +36,10 @@ export class Ensaio {
   elenco: Papelada[] = [];
   /** Sorteio que não muda enquanto a cena não recomeça. */
   semente = 1;
+  /** Na rua a mesma cena serve para os dois lados: com -1, tudo se passa espelhado. */
+  lado: 1 | -1 = 1;
+  /** Placas e papéis maiores, para serem lidos do alto da cidade. */
+  letreiro = 1;
   private antes = -1;
   private pecas = new Map<string, THREE.Object3D>(); private pedidas = new Set<string>();
   private iguais = new Map<string, number>();
@@ -70,7 +74,7 @@ export class Ensaio {
   /** Põe um objeto em cena neste quadro. Pedir o mesmo nome duas vezes põe dois. */
   poe(n: NomeDaCoisa, x: number, y: number, z: number, l: Lugar = {}): void { this.assentar(this.pegar(n, () => coisa(n, this.env)), x, y, z, l); }
   /** Uma placa, um bilhete ou um balão com desenho, pelo centro do papel. */
-  mostra(papel: Papel, figura: NomeDaFigura | Tipo, x: number, y: number, z: number, l: Lugar = {}): void { this.assentar(this.pegar(`${papel}|${figura}`, () => folha(papel, figura)), x, y, z, l); }
+  mostra(papel: Papel, figura: NomeDaFigura | Tipo, x: number, y: number, z: number, l: Lugar = {}): void { this.assentar(this.pegar(`${papel}|${figura}`, () => folha(papel, figura)), x, y, z, this.letreiro === 1 ? l : { ...l, tam: (l.tam ?? 1) * this.letreiro }); }
   /** Voa em arco de um ponto a outro, com `u` de 0 a 1. */
   voa(n: NomeDaCoisa, u: number, de: readonly [number, number, number], para: readonly [number, number, number], alto: number, l: Lugar = {}, gira = 2): void { if (u <= 0 || u >= 1) return; this.poe(n, de[0] + (para[0] - de[0]) * u, de[1] + (para[1] - de[1]) * u + alto * 4 * u * (1 - u), de[2] + (para[2] - de[2]) * u, { ...l, rz: (l.rz ?? 0) - gira * Math.PI * u, rx: (l.rx ?? 0) + gira * u }); }
 

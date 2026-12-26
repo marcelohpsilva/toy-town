@@ -59,6 +59,18 @@ export const GRAMA: readonly Ponto[] = [...Array.from({ length: 7 }, (_, i) => (
 export const ESCONDERIJOS: readonly Ponto[] = [{ x: -2.34, z: -2.9 }, { x: 2.34, z: -2.9 }, { x: -2.4, z: PORTAO.z - 0.2 }, { x: 2.4, z: PORTAO.z - 0.2 }, { x: -2.04, z: 2.56 }, { x: 2.04, z: 2.56 }];
 export const lugarDoMontinho = (m: { lugar: number; oculto: boolean }): Ponto & { y: number } => { const l = m.oculto ? ESCONDERIJOS : GRAMA, p = l[m.lugar % l.length]; return { ...p, y: chaoEm(p) }; };
 
+/** Onde cabe uma cena de rua: o meio da rua, as travessas, a frente das casas da faixa e o tablado da varanda. */
+export const PALCOS: readonly Ponto[] = [
+  ...[1.78, 0.32, -1.18].map((z) => ({ x: 0, z })), ...[0.68, -0.82].flatMap((z) => [{ x: -0.95, z }, { x: 0.95, z }]),
+  ...[1.62, 0.47, -0.68, -1.83].flatMap((z) => [{ x: -2.38, z: z + 0.44 }, { x: 2.38, z: z + 0.44 }]),
+  { x: 0, z: -2.72 }, { x: -1.2, z: -2.66 }, { x: 1.2, z: -2.66 }, ...[-0.62, -1.9].flatMap((z) => [-1.6, 0, 1.6].map((x) => ({ x, z: PORTAO.z + z }))),
+];
+/** Beira da rua, na frente de cada lote: é onde quem escreveu uma carta vem esperar. */
+export const naRua = (i: number): Ponto => { const l = LOTES[i]; return l.area === 'caixa' || l.area === 'varanda' ? { x: l.x - l.lado * 0.72, z: l.z + 0.5 } : l.area === 'fundos' ? { x: l.x - l.lado * 0.3, z: l.z + 0.4 } : { x: l.x - l.lado * 0.52, z: l.z + 0.34 }; };
+/** Lugares bons para passear: o jardim da frente, a calçada, o pé do monte e as esquinas. Na varanda, a beira do guarda-corpo. */
+export const PASSEIOS: readonly Ponto[] = [{ x: -1.75, z: 3.95 }, { x: -0.95, z: 4.0 }, { x: -0.35, z: 3.95 }, { x: 0.55, z: 3.98 }, { x: 1.35, z: 3.95 }, { x: 1.95, z: 3.6 }, { x: -2.05, z: 3.1 }, { x: -0.1, z: 2.7 }, { x: 2.15, z: 2.75 }, { x: -0.55, z: 0.66 }, { x: 0.6, z: -0.84 }, { x: 0.05, z: 1.9 }];
+export const NA_VARANDA: readonly Ponto[] = [{ x: -2.6, z: PORTAO.z - 0.35 }, { x: -1.4, z: PORTAO.z - 0.32 }, { x: 0, z: PORTAO.z - 0.45 }, { x: 1.4, z: PORTAO.z - 0.32 }, { x: 2.6, z: PORTAO.z - 0.35 }];
+
 // ---------- chão e caminhos ----------
 export type Zona = 'fora' | 'caixa' | 'esquerda' | 'direita' | 'fundos' | 'varanda';
 export const zona = (p: Ponto): Zona => (p.z > CAIXA.z1 + 0.04 ? 'fora' : p.z < PORTAO.z ? 'varanda' : p.z < CAIXA.z0 - 0.02 ? 'fundos' : p.x < -CAIXA.x ? 'esquerda' : p.x > CAIXA.x ? 'direita' : 'caixa');

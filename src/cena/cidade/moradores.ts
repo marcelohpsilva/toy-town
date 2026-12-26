@@ -15,6 +15,7 @@ import { DURACAO_URSO, Urso, type AnimUrso, type CtxUrso } from '../../bonecos/u
 import { CARAS_URSO } from '../../bonecos/urso/rosto';
 import { TAU, aproximar, janela, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
 import { grupo } from '../../nucleo/pecas';
+import type { NomeDaFigura } from '../../nucleo/figuras';
 import { moradias, moradorDe, type Boneco, type Cidade } from '../../regras/cidade';
 import { ESTRAGOS, TIPOS, type Estrago, type Tipo } from '../../regras/conteudo';
 import { faltaConsertar } from '../../regras/oficina';
@@ -30,7 +31,8 @@ import { Balao } from './baloes';
 import { VOLTA, jeito, proseia } from './jeitos';
 import { cartazDeCasa, mala } from './mala';
 import { BANCO_ALTO } from './oficina';
-import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, VAGA, caminho, chaoEm, indice, noLote } from './planta';
+import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, NA_VARANDA, PASSEIOS, VAGA, caminho, chaoEm, indice, noLote, zona } from './planta';
+import { andaAssim } from '../teatro/rua';
 import { Trambolho } from './trambolho';
 
 export { ALTURA, TAMANHO };
@@ -53,7 +55,7 @@ export interface Ator {
   /** Tempo desde o começo do pulo. Negativo: ainda vai pular. */
   pulo: number; forca: number; soou: boolean; alegre: boolean;
   /** Pelo ar: saindo do monte ou pulando para a varanda, onde não há escada do tamanho deles. */
-  voo: { de: THREE.Vector3; t: number; dura: number; alto: number } | null;
+  voo: { de: THREE.Vector3; t: number; dura: number; alto: number; para?: Posto } | null;
   /** Conversa com um vizinho. O dono da casa é quem fala primeiro. */
   papo: { com: Ator; t: number; fala: boolean; visita: boolean } | null;
   /** Para onde olha quando algo chama atenção, e há quanto tempo. */
@@ -61,7 +63,16 @@ export interface Ator {
   balao: Balao; mala: THREE.Object3D | null;
   /** Uma cena da rua (pirraça, briga, abraço) tomou conta dele: é ela quem dá a pose. */
   atua?: ((g: G.Gesto, dt: number) => void) | null;
+  /** Onde ele fica enquanto não está em casa: na rua com uma carta, na obra de alguém, no telhado. */
+  posto?: Posto | null; naPose?: ((g: G.Gesto, dt: number) => void) | null;
+  /** Quanto a pose o afastou do lugar, para o dedo achar o corpo onde ele está. */
+  dx?: number; dz?: number; dg?: number;
+  /** Passeando: quanto tempo ainda fica parado olhando a vista. */
+  fora?: number | null;
+  /** O que o balão dele pede, além do conserto e da casa. */
+  pede?: NomeDaFigura | null;
 }
+export interface Posto extends Ponto { giro: number; y?: number }
 /** O que a pose precisa saber neste quadro. */
 interface Agora { t: number; anda: Caminhada['passo'] | null; coro: number; vira: number; ergue: number; amassa: number; voa: number; olha: number; papo: number }
 
@@ -153,12 +164,13 @@ export class Elenco {
   private mudar(a: Ator, d: Destino, ja: boolean): void {
     const andou = a.papel !== d.papel || a.vaga !== d.vaga, antes = a.estragos.join();
     Object.assign(a, d);
+    if (andou) { a.posto = a.naPose = a.fora = null; }
     if (a.papel === 'espera') this.arrumar(a);
     if (antes !== d.estragos.join() || ja) this.vestir(a);
     if (!andou && !ja) return;
     const l = this.lugar(a.papel, a.vaga);
     // já no lugar: quem estava de mudança chegou, e a mala foi para dentro
-    if (ja) { Object.assign(a, { x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, voo: null, papo: null, aoChegar: null }); if (a.papel === 'mora') this.largarMala(a); this.arrumar(a); return; }
+    if (ja) { Object.assign(a, { x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, voo: null, papo: null, aoChegar: null, atua: null, posto: null, naPose: null, fora: null, dx: 0, dz: 0 }); if (a.papel === 'mora') this.largarMala(a); this.arrumar(a); return; }
     if (a.papel === 'maquina') return;
     this.arrumar(a);
     this.irPara(a, l, 1.25, () => { a.gira = l.giro; this.aoChegar(a); });
@@ -186,6 +198,7 @@ export class Elenco {
     if (i < 0) return;
     this.gente.splice(i, 1);
     if (a.papo) this.encerrar(a);
+    a.atua = a.posto = a.naPose = null;
     if (this.parado === a) this.parado = null;
     this.largarMala(a); this.grupo.remove(a.balao.sprite);
     a.b.raiz.visible = false; if ('solta' in a.b) a.b.solta.cabeca = null;
@@ -194,24 +207,55 @@ export class Elenco {
 
   // ---------- caminhos ----------
   private irPara(a: Ator, para: Ponto, pressa = 1, aoChegar: (() => void) | null = null): void {
-    const l = caminho(a, para);
+    const l = a.posto?.y !== undefined && this.noAlto(a) ? null : caminho(a, para);
     if (a.papo) this.encerrar(a);
-    a.espera = 0; a.aoChegar = aoChegar;
+    a.espera = 0; a.aoChegar = aoChegar; a.fora = null; a.dx = a.dz = 0;
     if (l) { a.anda = new Caminhada(new Rota(l), a.tipo, TAMANHO[a.tipo], pressa); return; }
     // para a varanda não há rua: vai de mola
-    a.anda = null; a.voo = { de: new THREE.Vector3(a.x, chaoEm(a), a.z), t: 0, dura: 1.05, alto: 2.1 };
+    this.saltar(a, { ...para, giro: 'giro' in para ? (para.giro as number) : FRENTE });
+  }
+  private noAlto(a: Ator): boolean { return a.b.raiz.position.y > chaoEm(a) + 0.3; }
+  private saltar(a: Ator, para: Posto): void {
+    a.anda = null; a.atua = null; a.voo = { de: new THREE.Vector3(a.x, Math.max(chaoEm(a), this.noAlto(a) ? a.b.raiz.position.y : 0), a.z), t: 0, dura: 1.05, alto: para.y === undefined ? 2.1 : 1.1, para };
     this.dizer(a, 'boing', 0.8); this.m.sopros.soltar('poeira', P.set(a.x, chaoEm(a) + 0.02, a.z), D.set(0, 0.5, 1), 0.9);
   }
-  private noLar(a: Ator): boolean { return a.papel === 'mora' && !a.anda && !a.papo && !a.voo && a !== this.parado; }
+  private noLar(a: Ator): boolean { return a.papel === 'mora' && !a.anda && !a.papo && !a.voo && !a.atua && !a.posto && a.fora == null && a !== this.parado; }
+  /** Pode largar o que está fazendo para entrar numa cena? Quem espera, está quebrado ou debaixo da lupa, não. */
+  livre(a: Ator | undefined): boolean { return !!a && a.papel === 'mora' && !a.voo && !a.atua && !a.posto && !a.mala && !a.estragos.length && a !== this.parado; }
+  /** O lugar dele agora: o posto, se tiver um, ou a porta de casa. */
+  private lugarDe(a: Ator): Posto { return a.posto ?? this.lugar(a.papel, a.vaga); }
+  /** Leva alguém a um ponto, no jeito de andar que a situação pede. */
+  levar(a: Ator, para: Ponto, humor: 'sonso' | 'bravo' | 'feliz' | 'normal', aoChegar: () => void, pressa = 1.1): void {
+    this.irPara(a, para, pressa, () => { a.atua = null; aoChegar(); });
+    if (a.anda && humor !== 'normal') a.atua = (g) => { const q = a.anda?.passo; if (q) andaAssim(g, a.tipo, (q.n + q.u) * 0.58, humor); };
+  }
+  /** De volta para onde devia estar, de braços cruzados ou contente. */
+  paraCasa(a: Ator, humor: 'bravo' | 'feliz' | 'normal' = 'normal'): void { const l = this.lugarDe(a); this.levar(a, l, humor, () => { a.gira = l.giro; }); }
+  /** Dá um posto fora de casa, com a pose de quem está nele. Null manda voltar. */
+  postar(a: Ator, posto: Posto | null, pose: Ator['naPose'] = null, humor: 'bravo' | 'feliz' | 'normal' = 'normal'): void {
+    a.naPose = null; if (!posto && !a.posto) return;
+    if (!posto && this.noAlto(a)) { a.posto = null; this.saltar(a, this.lugar(a.papel, a.vaga)); return; }
+    a.posto = posto; const l = this.lugarDe(a), chega = () => { a.gira = l.giro; a.naPose = posto ? pose : null; };
+    if (posto?.y !== undefined) { if (a.papo) this.encerrar(a); a.fora = null; a.aoChegar = chega; this.saltar(a, posto); } else this.levar(a, l, humor, chega);
+  }
   /** De vez em quando alguém atravessa a rua para conversar. */
   private passear(dt: number): void {
     if ((this.proximaVisita -= dt) > 0) return;
-    this.proximaVisita = 11 + 13 * Math.random();
-    const casa = this.gente.filter((a) => this.noLar(a));
-    if (casa.length < 2 || this.gente.some((a) => a.papel === 'mora' && a.anda)) return;
+    const casa = this.gente.filter((a) => this.noLar(a)), todos = this.gente.filter((a) => a.papel === 'mora').length, naRua = todos - casa.length;
+    this.proximaVisita = (3 + 4 * Math.random()) * (todos > 5 ? 0.6 : 1);
+    // sempre tem alguém na rua, e sempre tem alguém em casa: até um terço da cidade passeia de cada vez
+    if (!casa.length || naRua >= Math.max(1, Math.round(todos * 0.36))) return;
+    if (casa.length < 2 || Math.random() < 0.62) { this.sairAPasseio(sorte(casa)); return; }
     // de preferência alguém de perto, e nunca do outro lado da varanda: ninguém pula tão alto só para conversar
     const v = sorte(casa), perto = casa.filter((a) => a !== v && caminho(v, a)).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z)).slice(0, 5);
     if (perto.length) this.visitar(v, sorte(perto));
+  }
+  /** Vai ao jardim, à calçada ou à esquina, olha a vista, faz o que costuma fazer e volta. */
+  sairAPasseio(a: Ator): void {
+    const l = (zona(a) === 'varanda' ? NA_VARANDA : PASSEIOS).filter((p) => !this.gente.some((o) => o !== a && Math.hypot(o.x - p.x, o.z - p.z) < 0.5));
+    if (!l.length) return;
+    const p = sorte(l), q = { x: p.x + 0.16 * (Math.random() - 0.5), z: p.z + 0.12 * (Math.random() - 0.5) };
+    this.irPara(a, q, 1, () => { a.gira = FRENTE + 0.9 * (Math.random() - 0.5); a.fora = 4 + 5 * Math.random(); a.t = 0; if (Math.random() < 0.5) this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.3); });
   }
   visitar(v: Ator, h: Ator): void {
     const l = LOTES[h.vaga], dono = this.lugar('mora', h.vaga);
@@ -221,11 +265,11 @@ export class Elenco {
       v.papo = { com: h, t: 0, fala: true, visita: true }; h.papo = { com: v, t: 0, fala: false, visita: false };
     });
   }
-  private voltar(a: Ator, pressa = 1): void { const l = this.lugar(a.papel, a.vaga); this.irPara(a, l, pressa, () => { a.gira = l.giro; }); }
+  private voltar(a: Ator, pressa = 1): void { const l = this.lugarDe(a); this.irPara(a, l, pressa, () => { a.gira = l.giro; }); }
   private encerrar(a: Ator): void {
     const o = a.papo?.com;
     a.papo = null;
-    if (o?.papo) { const visita = o.papo.visita; o.papo = null; if (visita) this.voltar(o); else o.gira = this.lugar(o.papel, o.vaga).giro; }
+    if (o?.papo) { const visita = o.papo.visita; o.papo = null; if (visita) this.voltar(o); else o.gira = this.lugarDe(o).giro; }
   }
   /** Quatro falas alternadas. Às vezes um dos dois é palhaço, e aí a conversa termina antes. */
   private conversar(a: Ator, dt: number): void {
@@ -267,7 +311,7 @@ export class Elenco {
     let melhor: Ator | null = null, frente = -Infinity;
     for (const a of this.gente) {
       if (!a.b.raiz.visible || a.voo) continue;
-      const c = chaoEm(a), [x0, y0] = this.m.naTela(P.set(a.x, c, a.z)), [x1, y1] = this.m.naTela(P.set(a.x, c + ALTURA[a.tipo] * a.b.escala, a.z)), alto = Math.max(30, y0 - y1), topo = y0 - alto - (a.balao.aberto ? alto * 0.78 : 0), u = limitar((y0 - py) / alto, 0, 1), perto = y0 - (a.anda ? 1e4 : 0);
+      const c = a.posto?.y !== undefined && !a.anda ? a.posto.y : chaoEm(a), ax = a.x + (a.dx ?? 0), az = a.z + (a.dz ?? 0), [x0, y0] = this.m.naTela(P.set(ax, c, az)), [x1, y1] = this.m.naTela(P.set(ax, c + ALTURA[a.tipo] * a.b.escala, az)), alto = Math.max(30, y0 - y1), topo = y0 - alto - (a.balao.aberto ? alto * 0.78 : 0), u = limitar((y0 - py) / alto, 0, 1), perto = y0 - (a.anda ? 1e4 : 0);
       if (Math.abs(px - misturar(x0, x1, u)) < Math.max(20, alto * 0.38) && py > topo - 4 && py < y0 + 10 && perto > frente) { frente = perto; melhor = a; }
     }
     return melhor;
@@ -288,11 +332,13 @@ export class Elenco {
     let y = 0, chao = chaoEm(a), tomba = 0, passo: Caminhada['passo'] | null = null;
     a.estreia += dt; a.roupa.avancar(dt); if (a.papel === 'espera' && !a.anda && !a.voo) chao += BANCO_ALTO;
     if (a.papel === 'maquina' && !a.voo) { this.trambolho.mover(a, dt, anim); this.mostrarBalao(a, dt); return; }
+    if (a.posto?.y !== undefined && !a.anda && !a.voo) chao = a.posto.y;
+    if (a.fora != null && !a.anda && !a.voo && !a.papo && a !== this.parado && (a.fora -= dt) < 0) { a.fora = null; if (!a.atua && !a.posto) this.voltar(a); }
     // no ar, saindo do monte
     if (a.voo) {
-      const v = a.voo, u = limitar((v.t += dt) / v.dura, 0, 1), l = this.lugar(a.papel, a.vaga);
+      const v = a.voo, u = limitar((v.t += dt) / v.dura, 0, 1), l = v.para ?? this.lugar(a.papel, a.vaga);
       a.x = misturar(v.de.x, l.x, u); a.z = misturar(v.de.z, l.z, u); y = v.alto * Math.sin(Math.PI * u); tomba = TAU * suave(u); a.giro = a.gira = l.giro;
-      const pouso = chaoEm(l); chao = misturar(v.de.y, pouso, u);
+      const pouso = v.para?.y ?? chaoEm(l); chao = misturar(v.de.y, pouso, u);
       if (u >= 1) { a.voo = null; a.estreia = 0; const f = a.aoChegar; a.aoChegar = null; f?.(); this.pular(a, -0.28, 0.6); this.dizer(a, POUSO[tipo], 1); this.dizer(a, sorte(VOZES[tipo].susto), 0.9, 0.16); this.m.sopros.soltar('poeira', P.set(a.x, pouso + 0.01, a.z), D.set(0, 0.4, 1), 0.9); this.m.sopros.soltar('estrela', P.set(a.x, pouso + 0.45, a.z), D.set(0, 1, 0.4), 0.7); }
     } else if (a.anda && !coro && !tonto) {
       if (a.espera > 0) a.espera -= dt;
@@ -317,7 +363,8 @@ export class Elenco {
     b.casa.x = a.x; b.casa.z = a.z; b.casa.giro = misturar(a.giro, volta(FRENTE - a.giro) + a.giro, k) + Math.PI * vira;
     if (coro) y += 0.2 * Math.sin(Math.PI * limitar((t - R.bate + 0.24) / 0.24, 0, 1));
     const e = { t: coro ? t : tonto ? Math.max(0, t - 0.3 * ((a.quem.id * 0.618) % 1)) : a.t, camera, outro: a.papo ? P.set(a.papo.com.x, chaoEm(a.papo.com) + ALTURA[a.papo.com.tipo] * a.papo.com.b.escala * 0.8, a.papo.com.z) : a.vendo };
-    if (a.atua) { b.casa.giro = a.giro; mover(b, dt, { t: a.t, camera, outro: a.vendo, pose: (g) => a.atua!(g, dt) }); }
+    const pose = !coro && !tonto && !a.voo ? (a.atua ?? (passo ? null : a.naPose)) : null;
+    if (pose) { b.casa.giro = a.giro; if ('solta' in b) b.solta.cabeca = null; mover(b, dt, { t: a.t, camera, outro: a.vendo, pose: (g) => pose(g, dt) }); }
     else if (b instanceof Figura) { this.soltarCabeca(a, b, quebrado === 'desmontado'); mover(b, dt, { t: e.t, camera, outro: e.outro, pose: (g) => this.poseNova(a, g, q, t, tonto) }); }
     else if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
     else if (b instanceof Urso) b.atualizar(dt, { ...e, anim: atual as AnimUrso, vez: a.vez, ajuste: (x) => this.poseUrso(a, x, q, t) });
@@ -343,9 +390,9 @@ export class Elenco {
   /** Quando um balão deve pular para chamar o dedo: a cena decide. */
   chama: (a: Ator) => number = () => 0;
   private mostrarBalao(a: Ator, dt: number): void {
-    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' && this.haCasa ? 'casa' : null;
+    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' && this.haCasa ? 'casa' : a.pede ?? null;
     a.balao.mostrar(this.m.anim === 'coro' ? null : qual, this.chama(a) > 0 ? '#ffd23c' : '#fff8e7');
-    a.balao.avancar(dt, a.x, chaoEm(a) + 0.05 + ALTURA[a.tipo] * a.b.escala * (e === 'desmontado' ? 0.62 : e === 'emperrado' ? 0.55 : 1), a.z, this.chama(a));
+    a.balao.avancar(dt, a.x + (a.dx ?? 0), (a.posto?.y ?? chaoEm(a)) + 0.05 + ALTURA[a.tipo] * a.b.escala * (e === 'desmontado' ? 0.62 : e === 'emperrado' ? 0.55 : 1), a.z, this.chama(a));
   }
 
   // ---------- poses ----------

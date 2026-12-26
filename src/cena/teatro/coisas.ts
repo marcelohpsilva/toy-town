@@ -78,7 +78,7 @@ const MOLDES = {
   pedra: () => c().por(new THREE.DodecahedronGeometry(0.26, 1), '#aab4b0', e(0, 0.17, 0, 0, 0.4, 0, 1.2, 0.75, 1), PAPEL).por(bola(0.04, 8), '#1d1a26', [-0.08, 0.24, 0.23]).por(bola(0.04, 8), '#1d1a26', [0.08, 0.24, 0.23]),
   microfone: () => c().por(bola(0.07), '#59636d', [0, 0.26, 0], ACO).por(cil(0.03, 0.02, 0.24, 10), '#2b2430', [0, 0.12, 0], BRILHA),
   maquina: () => c().por(caixa(0.3, 0.2, 0.14, 0.03), '#2b2430', [0, 0.1, 0], BRILHA).por(cil(0.08, 0.08, 0.1), '#8fa3b5', e(0, 0.1, 0.1, Math.PI / 2), ACO).por(caixa(0.08, 0.05, 0.06), '#ffd23c', [0.08, 0.22, 0], BRILHA),
-  tripe: () => { const k = c(); for (const a of [0, 2.1, 4.2]) k.por(cil(0.014, 0.014, 0.8, 6), '#2b2430', e(Math.cos(a) * 0.13, 0.38, Math.sin(a) * 0.13, 0.32 * Math.sin(a), 0, -0.32 * Math.cos(a))); return k; },
+  tripe: () => { const k = c(); for (const a of [0, 2.1, 4.2]) k.por(cil(0.014, 0.014, 0.8, 6), '#2b2430', e(Math.cos(a) * 0.13, 0.38, Math.sin(a) * 0.13, -0.32 * Math.sin(a), 0, 0.32 * Math.cos(a))); return k; },
   sofazinho: () => c().por(caixa(1.2, 0.3, 0.5, 0.06), '#43b649', [0, 0.2, 0], PANO).por(caixa(1.2, 0.5, 0.18, 0.06), '#43b649', [0, 0.5, -0.2], PANO).por(caixa(0.16, 0.42, 0.52, 0.06), '#2f8f3a', [-0.56, 0.32, 0], PANO).por(caixa(0.16, 0.42, 0.52, 0.06), '#2f8f3a', [0.56, 0.32, 0], PANO),
   bandeira: () => c().por(cil(0.018, 0.018, 0.9, 6), '#c98a4a', [0, 0.45, 0], MADEIRA).por(caixa(0.4, 0.26, 0.015, 0.005), '#fffdf4', [0.2, 0.76, 0], PANO),
   bandeirinha: () => { const k = c().por(cil(0.014, 0.014, 0.5, 6), '#c98a4a', [0, 0.25, 0], MADEIRA); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) k.por(caixa(0.075, 0.07, 0.012, 0.002), (i + j) % 2 ? '#1d1a26' : '#ffffff', [0.045 + i * 0.075, 0.32 + j * 0.07, 0], PANO); return k; },
