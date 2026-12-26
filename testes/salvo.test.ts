@@ -27,6 +27,11 @@ describe('formato', () => {
     expect(l).toMatchObject({ bolinhas: 0, foto: '' });
     expect(l.nome).toHaveLength(24); expect(l.monte.punhados).toBe(12); expect(l.maquina!.corda).toBe(8 * HORA); expect(l.areas.caixa).toHaveLength(6); expect(Object.keys(l.areas)).toEqual(['caixa']); expect(l.moradores.every((m) => m.tipo !== ('dragao' as string))).toBe(true); expect(l.oficina[0].quem.cores).toEqual({ cabeca: '#ff0000' });
   });
+  it('defeito que o brinquedo não pode ter é trocado por um dos dele, e ninguém se perde', () => {
+    const [s] = comCidade(), c = JSON.parse(JSON.stringify(s.cidades[0])), urso = { id: 70, tipo: 'urso', nome: 'Bento', mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' };
+    c.oficina = [{ id: 1, origem: 'monte', quem: urso, estragos: ['emperrado'], feitos: [] }, { id: 2, origem: 'monte', quem: { ...urso, id: 71 }, estragos: ['defeito de amanhã'], feitos: [] }, { id: 3, origem: 'monte', quem: { ...urso, id: 72 }, estragos: ['frouxo', 'descosturado'], feitos: [] }];
+    expect(ler({ ...s, cidades: [c] }).cidades[0].oficina.map((x) => [x.quem.id, x.estragos])).toEqual([[70, ['sujo']], [71, ['sujo']], [72, ['descosturado']]]);
+  });
 });
 
 describe('prateleira', () => {

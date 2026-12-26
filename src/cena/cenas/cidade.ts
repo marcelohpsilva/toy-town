@@ -104,6 +104,8 @@ export class CenaCidade extends Cena {
   /** Confere casa por casa e brinquedo por brinquedo. `ja`: tudo no lugar de uma vez, sem cerimônia. */
   private refazer(ja: boolean): void {
     const c = this.cidade, m = this.m;
+    // cada cidade conta os brinquedos do um em diante: a gente de uma nunca vira a da outra
+    if (this.quem !== (c?.id ?? '')) this.elenco.esvaziar();
     this.quem = c?.id ?? '';
     if (c && this.aEscrever) { const dura = this.maquete.escrever(c.nome); for (let q = 0; q < dura; q += 0.62) m.dizer('giz', { vol: 0.9 }, q); m.dizer('achado', { tom: 2 }, dura + 0.1); this.ocioso = 0; } else this.maquete.batizar(c?.nome ?? '');
     this.aEscrever = false;
@@ -114,7 +116,7 @@ export class CenaCidade extends Cena {
       if (casa && !this.casas[i]) this.porCasa(i, casa.modelo);
       this.placas[i].raiz.visible = !!c && !casa;
     });
-    if (ja) { m.gudes.esvaziarTudo(); this.agenda = []; this.visita.parar(); if (!c) this.elenco.esvaziar(); }
+    if (ja) { m.gudes.esvaziarTudo(); this.agenda = []; this.visita.parar(); }
     this.monte.encher(c ? c.monte.punhados / MONTE.cabe : 0, ja);
     this.elenco.trambolho.estacionar();
     if (c) this.elenco.sincronizar(c, ja);

@@ -107,7 +107,13 @@ export class Elenco {
     const mq = c.maquina, sm = mq && c.oficina.find((s) => s.origem === 'maquina');
     if (mq) querem.set(mq.quem.id, { papel: 'maquina', vaga: 0, quem: mq.quem, estragos: sm ? faltaConsertar(sm) : [], servico: sm?.id ?? null });
     this.trambolho.maquina = mq;
-    for (const a of [...this.gente]) { const d = querem.get(a.quem.id); if (!d) this.despedir(a, ja); else { querem.delete(a.quem.id); this.mudar(a, d, ja); } }
+    for (const a of [...this.gente]) {
+      const d = querem.get(a.quem.id);
+      if (!d) this.despedir(a, ja);
+      // mesmo número em outro corpo: é um brinquedo de outra cidade
+      else if (d.quem.tipo !== a.tipo) this.liberar(a);
+      else { querem.delete(a.quem.id); this.mudar(a, d, ja); }
+    }
     for (const d of querem.values()) this.estrear(d, ja, de);
   }
   esvaziar(): void { for (const a of [...this.gente]) this.liberar(a); this.trambolho.maquina = null; }
@@ -138,7 +144,8 @@ export class Elenco {
     if (antes !== d.estragos.join() || ja) this.vestir(a);
     if (!andou && !ja) return;
     const l = this.lugar(a.papel, a.vaga);
-    if (ja) { Object.assign(a, { x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, voo: null, papo: null, aoChegar: null }); this.arrumar(a); return; }
+    // já no lugar: quem estava de mudança chegou, e a mala foi para dentro
+    if (ja) { Object.assign(a, { x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, voo: null, papo: null, aoChegar: null }); if (a.papel === 'mora') this.largarMala(a); this.arrumar(a); return; }
     if (a.papel === 'maquina') return;
     this.arrumar(a);
     this.irPara(a, l, 1.25, () => { a.gira = l.giro; this.aoChegar(a); });

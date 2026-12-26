@@ -32,7 +32,7 @@ export class CenaOficina extends CenaDeGestos {
   private tf = 0; private esperou = 0; private frase = ''; private abriu = false; private entrega: Entrega | null = null; private credito: ((i: number, de: number) => void) | null = null;
   private bancada: Bancada | null = null; private paciente: Paciente | null = null;
   /** Pedaços já pintados de quem saiu da oficina no meio da pintura. */
-  private pintados = new Map<number, Set<string>>();
+  private pintados = new WeakMap<Servico, Set<string>>();
   constructor(m: Mundo) { super(m); }
 
   /** Diz o que fazer antes de a cena abrir. */
@@ -79,7 +79,7 @@ export class CenaOficina extends CenaDeGestos {
     const r = this.m.roupa(this.tipo), sem = falta.includes('desbotado') ? this.semCor() : [];
     r.vestir(this.quem!, sem); r.estragar(falta.filter((e) => e !== agora));
   }
-  private semCor(): string[] { const feitos = this.pintados.get(this.servico!.id); return BRINQUEDOS[this.tipo].pedacos.filter((p) => !feitos?.has(p)); }
+  private semCor(): string[] { const feitos = this.pintados.get(this.servico!); return BRINQUEDOS[this.tipo].pedacos.filter((p) => !feitos?.has(p)); }
 
   // ---------- um conserto depois do outro ----------
   private comecar(e: Estrago | null): void {
@@ -94,13 +94,13 @@ export class CenaOficina extends CenaDeGestos {
     m.palco.enquadrar(this.gesto!.enquadro, false);
   }
   private comecarPintura(falta: string[]): void {
-    const p = this.m.partida!, quem = this.quem!, id = this.servico?.id;
+    const p = this.m.partida!, quem = this.quem!, s = this.servico;
     this.bancada!.usar('tintas');
     this.trocar('pintar', this.tipo, false, (g) => {
       const t = g as Pintar;
       t.receber(quem.cores, falta);
       t.aoPintar = (pedaco, cor) => {
-        if (id !== undefined) { const l = this.pintados.get(id) ?? new Set<string>(); l.add(pedaco); this.pintados.set(id, l); }
+        if (s) { const l = this.pintados.get(s) ?? new Set<string>(); l.add(pedaco); this.pintados.set(s, l); }
         p.pintar(quem, pedaco, cor);
       };
     });
@@ -131,7 +131,7 @@ export class CenaOficina extends CenaDeGestos {
   private festejar(): void {
     const { m } = this, r = m.partida!.entregar(this.servico!.id);
     this.gesto?.sair(); this.gesto = null; this.atual = null; this.fase = 'festa'; this.tf = 0;
-    this.pintados.delete(this.servico!.id);
+    this.pintados.delete(this.servico!);
     this.vestir([]); this.entrega = r?.entrega ?? null;
     // o contador só sobe quando as bolinhas chegarem nele
     this.credito = this.entrega?.bolinhas ? m.creditar(this.entrega.bolinhas) : null;

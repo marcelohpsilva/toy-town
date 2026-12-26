@@ -49,8 +49,11 @@ function lerBoneco(x: unknown): Boneco | null {
 }
 function lerServico(x: unknown): Servico | null {
   if (!ehObjeto(x)) return null;
-  const quem = lerBoneco(x.quem), estragos = varios<Estrago>(x.estragos, ESTRAGOS);
-  return quem && estragos.length ? { id: inteiro(x.id, 0), origem: um(x.origem, ['monte', 'morador', 'maquina'] as const, 'monte'), quem, estragos, feitos: varios<Estrago>(x.feitos, ESTRAGOS) } : null;
+  const quem = lerBoneco(x.quem);
+  if (!quem) return null;
+  // cada brinquedo só quebra do jeito dele. Um defeito que ele não pode ter vira o primeiro da lista, para o brinquedo não se perder
+  const pode = BRINQUEDOS[quem.tipo].estragos, bons = varios<Estrago>(x.estragos, ESTRAGOS).filter((e) => pode.includes(e));
+  return { id: inteiro(x.id, 0), origem: um(x.origem, ['monte', 'morador', 'maquina'] as const, 'monte'), quem, estragos: bons.length ? bons : [pode[0]], feitos: varios<Estrago>(x.feitos, ESTRAGOS) };
 }
 export function lerCidade(x: unknown): Cidade | null {
   if (!ehObjeto(x) || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id) || !ehObjeto(x.areas) || !Array.isArray(x.moradores)) return null;
