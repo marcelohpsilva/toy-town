@@ -1,36 +1,12 @@
 // A caixa de papelão: a primeira casa da cidade. Quem montou não reparou que ela está de cabeça para baixo.
 import * as THREE from 'three';
-import { tela } from '../nucleo/desenho';
 import { TAU, limitar, sorteio } from '../nucleo/matematica';
+import { PX, arco, giz, mapear, papelao } from '../nucleo/papelao';
 import { grupo, malha, material } from '../nucleo/pecas';
 
 const L = 1.9, A = 1.08, P = 1.2, E = 0.035;
 /** Porta recortada na frente: posição do meio, largura e altura. */
 const PORTA = { x: 0.32, l: 0.6, a: 0.8 };
-const PX = 460;
-
-/** Papelão: fibras, ondas de dentro aparecendo e amassados. */
-function papelao(l: number, a: number, desenhar?: (x: CanvasRenderingContext2D, w: number, h: number) => void, semente = 3): THREE.CanvasTexture {
-  const w = Math.round(l * PX), h = Math.round(a * PX);
-  const t = tela(w, h, (x) => {
-    const R = sorteio(semente);
-    x.fillStyle = '#cf9f66'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < w; i += 7) { x.fillStyle = `rgba(120,76,32,${0.03 + 0.035 * R()})`; x.fillRect(i, 0, 3, h); }
-    for (let i = 0; i < 900; i++) { x.fillStyle = R() < 0.5 ? 'rgba(255,228,184,.14)' : 'rgba(110,68,28,.13)'; x.fillRect(R() * w, R() * h, 6 + 26 * R(), 1.4); }
-    for (let i = 0; i < 7; i++) { const gx = R() * w, gy = R() * h, r = 40 + 90 * R(), g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, 'rgba(104,62,24,.13)'); g.addColorStop(1, 'rgba(104,62,24,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    desenhar?.(x, w, h);
-  }, !!desenhar);
-  t.anisotropy = 4;
-  return t;
-}
-/** Risco de giz de cera: grosso, falhado e torto. */
-function giz(x: CanvasRenderingContext2D, cor: string, esp: number, pontos: [number, number][], R: () => number): void {
-  x.strokeStyle = cor; x.lineCap = x.lineJoin = 'round';
-  for (let k = 0; k < 3; k++) { x.globalAlpha = 0.62; x.lineWidth = esp * (0.55 + 0.45 * R()); x.beginPath(); pontos.forEach(([a, b], i) => { const u = a + (R() - 0.5) * esp * 0.7, v = b + (R() - 0.5) * esp * 0.7; if (i) x.lineTo(u, v); else x.moveTo(u, v); }); x.stroke(); }
-  x.globalAlpha = 1;
-}
-const arco = (cx: number, cy: number, r: number, de = 0, ate = TAU, n = 22): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = de + ((ate - de) * i) / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
-
 function frente(x: CanvasRenderingContext2D, w: number, h: number): void {
   const R = sorteio(12), u = PX;
   // impresso de fábrica, de cabeça para baixo
@@ -57,14 +33,6 @@ function lado(x: CanvasRenderingContext2D, w: number, h: number): void {
   x.save(); x.translate(w * 0.3, h * 0.4); x.rotate(Math.PI); x.beginPath(); x.arc(0, 0, 62, Math.PI, 0); x.fill(); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, 66); x.arc(14, 66, 14, Math.PI, 0, true); x.stroke(); x.restore();
   x.save(); x.translate(w * 0.68, h * 0.4); x.rotate(Math.PI); x.beginPath(); x.moveTo(-40, -52); x.lineTo(40, -52); x.quadraticCurveTo(40, 22, 0, 26); x.quadraticCurveTo(-40, 22, -40, -52); x.fill(); x.beginPath(); x.moveTo(0, 22); x.lineTo(0, 72); x.moveTo(-28, 76); x.lineTo(28, 76); x.stroke(); x.restore();
 }
-/** UV plano: a posição na chapa vira posição na textura. */
-function mapear(g: THREE.BufferGeometry, l: number, a: number, x0 = -l / 2, y0 = 0): THREE.BufferGeometry {
-  const p = g.getAttribute('position'), uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - x0) / l; uv[i * 2 + 1] = (p.getY(i) - y0) / a; }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
-
 export class Caixa {
   readonly raiz = grupo();
   private abas: { g: THREE.Group; base: number; v: number; a: number; s: number }[] = [];
