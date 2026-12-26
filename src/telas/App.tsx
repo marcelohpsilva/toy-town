@@ -1,5 +1,6 @@
 // A interface: tela de entrada, cidade, oficina e bastidores, onde ficam as cenas de teste.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Pintar } from '../cena/cenas/consertos/pintar';
 import type { Anim, Tela } from '../cena/mundo';
 import type { Aba, Estado, Jogo, Morador } from '../jogo';
 import { Motor } from '../som/motor';
@@ -8,6 +9,7 @@ import { PapelAberto } from './Fichas';
 import { Figura } from './Figura';
 import { IconeSnow, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons, IconeUrso, IconeVolume } from './icones';
 import { MesaDeSons } from './MesaDeSons';
+import { BaseDaOficina, Potes, TopoDaOficina } from './Oficina';
 import { Chave, Fps, PainelDeDesempenho, PainelDeSom, Placar } from './Paineis';
 
 const ABAS: [Aba, string, () => React.JSX.Element][] = [
@@ -26,7 +28,7 @@ const ATOS: Record<Exclude<Aba, 'sons'>, Ato[]> = {
   ],
   palhaco: deTodos('palhaco'), robo: deTodos('robo'), urso: deTodos('urso'),
   cenas: [cena('juntos', 'O susto'), cena('caixa', 'A caixa'), cena('multidao', '40 bonecos'), cena('adivinha', 'Quem falou?')],
-  oficina: [ato('consertos', 'encaixar', 'Encaixar'), ato('consertos', 'parafusar', 'Parafusar'), ato('consertos', 'costurar', 'Costurar'), ato('consertos', 'corda', 'Dar corda')],
+  oficina: ([['limpar', 'Banho'], ['encaixar', 'Encaixar'], ['martelar', 'Martelar'], ['costurar', 'Costurar'], ['parafusar', 'Parafusar'], ['corda', 'Dar corda'], ['pintar', 'Pintar'], ['chave', 'Trambolho']] as const).map(([a, nome]) => ato('consertos', a, nome)),
 };
 const instalado = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const ehIPhone = () => /iPhone|iPad/.test(navigator.userAgent);
@@ -37,7 +39,8 @@ function useMargem(jogo: Jogo, qual: 'topo' | 'base', depende: unknown) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const medir = () => { jogo.mundo.palco.margem[qual] = el.offsetHeight; };
+    // escondidos por um papel aberto, os botões não ocupam nada: quem manda na margem é o papel
+    const medir = () => { if (!el.hidden) jogo.mundo.palco.margem[qual] = el.offsetHeight; };
     const o = new ResizeObserver(medir);
     o.observe(el); medir();
     return () => o.disconnect();
@@ -84,7 +87,7 @@ function Atos({ jogo }: { jogo: Jogo }) {
   const e = jogo.estado;
   if (e.aba === 'sons') return null;
   return (
-    <div className="atos">
+    <div className={ATOS[e.aba].length > 6 ? 'atos muitos' : 'atos'}>
       {ATOS[e.aba].map((a) => {
         const sim = a.sim(e, jogo), para = sim && a.nome === 'Correr';
         return <button key={a.nome} className="tecla ato" aria-pressed={sim} onClick={() => a.faz(jogo)}>{sim && e.duracao > 0 && e.anim !== 'parado' && <i key={e.vez} style={{ animationDuration: `${e.duracao}s` }} />}<span>{para ? 'Parar' : a.nome}</span></button>;
@@ -133,13 +136,24 @@ function NaCidade({ jogo }: { jogo: Jogo }) {
   );
 }
 
+function NaOficina({ jogo }: { jogo: Jogo }) {
+  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado;
+  return (
+    <>
+      <div className="topo cidade oficina" ref={topo}><TopoDaOficina jogo={jogo} /></div>
+      <div className="base cidade" ref={base} hidden={!!ficha}><BaseDaOficina jogo={jogo} /></div>
+      <PapelAberto jogo={jogo} />
+    </>
+  );
+}
+
 export function App({ jogo }: { jogo: Jogo }) {
   const e = useSyncExternalStore(jogo.ouvir, () => jogo.estado), jogando = e.fase === 'jogo';
   useEffect(() => { document.body.classList.toggle('jogando', jogando); }, [jogando]);
   if (!jogando) return <Entrada jogo={jogo} />;
   return (
     <>
-      {e.lugar === 'bastidores' ? <Bastidores jogo={jogo} /> : e.lugar === 'cidade' && e.tela === 'cidade' ? <NaCidade jogo={jogo} /> : null}
+      {e.lugar === 'bastidores' ? <Bastidores jogo={jogo} /> : e.tela === 'cidade' ? <NaCidade jogo={jogo} /> : e.tela === 'oficina' ? <NaOficina jogo={jogo} /> : null}
       <Recado jogo={jogo} />
       <div className={e.cortina ? 'cortina fechada' : 'cortina'} aria-hidden="true"><i /><i /></div>
     </>
@@ -167,6 +181,7 @@ function Bastidores({ jogo }: { jogo: Jogo }) {
       <div className={e.aba === 'sons' ? 'base aberta' : 'base'} ref={base}>
         <Dica jogo={jogo} />
         {e.tela === 'adivinha' && e.aba === 'cenas' && <Palpite jogo={jogo} />}
+        {e.tela === 'consertos' && e.anim === 'pintar' && <Potes jogo={jogo} p={jogo.mundo.gesto('pintar') as Pintar} tipo="palhaco" />}
         {e.aba === 'sons' ? <MesaDeSons jogo={jogo} /> : <Atos jogo={jogo} />}
         <nav aria-label="Moradores e lugares">
           {ABAS.map(([a, nome, Icone]) => <button key={a} aria-current={e.aba === a ? 'page' : undefined} onClick={() => { clique(); setPainel(null); jogo.abrirAba(a); }}><Icone /><span>{nome}</span></button>)}

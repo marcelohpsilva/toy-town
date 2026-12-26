@@ -52,6 +52,18 @@ const torrao = (): THREE.CanvasTexture => tela(256, 256, (x) => {
   for (let i = 0; i < 9; i++) { const a = R() * TAU, r = 92 + R() * 24; x.fillStyle = i % 2 ? '#6f4522' : verdes[i % 4]; x.beginPath(); x.arc(128 + Math.cos(a) * r, 134 + Math.sin(a) * r * 0.9, 3 + R() * 4.5, 0, TAU); x.fill(); }
 });
 
+/** Punhado de espuma: gomos redondos, bolhas maiores por cima e dois escorridos. */
+const espuma = (): THREE.CanvasTexture => tela(256, 256, (x) => {
+  const R = sorteio(47), bola = (cx: number, cy: number, r: number, forca = 1) => {
+    const g = x.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r);
+    g.addColorStop(0, `rgba(255,255,255,${forca})`); g.addColorStop(0.72, `rgba(240,250,255,${forca})`); g.addColorStop(0.93, `rgba(176,214,236,${forca})`); g.addColorStop(1, 'rgba(176,214,236,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill();
+  };
+  for (const [px, l, r] of [[104, 62, 11], [152, 84, 13]]) for (let i = 0; i <= 8; i++) bola(px + 2 * Math.sin(i), 146 + (l * i) / 8, r * (i === 8 ? 1.25 : 0.95));
+  for (let i = 0; i < 34; i++) { const a = R() * TAU, d = Math.sqrt(R()) * 58; bola(128 + Math.cos(a) * d * 1.15, 112 + Math.sin(a) * d * 0.85, 17 + R() * 15); }
+  for (let i = 0; i < 12; i++) { const a = R() * TAU; bola(128 + Math.cos(a) * 88, 112 + Math.sin(a) * 74, 4 + R() * 8); }
+});
+
 export class Vidro {
   readonly grupo = new THREE.Group();
   private coisas: Coisa[] = [];
@@ -68,7 +80,7 @@ export class Vidro {
   /** Metade da altura e da largura visíveis, na distância do vidro. */
   private medidas(): [number, number] { const h = Math.tan((this.camera.fov * Math.PI) / 360) * D; return [h, h * this.camera.aspect]; }
   private mapa(t: NoVidro): THREE.Texture {
-    return (this.mapas[t] ??= t === 'carimbo' ? borracha() : t === 'nariz' ? mancha('255,214,208', 0.75) : t === 'bafo' ? mancha('255,255,255', 0.62) : t === 'grama' ? torrao() : batida());
+    return (this.mapas[t] ??= t === 'carimbo' ? borracha() : t === 'nariz' ? mancha('255,214,208', 0.75) : t === 'bafo' ? mancha('255,255,255', 0.62) : t === 'grama' ? torrao() : t === 'espuma' ? espuma() : batida());
   }
 
   /** Em que lugar do vidro um ponto da cena aparece. */
@@ -91,17 +103,19 @@ export class Vidro {
     const m = new THREE.Mesh(plano, adesivo(map, this.coisas.length));
     m.renderOrder = 20 + (tipo === 'bilhete' ? 5 : 0);
     this.grupo.add(m);
-    this.coisas.push({ tipo, m, t: 0, x, y, giro: tipo === 'bilhete' ? -0.07 : tipo === 'carimbo' ? 0.2 - 0.4 * ((this.coisas.length * 0.618) % 1) : tipo === 'grama' ? 1.1 * ((this.coisas.length * 0.618) % 1) - 0.55 : 0, saiu: 0, dur: { bilhete: dura ?? 7.5, carimbo: 6, nariz: 3.2, bafo: 2.4, toc: 0.24, grama: dura ?? 4 }[tipo], k: tamanho, de });
+    this.coisas.push({ tipo, m, t: 0, x, y, giro: tipo === 'bilhete' ? -0.07 : tipo === 'carimbo' ? 0.2 - 0.4 * ((this.coisas.length * 0.618) % 1) : tipo === 'grama' || tipo === 'espuma' ? 1.1 * ((this.coisas.length * 0.618) % 1) - 0.55 : 0, saiu: 0, dur: { bilhete: dura ?? 7.5, carimbo: 6, nariz: 3.2, bafo: 2.4, toc: 0.24, grama: dura ?? 4, espuma: dura ?? 3 }[tipo], k: tamanho, de });
   }
   private tirar(o: Coisa): void { this.grupo.remove(o.m); (o.m.material as THREE.Material).dispose(); }
   limpar(): void { for (const o of this.coisas) this.tirar(o); this.coisas = []; }
+  /** Tudo o que está colado despenca de uma vez. */
+  escorrer(): void { for (const o of this.coisas) o.saiu ||= Math.max(0.001, o.t); }
   get tem(): NoVidro[] { return this.coisas.map((o) => o.tipo); }
 
   /** O dedo arranca o que estiver colado. Devolve o que saiu. */
   tocar(raio: THREE.Raycaster): NoVidro | null {
     for (let i = this.coisas.length - 1; i >= 0; i--) {
       const o = this.coisas[i];
-      if (o.saiu || (o.tipo === 'grama' && o.t < VOO) || o.tipo === 'toc' || o.tipo === 'bafo' || !raio.intersectObject(o.m, false).length) continue;
+      if (o.saiu || ((o.tipo === 'grama' || o.tipo === 'espuma') && o.t < VOO) || o.tipo === 'toc' || o.tipo === 'bafo' || !raio.intersectObject(o.m, false).length) continue;
       o.saiu = Math.max(0.001, o.t);
       this.aoSair(o.tipo, true);
       return o.tipo;
@@ -126,7 +140,7 @@ export class Vidro {
       } else if (o.tipo === 'carimbo') { largura = 0.62; s = trilha(t, 0, 1.25, 0.06, 0.94, 0.13, 1); op = 0.92 * (1 - suave((t - o.dur + 0.8) / 0.8)); }
       else if (o.tipo === 'nariz') { largura = 0.5; op = 1 - suave((t - 1.2) / 2); s = 1 + 0.04 * t; }
       else if (o.tipo === 'bafo') { largura = 1.3; op = suave(t / 0.25) * (1 - suave((t - 0.7) / 1.6)); s = 0.75 + 0.25 * suave(t / 0.4); }
-      else if (o.tipo === 'grama') {
+      else if (o.tipo === 'grama' || o.tipo === 'espuma') {
         // estala no vidro, gruda e vai escorregando cada vez mais depressa
         largura = 0.66; const u = t - VOO;
         if (u < 0 && o.de) { const v = t / VOO, k = v * v; x = misturar(o.de[0] * w, x, k); y = misturar(o.de[1] * h, y, k) + h * 0.5 * Math.sin(v * Math.PI) * (1 - v); s = misturar(0.12, 0.72, k); giro += 7 * (1 - v); }

@@ -100,7 +100,7 @@ export class Trambolho {
     // ---------- a chave e o saco ----------
     this.torce += dt * (this.trabalhando && !quebrado ? (f === 'parado' ? 1.4 : 3.4) : murcha && f === 'apaga' ? 3 * (1 - murcha) : 0);
     b.raiz.updateMatrixWorld(true);
-    this.chave.visible = b.raiz.visible && m.pronta; this.chave.matrix.multiplyMatrices(b.tronco.grupo.matrixWorld, NAS_COSTAS).multiply(M.makeRotationX(-this.torce));
+    this.chave.visible = b.raiz.visible && m.pronta; this.chave.matrix.multiplyMatrices(b.tronco.grupo.matrixWorld, NAS_COSTAS).multiply(M.makeRotationX(this.torce));
     const cheio = this.devendo ? 1 : 0.42 + 0.5 * limitar(m.rumo / CORDA.punhado, 0, 1);
     this.incha = misturar(this.incha, f === 'traz' || (f === 'despeja' && !this.despejou) ? cheio : 0.3, 1 - Math.exp(-(f === 'despeja' ? 14 : 5) * dt));
     this.saco.visible = f === 'traz' || f === 'despeja' || f === 'vai';

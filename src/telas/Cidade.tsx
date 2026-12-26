@@ -8,7 +8,7 @@ import { Figura, numero } from './Figura';
 const META = PREFEITURA[1].preco;
 
 /** O contador pula quando chega bolinha, e diz à cena para onde elas voam. */
-function Contador({ jogo, c }: { jogo: Jogo; c: Cidade }) {
+export function Contador({ jogo, c }: { jogo: Jogo; c: Cidade }) {
   const n = jogo.bolinhas, ref = useRef<HTMLElement>(null), antes = useRef(n), renda = rendaPorHora(c);
   useLayoutEffect(() => {
     const medir = () => { const r = ref.current?.getBoundingClientRect(); if (r) jogo.mundo.contador = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };

@@ -16,7 +16,8 @@ describe('sons', () => {
       // começa e termina perto do zero, senão estala
       expect(Math.abs(y[y.length - 1])).toBeLessThan(0.01);
       expect(y.length / TAXA).toBeLessThan(nome === 'musica' ? 20 : 5);
-      marcas.add(`${y.length}:${y[Math.floor(y.length / 3)].toFixed(5)}`);
+      // um ponto só pode cair num silêncio que todas têm
+      marcas.add([0.1, 0.2, 0.33, 0.5, 0.7].map((k) => y[Math.floor(y.length * k)].toFixed(5)).join());
     }
     expect(marcas.size).toBe(r.variacoes);
   });

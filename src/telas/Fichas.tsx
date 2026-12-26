@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Jogo } from '../jogo';
 import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha } from '../partida';
-import { faltaConsertar, precoDaCasa, rendaDoNivel, type Cidade, type Passagem, type Servico } from '../regras/cidade';
+import { faltaConsertar, podeMorar, precoDaCasa, rendaDoNivel, type Cidade, type Entrega, type Passagem, type Servico } from '../regras/cidade';
 import { BRINQUEDOS, CASAS, CIDADES, ESTRAGOS, FERRAMENTA, type FerramentaId, type ModeloDeCasa } from '../regras/conteudo';
 import { CORDA, DIA, FERRAMENTAS, HORA, PREFEITURA } from '../regras/precos';
 import { CIDADES_AO_TODO, naPrateleira } from '../regras/salvo';
@@ -201,7 +201,25 @@ function Som({ jogo }: { jogo: Jogo }) {
   return <><h2>Sons</h2><Volumes jogo={jogo} /><Chave ligada={pref.mudo} aoMudar={(mudo) => jogo.caderno.preferir({ mudo })}>Sem som</Chave>{Motor.temSessao && <Chave ligada={pref.mesmoNoSilencioso} aoMudar={(v) => jogo.caderno.preferir({ mesmoNoSilencioso: v })}>Tocar mesmo no silencioso</Chave>}</>;
 }
 
-function Pronto({ jogo, servico: s }: { jogo: Jogo; servico: Servico }) { void jogo; void s; return null; }
+/** O brinquedo ficou inteiro: para onde ele vai, ou quanto pagou. */
+function Pronto({ jogo, servico: s, entrega: e }: { jogo: Jogo; servico: Servico; entrega: Entrega }) {
+  const B = BRINQUEDOS[s.quem.tipo], proximo = jogo.partida.cidade?.oficina[0], ir = (f: () => void) => () => { jogo.motor.tocar('clique'); f(); };
+  return (
+    <>
+      <div className="quem"><CaraDe tipo={s.quem.tipo} /><span><h2>{s.quem.nome} está inteiro</h2><small>{B.nome}</small></span></div>
+      {e.que === 'mora' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Vai morar no lote {e.lote + 1} e já deixou o primeiro aluguel na porta.</p></>}
+      {e.que === 'espera' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Quer morar aqui, mas falta casa. Espera na calçada, de mala na mão.</p></>}
+      {e.que === 'paga' && <p>{s.origem === 'morador' ? 'Volta para casa e paga o conserto:' : B.porque && !podeMorar(jogo.partida.cidade!, s.quem.tipo) ? `Ainda não pode morar aqui. ${B.porque} Pagou e seguiu viagem:` : 'Não há lote vago. Pagou e seguiu viagem:'} <Valor n={e.bolinhas} mais /></p>}
+      {e.que === 'maquina' && <p>Agora só falta corda. Cada volta na chave vale duas horas de trabalho.</p>}
+      <div className="acoes">
+        {proximo && e.que !== 'maquina' && <button className="tecla" onClick={ir(() => jogo.pedirOficina(proximo.id))}>Próximo da fila</button>}
+        {e.que === 'maquina' ? <button className="tecla principal" onClick={ir(() => jogo.pedirOficina('corda'))}><Figura nome="corda" />Dar corda</button>
+          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina({ tipo: 'construir', lote: null }))}><Figura nome="casa" />Escolher lote</button>
+          : <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina())}>{e.que === 'mora' ? 'Levar para casa' : 'Ver a cidade'}</button>}
+      </div>
+    </>
+  );
+}
 
 function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'batizar') return <Batizar jogo={jogo} />;
@@ -211,7 +229,7 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'ausencia') return <Ausencia jogo={jogo} />;
   if (f.tipo === 'som') return <Som jogo={jogo} />;
   if (f.tipo === 'volta') return <Volta jogo={jogo} p={f.passagem} />;
-  if (f.tipo === 'pronto') return <Pronto jogo={jogo} servico={f.servico} />;
+  if (f.tipo === 'pronto') return <Pronto jogo={jogo} servico={f.servico} entrega={f.entrega} />;
   if (!c) return null;
   if (f.tipo === 'construir') return <Construir jogo={jogo} c={c} lote={f.lote} />;
   if (f.tipo === 'oficina') return <Servicos jogo={jogo} c={c} />;
@@ -223,7 +241,7 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
 
 /** A moldura de todas elas. Avisa a câmera de quanto espaço ocupa, para o assunto continuar à vista. */
 export function PapelAberto({ jogo }: { jogo: Jogo }) {
-  const f = jogo.estado.ficha, ref = useRef<HTMLDivElement>(null), tipo = f?.tipo, presa = tipo === 'batizar';
+  const f = jogo.estado.ficha, ref = useRef<HTMLDivElement>(null), tipo = f?.tipo, presa = tipo === 'batizar', semFechar = presa || tipo === 'pronto';
   useLayoutEffect(() => {
     const el = ref.current, { margem } = jogo.mundo.palco;
     if (!el || presa) return;
@@ -235,7 +253,7 @@ export function PapelAberto({ jogo }: { jogo: Jogo }) {
   return (
     <div ref={ref} className={`papel ${tipo}`} role="dialog" aria-modal={presa}>
       <Conteudo jogo={jogo} f={f} c={jogo.partida.cidade} />
-      {!presa && <button className="tecla redonda fecha" aria-label="Fechar" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha(null); }}><Figura nome="fechar" tam={20} /></button>}
+      {!semFechar && <button className="tecla redonda fecha" aria-label="Fechar" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha(null); }}><Figura nome="fechar" tam={20} /></button>}
     </div>
   );
 }

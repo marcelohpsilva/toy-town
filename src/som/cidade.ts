@@ -38,8 +38,8 @@ export const caixaCai = (s: number): Onda => {
 /** Fita adesiva puxada do rolo. */
 const fita = (R: Sorte, d: number): Onda => {
   const y = silencio(d); let f = 330 * varia(R, 0.1);
-  for (let t = 0.002; t < d; t += varia(R, 0.35) / f) { f *= 1.012; somar(y, estalo(0.0008, 2600 + 2200 * R(), 0.9, semente(R), 0.4 + 0.5 * R()), t, suave(t / 0.02)); }
-  return filtrar(y, 'agudo', 900);
+  for (let t = 0.002; t < d; t += varia(R, 0.35) / f) { f *= 1.012; somar(y, estalo(0.0008, 2600 + 2200 * R(), 0.9, semente(R), 0.4 + 0.5 * R()), t, suave(t / 0.02) * suave((d - t) / 0.03)); }
+  return acabar(filtrar(y, 'agudo', 900));
 };
 /** A caixa desce dobrada, bate, abre e ganha fita. Acompanha a montagem em cena. */
 export const casaPapelao = (s: number): Onda => {

@@ -6,6 +6,8 @@ import { Palhaco, type AnimPalhaco } from '../bonecos/palhaco/modelo';
 import { Robo, type AnimRobo } from '../bonecos/robo/modelo';
 import { Urso, type AnimUrso } from '../bonecos/urso/modelo';
 import type { Boneco } from '../bonecos/boneco';
+import { Roupa } from '../bonecos/roupas';
+import type { Tipo } from '../regras/conteudo';
 import { TAU } from '../nucleo/matematica';
 import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha, Partida } from '../partida';
@@ -17,11 +19,13 @@ import { CenaAdivinha } from './cenas/adivinha';
 import { CenaSnow } from './cenas/snow';
 import { CenaCaixa } from './cenas/caixa';
 import { CenaCidade } from './cenas/cidade';
-import { CenaConsertos } from './cenas/consertos';
+import { CenaConsertos, fazerGesto } from './cenas/consertos';
+import type { Gesto } from './cenas/consertos/gesto';
 import type { Alvo, Cena } from './cenas/cena';
 import { Bolinhas } from './cidade/bolinhas';
 import { CenaJuntos } from './cenas/juntos';
 import { CenaMultidao } from './cenas/multidao';
+import { CenaOficina } from './cenas/oficina';
 import { CenaPalhaco } from './cenas/palhaco';
 import { CenaRobo } from './cenas/robo';
 import { CenaUrso } from './cenas/urso';
@@ -32,13 +36,13 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'cidade' | 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
+export type Tela = 'cidade' | 'oficina' | 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
 /** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
-export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda';
+export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda' | 'limpar' | 'martelar' | 'pintar' | 'chave';
 export type Anim = AnimSnow | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { cidade: CenaCidade, snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { cidade: CenaCidade, oficina: CenaOficina, snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
 
 export class Mundo {
   readonly palco: Palco;
@@ -68,7 +72,8 @@ export class Mundo {
   /** Onde fica o contador na tela, em pixels, e quantas bolinhas ainda voam até ele. */
   contador = { x: 60, y: 60 };
   aCaminho = 0;
-  aoContar: () => void = () => {};
+  /** Mudou algo que a interface mostra: o contador ou a dica do conserto. */
+  aoNotar: () => void = () => {};
   antesDeMudar: () => void = () => {};
   aoMudar: (tela: Tela, anim: Anim) => void = () => {};
   private cenas: Partial<Record<Tela, Cena>> = {};
@@ -114,6 +119,14 @@ export class Mundo {
   get robo(): Robo { return (this._robo ??= this.receberBoneco(new Robo(this.brilho), 'robo')); }
   private _urso: Urso | null = null;
   get urso(): Urso { return (this._urso ??= this.receberBoneco(new Urso(this.brilho), 'urso')); }
+  private roupas: Partial<Record<Tipo, Roupa>> = {};
+  /** O que o boneco de perto está vestindo. Só existe depois que alguém precisa trocar a cor ou o enfeite dele. */
+  roupa(t: Tipo): Roupa { return (this.roupas[t] ??= new Roupa(this[t], t)); }
+  /** Devolve a todos a cara de fábrica. */
+  despir(): void { for (const r of Object.values(this.roupas)) { r.vestir({ cores: {}, enfeite: 'nenhum' }); r.estragar([]); } }
+  private gestos: Partial<Record<AnimConserto, Gesto>> = {};
+  /** Um gesto de conserto. Só existe um de cada, e quem estiver em cena usa. */
+  gesto(a: AnimConserto): Gesto { return (this.gestos[a] ??= fazerGesto(a, this)); }
   private receberBoneco<T extends Boneco>(b: T, quem: string): T {
     b.raiz.userData.quem = b.cenario.userData.quem = quem;
     b.raiz.visible = b.cenario.visible = false;
@@ -144,11 +157,11 @@ export class Mundo {
   /** Conta as bolinhas uma a uma, conforme chegam. Devolve o que chamar em cada chegada. */
   creditar(quantas: number): (i: number, de: number) => void {
     let chegaram = 0, somadas = 0;
-    this.aCaminho += quantas; this.aoContar();
+    this.aCaminho += quantas; this.aoNotar();
     return (_i, de) => {
       const ate = Math.round((quantas * ++chegaram) / de);
       this.aCaminho = Math.max(0, this.aCaminho - (ate - somadas)); somadas = ate;
-      this.aoContar(); this.dizer('gude', { vol: 0.5, tom: Math.min(14, chegaram) });
+      this.aoNotar(); this.dizer('gude', { vol: 0.5, tom: Math.min(14, chegaram) });
     };
   }
   /** As bolinhas estouram de um lugar e correm para o contador. */
@@ -162,7 +175,7 @@ export class Mundo {
   escolher(tela: Tela, anim: Anim): void {
     this.antesDeMudar();
     const trocou = tela !== this.tela || !this.atual, { palco } = this, k = `${tela}/${anim}`;
-    if (trocou) { this.atual?.sair(); this.vidro.limpar(); this.sopros.limpar(); if (this._gudes) { this._gudes.pousar(); this._gudes.comPortas = tela === 'cidade'; } this.aCaminho = 0; this.aoContar(); }
+    if (trocou) { this.atual?.sair(); this.vidro.limpar(); this.sopros.limpar(); if (this._gudes) { this._gudes.pousar(); this._gudes.comPortas = tela === 'cidade'; } this.aCaminho = 0; this.aoNotar(); }
     this.tela = tela;
     this.anim = anim;
     this.t = 0;
@@ -283,7 +296,7 @@ export class Mundo {
 
   private ultimaFala: NomeSom | '' = '';
   /** Sorteia uma fala sem repetir a anterior. */
-  sortear(l: NomeSom[]): NomeSom { const o = l.filter((x) => x !== this.ultimaFala); return (this.ultimaFala = o[Math.floor(Math.random() * o.length)]) as NomeSom; }
+  sortear(l: NomeSom[]): NomeSom { const o = l.length > 1 ? l.filter((x) => x !== this.ultimaFala) : l; return (this.ultimaFala = o[Math.floor(Math.random() * o.length)]) as NomeSom; }
 
   /** Um toque curto: tudo responde com movimento e som. */
   cutucar(px: number, py: number): string {

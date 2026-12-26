@@ -71,7 +71,8 @@ export class Particulas {
 
   private r(): number { this.sorte = (this.sorte * 9301 + 0.49297) % 1; return this.sorte; }
 
-  soltar(tipo: Sopro, ponto: THREE.Vector3, direcao: THREE.Vector3, forca = 1): void {
+  /** `cor` troca a cor de costume, para pingo de tinta. */
+  soltar(tipo: Sopro, ponto: THREE.Vector3, direcao: THREE.Vector3, forca = 1, cor?: string): void {
     const T = TIPOS[tipo], f = this.formas[T.forma], n = Math.max(1, Math.round(T.n * Math.min(1.6, Math.max(0.6, forca))));
     dir.copy(direcao).normalize();
     lado.set(dir.z, 0, -dir.x); if (lado.lengthSq() < 0.01) lado.set(1, 0, 0); lado.normalize(); alto.crossVectors(lado, dir);
@@ -81,7 +82,7 @@ export class Particulas {
       f.g.push({
         x: ponto.x, y: ponto.y, z: ponto.z,
         vx: v * (dir.x + lado.x * c + alto.x * s), vy: v * (dir.y + lado.y * c + alto.y * s), vz: v * (dir.z + lado.z * c + alto.z * s),
-        t: 0, tipo: T, cor: new THREE.Color(T.cores[Math.floor(this.r() * T.cores.length)]), giro: this.r() * TAU, vg: (this.r() - 0.5) * 9, k: (0.75 + 0.5 * this.r()) * Math.sqrt(forca),
+        t: 0, tipo: T, cor: new THREE.Color(cor ?? T.cores[Math.floor(this.r() * T.cores.length)]), giro: this.r() * TAU, vg: (this.r() - 0.5) * 9, k: (0.75 + 0.5 * this.r()) * Math.sqrt(forca),
       });
     }
   }

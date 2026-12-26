@@ -65,6 +65,8 @@ export const BRINQUEDOS: Record<Tipo, Brinquedo> = {
     cores: [{}, { corpo: '#2f7de1', cabeca: '#2f7de1', mao: '#ffc629', pe: '#2f7de1' }, { corpo: '#43b649', cabeca: '#43b649', mao: '#ff6fae', pe: '#43b649' }, { corpo: '#e3202c', cabeca: '#e3202c', mao: '#f1ead8', pe: '#e3202c' }, { corpo: '#8a4be0', cabeca: '#8a4be0', mao: '#14b8a6', pe: '#8a4be0' }],
   },
 };
+/** Como cada pedaço se chama na hora de pintar. */
+export const NOME_DO_PEDACO: Record<string, string> = { corpo: 'corpo', cabeca: 'cabeça', mao: 'mãos', pe: 'pés', touca: 'touca', caixa: 'caixa', sapato: 'sapatos', cabelo: 'cabelo', chapeu: 'chapéu' };
 export const TIPOS = Object.keys(BRINQUEDOS) as Tipo[];
 /** Enfeite que distingue dois brinquedos do mesmo tipo. */
 export const ENFEITES = ['nenhum', 'oculos', 'bigode', 'gravata', 'curativo', 'flor'] as const;

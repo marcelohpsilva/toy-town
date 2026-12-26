@@ -1,14 +1,15 @@
 // Liga tudo: partida, cena, sons, oficina de fabricação e gravação. A interface em React só conversa com esta classe.
 import { CenaAdivinha } from './cena/cenas/adivinha';
 import type { CenaCidade } from './cena/cenas/cidade';
-import { CenaConsertos } from './cena/cenas/consertos';
+import { CenaDeGestos } from './cena/cenas/consertos/base';
 import type { CenaMultidao } from './cena/cenas/multidao';
+import type { CenaOficina, Trabalho } from './cena/cenas/oficina';
 import type { Anim, Tela } from './cena/mundo';
 import { Mundo } from './cena/mundo';
 import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
-import { Partida, type Ficha } from './partida';
+import { Partida, type Acontecimento, type Ficha } from './partida';
 import { proximoPasso, type Passo } from './regras/cidade';
 import type { FerramentaId, ModeloDeCasa } from './regras/conteudo';
 import { MINUTO } from './regras/precos';
@@ -74,9 +75,10 @@ export class Jogo {
     this.mundo.abrirFicha = (f) => this.abrirFicha(f);
     this.mundo.recado = (texto, figura) => this.recado(texto, figura);
     this.mundo.pedirOficina = (s) => this.pedirOficina(s);
-    this.mundo.aoContar = () => this.avisar();
+    this.mundo.aoNotar = () => this.avisar();
     this.partida.aoMudar = () => this.guarda.gravar(this.partida.salvo);
     this.partida.ouvir((a) => { if (a.que === 'recolheu' || a.que === 'corda') this.partida.marcar(a.que); if (a.que !== 'passou' || a.passagem.punhados || a.passagem.enguicou || a.passagem.parou) this.avisar(); });
+    this.partida.ouvir((a) => this.naOficina(a));
     this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
     this.lido = this.guarda.abrir().then((s) => { if (s) this.partida.carregar(s); this.avisar(); });
     this.mundo.escolher('palhaco', 'guardado');
@@ -210,6 +212,12 @@ export class Jogo {
     if (this.segundos % 120 === 0) this.guarda.gravar(this.partida.salvo);
   }
   private sair(): void { if (!this.partida.cidade) return; this.partida.passar(); this.guarda.gravar(this.partida.salvo); this.guarda.gravarJa(true); }
+  /** Longe da cidade, os avisos dela também chegam. Se o serviço sumiu, não há o que fazer na bancada. */
+  private naOficina(a: Acontecimento): void {
+    if (this.estado?.lugar !== 'oficina') return;
+    if (a.que === 'passou' && a.passagem.enguicou) this.recado(`${a.passagem.enguicou.nome} enguiçou e entrou na fila.`, 'maos');
+    if (a.que === 'abriu' && !this.oficinaEmCena.vale) this.sairDaOficina();
+  }
   private chegar(): void {
     if (this.estado.fase !== 'jogo' || !this.partida.cidade) return;
     const p = this.partida.voltar();
@@ -221,6 +229,28 @@ export class Jogo {
     this.mudar({ ficha: f });
     if (this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade') this.cidadeEmCena.mostrarFicha(f);
   }
+  // ---------- oficina ----------
+  get oficinaEmCena(): CenaOficina { return this.mundo.cena('oficina') as CenaOficina; }
+  /** Leva o jogador para a bancada. Serve também para emendar um serviço no outro. */
+  private irParaOficina(t: Trabalho): void {
+    if (!this.partida.cidade || this.estado.fase !== 'jogo') return;
+    this.fecharCortina(() => {
+      const o = this.oficinaEmCena;
+      o.preparar(t); o.aoSair = () => this.sairDaOficina();
+      this.mudar({ lugar: 'oficina' });
+      this.mundo.escolher('oficina', 'parado');
+      if (!o.quem) this.voltarParaMesa();
+    });
+  }
+  pedirOficina(s: number | 'corda'): void { this.irParaOficina(s === 'corda' ? { que: 'corda' } : { que: 'servico', id: s }); }
+  pintar(id: number): void { this.irParaOficina({ que: 'pintura', id }); }
+  /** De volta à cidade. O que ficou pela metade continua na fila, do jeito que estava. */
+  sairDaOficina(ficha: Ficha | null = null): void {
+    this.fecharCortina(() => { this.voltarParaMesa(); this.motor.musica(this.mundo.comMusica); if (ficha) this.abrirFicha(ficha); });
+  }
+  /** A interface mudou algo na cena sem passar pela partida. */
+  redesenhar(): void { this.avisar(); }
+
   // ---------- prateleira e cópia ----------
   /** Retrato para a tampa da caixa. Precisa sair logo depois de desenhar, senão a tela já foi apagada. */
   private fotografar(): void {
@@ -271,8 +301,6 @@ export class Jogo {
   recado(texto: string, figura?: NomeDaFigura): void { this.mudar({ recado: { id: ++this.numero, texto, figura } }); }
   construir(lote: number, modelo: ModeloDeCasa): boolean { const foi = this.partida.construir(lote, modelo); if (foi) this.abrirFicha(null); return foi; }
   comprar(f: FerramentaId): boolean { return this.partida.comprar(f); }
-  pedirOficina(_s: number | 'corda'): void { /* a oficina chega no próximo passo */ }
-  pintar(_id: number): void { /* idem */ }
   get passo(): Passo | null { const c = this.partida.cidade; return c ? proximoPasso(c) : null; }
   /** Bolinhas que a interface mostra: as que ainda voam só contam quando chegam. */
   get bolinhas(): number { return Math.max(0, (this.partida.cidade?.bolinhas ?? 0) - this.mundo.aCaminho); }
@@ -328,7 +356,7 @@ export class Jogo {
   private dica(): string {
     const m = this.mundo, c = m.cena(m.tela);
     if (this.estado.fase !== 'jogo' || this.estado.aba === 'sons' || m.anim === 'surpresa') return '';
-    const d = c instanceof CenaConsertos ? c.dica : m.tela === 'multidao' ? 'Toque em alguém. Depois toque na grama.' : m.tela === 'caixa' ? (m.anim === 'caixa' && m.vez ? 'Dá para salvar o urso: toque nela a tempo.' : '') : m.tela !== 'juntos' && m.tela !== 'adivinha' && m.anim === 'parado' ? 'Toque nos bonecos. Arraste para girar.' : '';
+    const d = c instanceof CenaDeGestos ? c.dica : m.tela === 'multidao' ? 'Toque em alguém. Depois toque na grama.' : m.tela === 'caixa' ? (m.anim === 'caixa' && m.vez ? 'Dá para salvar o urso: toque nela a tempo.' : '') : m.tela !== 'juntos' && m.tela !== 'adivinha' && m.anim === 'parado' ? 'Toque nos bonecos. Arraste para girar.' : '';
     return d && (this.vistas[d] = (this.vistas[d] ?? 0) + 1) <= 2 ? d : '';
   }
   /** Mesa de sons: mostra o dono do som e toca. Devolve a variação que saiu. */

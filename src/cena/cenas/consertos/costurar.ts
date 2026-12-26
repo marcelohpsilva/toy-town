@@ -100,7 +100,7 @@ export class Costurar extends Gesto {
     const linha = malha(this.fio.geometria, material(0xffffff, 0.7, { vertexColors: true }));
     this.fio.geometria.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
     this.corpo = grupo(0, 0, 0, buraco, ...this.beiras.map((t) => malha(t.geometria, lado)), ...this.tufos, ...this.furos, this.no, linha);
-    this.corpo.traverse((o) => { o.userData.parte ??= 'barriga'; });
+    this.corpo.traverse((o) => { o.userData.parte ??= 'barriga'; }); this.corpo.userData.avulso = true;
     b.add(this.corpo);
     this.agulha = agulha(verniz(this.m.reflexo));
     this.agulha.scale.setScalar(1.05);

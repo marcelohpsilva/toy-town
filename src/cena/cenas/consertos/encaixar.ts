@@ -45,7 +45,7 @@ export class Encaixar extends Gesto {
         const a = malha(aro, material('#19c3b2', 0.35, { emissive: '#19c3b2', emissiveIntensity: 0 })), f = malha(fundo, material('#141a2b', 0.9));
         for (const o of [a, f]) { o.position.copy(b); if (k) o.position.z -= Math.sign(b.z) * 0.032; else o.position.y -= 0.02; o.rotation.set(k ? (b.z > 0 ? 0 : Math.PI) : -Math.PI / 2, 0, 0); o.castShadow = false; }
         f.position.addScaledVector(b.clone().setY(k ? 0 : b.y).normalize(), 0.004);
-        this.aros.push(a); this.fundos.push(f); r.tronco.grupo.add(a, f);
+        a.userData.avulso = f.userData.avulso = true; this.aros.push(a); this.fundos.push(f); r.tronco.grupo.add(a, f);
       });
     }
     this.desmontar(false);

@@ -411,7 +411,7 @@ const multidao: Partial<Record<Anim, Partitura>> = {
   tonto: () => [s(0, 'tontura', 0.9), s(0.35, 'ue', 0.8), s(0.8, 'bipDuvida', 0.7), s(1.5, 'urHum', 0.9), s(2.3, 'deCostas', 0.5), s(3.1, 'bipMomento', 0.7), s(3.6, 'ai', 0.8)],
 };
 
-const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { cidade: multidao, palhaco, snow, robo, urso, juntos, caixa, consertos: {}, multidao, adivinha: {} };
+const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { cidade: multidao, oficina: {}, palhaco, snow, robo, urso, juntos, caixa, consertos: {}, multidao, adivinha: {} };
 
 /** Eventos de uma volta da animação, em ordem. */
 export const partitura = (tela: Tela, anim: Anim, volta = 0, vez = volta): Evento[] => (TODAS[tela][anim]?.(volta, vez) ?? []).sort((a, b) => a.t - b.t);

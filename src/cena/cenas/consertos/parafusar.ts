@@ -45,7 +45,7 @@ export class Parafusar extends Gesto {
       this.pino = parafuso(m); this.solto = parafuso(m); this.solto.scale.setScalar(p.escala);
       this.furo = malha(new THREE.CylinderGeometry(0.056, 0.056, 0.01, 20), material('#3b2114', 0.95)); this.furo.rotation.z = Math.PI / 2; this.furo.castShadow = false;
       this.suporte.position.set(0.276, 0.262, 0); this.suporte.rotation.z = 0.62;
-      this.suporte.add(this.pino, this.furo);
+      this.suporte.add(this.pino, this.furo); this.suporte.userData.avulso = true;
       p.cabeca.add(this.suporte); quintal.cena.add(this.solto);
     }
     this.suporte.visible = true;

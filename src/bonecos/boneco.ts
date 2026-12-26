@@ -7,7 +7,7 @@ import { bocaDaFala, type Fala } from '../som/fala';
 /** Nuvenzinhas, faíscas e tufos que os bonecos soltam. Quem desenha é a cena. */
 export type Sopro = 'vapor' | 'poeira' | 'algodao' | 'faisca' | 'pum' | 'folha' | 'estrela' | 'ze' | 'nota' | 'gota';
 /** O que um boneco pode fazer com o vidro da tela. */
-export type NoVidro = 'carimbo' | 'bilhete' | 'nariz' | 'bafo' | 'toc' | 'grama';
+export type NoVidro = 'carimbo' | 'bilhete' | 'nariz' | 'bafo' | 'toc' | 'grama' | 'espuma';
 
 export interface Entrada<A extends string, X> {
   anim?: A; t?: number;

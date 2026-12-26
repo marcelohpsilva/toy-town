@@ -1,7 +1,8 @@
-// O que os quatro consertos têm em comum: cada um dura poucos segundos e é feito com o dedo direto na peça.
+// O que todo conserto tem em comum: dura poucos segundos e é feito com o dedo direto na peça.
 import * as THREE from 'three';
 import type { Mundo } from '../../mundo';
 import type { Enquadro } from '../../palco';
+import type { Tipo } from '../../../regras/conteudo';
 import type { Alvo } from '../cena';
 
 const plano = new THREE.Plane(), frente = new THREE.Vector3();
@@ -13,6 +14,10 @@ export abstract class Gesto {
   /** Segundos desde a última vez que o dedo mexeu em alguma coisa: é quando a peça se oferece. */
   protected quieto = 0;
   pronto = false;
+  /** Em quem se mexe. Só muda o que acontece nos gestos que servem para qualquer brinquedo. */
+  tipo: Tipo = 'urso';
+  /** Nos bastidores, três cutucões estragam tudo de novo. No jogo, o que foi consertado fica consertado. */
+  repete = true;
   constructor(protected readonly m: Mundo) {}
   abstract entrar(): void;
   abstract sair(): void;

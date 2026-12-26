@@ -42,12 +42,16 @@ function regraDe(tipo: Tipo, o: THREE.Mesh, m: THREE.MeshStandardMaterial): Regr
   }
   return null;
 }
+/** Coisa que um gesto pendurou no boneco e que não faz parte dele. */
+const avulsa = (o: THREE.Object3D): boolean => { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (k.userData.avulso) return true; return false; };
+/** Que pedaço o dedo tocou. Parte sem cor própria, como olho e visor, conta como o pedaço em volta. */
+export function pedacoDe(tipo: Tipo, o: THREE.Object3D): string | null { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (k.userData.pedaco) return String(k.userData.pedaco); const p = parteDe(o); return REGRAS[tipo].find((r) => r.partes.includes(p) && p !== 'nenhuma')?.pedaco ?? null; }
 const pintar = (m: THREE.Material): m is THREE.MeshStandardMaterial => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial;
 
 // ---------- enfeites ----------
 /** Onde cada enfeite se prende: olhos, embaixo do nariz, pescoço, testa e orelha, medidos em cada cabeça. */
 interface Medidas { olhos: [number, number, number]; raio: number; labio: [number, number]; gravata: [number, number]; testa: [number, number, number, number]; flor: [number, number, number]; }
-const MEDIDAS: Record<Tipo, Medidas> = {
+export const MEDIDAS: Record<Tipo, Medidas> = {
   robo: { olhos: [0.4, 0.332, 0.166], raio: 0.165, labio: [0.4, 0.2], gravata: [0.345, 0.76], testa: [0.25, 0.505, -0.16, 0.3], flor: [0.06, 0.585, 0.3] },
   urso: { olhos: [0.43, 0.078, 0.155], raio: 0.128, labio: [0.545, -0.145], gravata: [0.33, 0.52], testa: [0.33, 0.2, -0.2, 0.35], flor: [0.06, 0.37, 0.36] },
   palhaco: { olhos: [0.41, 0.115, 0.134], raio: 0.135, labio: [0.435, -0.125], gravata: [0.3, 0.215], testa: [0.33, 0.235, -0.15, 0.3], flor: [0.1, 0.2, 0.42] },
@@ -82,6 +86,13 @@ function fazerEnfeites(t: Tipo, leve: boolean): Record<Exclude<Enfeite, 'nenhum'
   return r;
 }
 // ---------- estragos vistos de longe ----------
+/** Galos de quem chega amassado: onde nascem, para onde apontam e o tamanho. O martelinho encontra os mesmos. */
+export interface Galo { em: 'cabeca' | 'corpo'; p: [number, number, number]; n: [number, number, number]; r: number }
+export const GALOS: readonly Galo[] = [
+  { em: 'cabeca', p: [0.12, 0.53, 0.25], n: [0.25, 1, 0.45], r: 0.135 }, { em: 'cabeca', p: [0.22, 0.5, -0.2], n: [0.6, 1, -0.3], r: 0.105 }, { em: 'corpo', p: [0.27, 0.4, -0.29], n: [1, 0.25, -0.35], r: 0.12 },
+];
+/** Altura de um galo em relação ao raio, e o vermelho da ponta. */
+export const ALTO_DO_GALO = 1.6, PONTA_DO_GALO = '#ff3f35';
 /** O que denuncia o problema antes de abrir a oficina: galos na lata, algodão fugindo da barriga, parafuso saindo da testa. */
 function fazerMarcas(b: Corpo, leve: boolean): Partial<Record<Estrago, THREE.Mesh[]>> {
   const mat = (tintaDeEnfeite ??= new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42 })), n = leve ? 0.5 : 1, q = (x: number) => Math.max(6, Math.round(x * n));
@@ -93,9 +104,11 @@ function fazerMarcas(b: Corpo, leve: boolean): Partial<Record<Estrago, THREE.Mes
     return { descosturado: [pronta(c, b.tronco.barriga)] };
   }
   if ('cab' in b) {
-    const galo = (c: Cola, x: number, y: number, z: number, r: number, dx: number, dy: number, dz: number) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize()), new THREE.Vector3(r, r * 1.25, r)); c.por(new THREE.SphereGeometry(1, q(16), q(10), 0, TAU, 0, 1.75), ROBO.lata, m); c.por(new THREE.SphereGeometry(0.62, q(12), q(6), 0, TAU, 0, 0.9), '#ff4b3a', m.clone().multiply(encaixe(0, 0.44, 0))); };
     const cab = new Cola(), corpo = new Cola();
-    galo(cab, 0.1, 0.55, 0.26, 0.1, 0.1, 1, 0.35); galo(cab, 0.2, 0.52, -0.2, 0.075, 0.4, 1, -0.2); galo(corpo, 0.28, 0.4, -0.3, 0.095, 1, 0.2, -0.35);
+    for (const g of GALOS) {
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(...g.p), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...g.n).normalize()), new THREE.Vector3(g.r, g.r * ALTO_DO_GALO, g.r)), c = g.em === 'cabeca' ? cab : corpo;
+      c.por(new THREE.SphereGeometry(1, q(16), q(10), 0, TAU, 0, 1.75), ROBO.lata, m).por(new THREE.SphereGeometry(0.74, q(14), q(8), 0, TAU, 0, 1.25), PONTA_DO_GALO, m.clone().multiply(encaixe(0, 0.32, 0)));
+    }
     return { amassado: [pronta(cab, b.cab.grupo), pronta(corpo, b.tronco.grupo)] };
   }
   const c = new Cola(), em = encaixe(0.276, 0.262, 0, 0, 0, 0.62);
@@ -103,7 +116,7 @@ function fazerMarcas(b: Corpo, leve: boolean): Partial<Record<Estrago, THREE.Mes
   for (const g of [0, Math.PI / 2]) c.por(new THREE.BoxGeometry(0.02, 0.17, 0.036), '#3a2a18', em.clone().multiply(encaixe(0.348, 0, 0, g)));
   return { frouxo: [pronta(c, b.cabeca)] };
 }
-const cabecaDe = (b: Corpo): THREE.Object3D => ('toucaG' in b ? b.cab.miolo : 'cab' in b ? b.cab.grupo : b.cabeca), peitoDe = (b: Corpo): THREE.Object3D => ('tronco' in b ? b.tronco.grupo : b.corpo);
+export const cabecaDe = (b: Corpo): THREE.Object3D => ('toucaG' in b ? b.cab.miolo : 'cab' in b ? b.cab.grupo : b.cabeca), peitoDe = (b: Corpo): THREE.Object3D => ('tronco' in b ? b.tronco.grupo : b.corpo);
 
 /** Cor de cada pedaço agora: a pintada ou, sem tinta, a original. */
 const corDe = (t: Tipo, b: Pick<Boneco, 'cores'>, pedaco: string): string => b.cores[pedaco] ?? ORIGINAL[t][pedaco];
@@ -123,7 +136,7 @@ export class Roupa {
     if (juntos) this.lamas.push(lama);
     corpo.raiz.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || Array.isArray(m.material) || !pintar(m.material)) return;
+      if (!m.isMesh || Array.isArray(m.material) || !pintar(m.material) || avulsa(m)) return;
       const r = regraDe(tipo, m, m.material);
       if (juntos) { m.userData.tinta = r ? this.demaos[r.pedaco].agora : null; m.userData.lama = lama; m.userData.base = r?.base ?? null; m.userData.pedaco = r?.pedaco; return; }
       const k = `${m.material.uuid}|${r?.pedaco ?? ''}`;
@@ -151,6 +164,8 @@ export class Roupa {
     d.u = ja ? 1 : 0;
     if (ja) d.agora.copy(d.para);
   }
+  /** A cor que um pedaço tem agora. */
+  corAgora(p: string): THREE.Color { const c = this.demaos[p]?.agora; return c && c.w > 0.5 ? new THREE.Color(c.x, c.y, c.z) : new THREE.Color(ORIGINAL[this.tipo][p]); }
   /** Mostra no corpo o que ainda falta consertar. */
   estragar(l: readonly Estrago[]): void { for (const e in this.marcas) for (const m of this.marcas[e as Estrago]!) m.visible = l.includes(e as Estrago); this.lama = l.includes('sujo') ? 1 : 0; }
   get lama(): number { return this.lamaAgora; }
