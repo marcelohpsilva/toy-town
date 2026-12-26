@@ -139,8 +139,9 @@ function Prateleira({ jogo }: { jogo: Jogo }) {
       <div className="acoes"><button className="tecla principal" onClick={() => setApagando(null)}>Deixar como está</button><button className="tecla" onClick={() => { if (apagando.vez === 1) { jogo.motor.tocar('ue'); setApagando({ id: alvo.id, vez: 2 }); } else { jogo.apagarCidade(alvo.id); setApagando(null); } }}>{apagando.vez === 1 ? 'Quero apagar' : 'Apagar para sempre'}</button></div>
     </>
   );
-  const Tampa = ({ c, mesa }: { c: Cidade; mesa?: boolean }) => (
-    <li className={mesa ? 'tampa posta' : 'tampa'}>
+  // função comum, e não componente: declarado aqui dentro, o React trocaria os botões a cada atualização e o toque se perderia
+  const tampa = (c: Cidade, mesa = false) => (
+    <li key={c.id} className={mesa ? 'tampa posta' : 'tampa'}>
       <span className="retrato" style={c.foto ? { backgroundImage: `url(${c.foto})` } : undefined}>{!c.foto && <Figura nome="caixa" tam={44} />}</span>
       <span><b>{c.nome}</b><small>{c.moradores.length === 1 ? '1 morador' : `${c.moradores.length} moradores`}, {bolinhas(c.bolinhas)}</small>
         <span className="acoes">{mesa ? <i>Na mesa</i> : <button className="tecla pequena principal" onClick={() => jogo.trocarDeCidade(c.id)}>Pôr na mesa</button>}{!mesa && <button className="apagar" onClick={() => setApagando({ id: c.id, vez: 1 })}>Apagar</button>}</span></span>
@@ -150,7 +151,7 @@ function Prateleira({ jogo }: { jogo: Jogo }) {
     <>
       <h2>Prateleira</h2>
       <p>Cidade guardada fica parada no tempo, do jeito que estava.</p>
-      <ul className="prateleira">{cidade && <Tampa c={cidade} mesa />}{outras.map((c) => <Tampa key={c.id} c={c} />)}</ul>
+      <ul className="prateleira">{cidade && tampa(cidade, true)}{outras.map((c) => tampa(c))}</ul>
       {livres > 0 ? <div className="acoes"><button className="tecla" onClick={() => jogo.comecarOutra()}><Figura nome="caixa" />Começar outra cidade</button></div> : <p className="miudo">Cabem três. Para começar outra, apague uma.</p>}
     </>
   );
@@ -192,7 +193,7 @@ function Pronto({ jogo, servico: s, entrega: e }: { jogo: Jogo; servico: Servico
     <>
       <div className="quem"><CaraDe tipo={s.quem.tipo} /><span><h2>{s.quem.nome} está inteiro</h2><small>{B.nome}</small></span></div>
       {e.que === 'mora' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Vai morar aqui: {nomeDoLote(e).toLowerCase()}. O primeiro aluguel já está na porta.</p></>}
-      {e.que === 'espera' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Quer morar aqui, mas falta casa. Espera na calçada, de mala na mão.</p></>}
+      {e.que === 'espera' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Quer morar aqui, mas falta casa. Espera na calçada, com a mala e um cartaz.</p></>}
       {e.que === 'paga' && <p>{s.origem === 'morador' ? 'Volta para casa e paga o conserto:' : B.porque && !podeMorar(jogo.partida.cidade!, s.quem.tipo) ? `Ainda não pode morar aqui. ${B.porque} Pagou e seguiu viagem:` : 'Não há lote vago. Pagou e seguiu viagem:'} <Valor n={e.bolinhas} mais /></p>}
       {e.que === 'maquina' && <p>Agora só falta corda. Cada volta na chave vale duas horas de trabalho.</p>}
       {e.sucata > 0 && <p className="sobra">{e.sucata === 1 ? 'Sobrou uma peça' : `Sobraram ${e.sucata} peças`} na bancada: <Valor n={e.sucata} moeda="sucata" mais /></p>}

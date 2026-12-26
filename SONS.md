@@ -11,6 +11,8 @@ Todos os sons desta versão são gerados por código dentro deste repositório (
 | Pano, pelúcia, vassoura, folhas, bolha | Ruído filtrado e pequenos estalos | `urso.ts` |
 | Encaixe, parafuso, agulha, nó, corda | Estalos, atrito e notas curtas | `consertos.ts` |
 | Sucata, casas, mudança, esponja, martelinho, pincel, giz | Lata, madeira, papelão e vidro batendo, com ruído filtrado e gotas | `cidade.ts` |
+| Barraco, mineradora, torre, quartel, quebra, martelada, paredes da caixa | Os mesmos materiais, uma batida para cada peça que cai em cena | `construcoes.ts` |
+| Corneta dos soldados, assobio do vigia, marcha | Sopro com ar, dois dedos na boca e tampinhas batendo | `construcoes.ts` |
 | Coro dos quarenta, onda, pisada geral | As vozes de cada morador empilhadas com atrasos mínimos | `coro.ts` |
 | Bóing, rangido e mola | Vibração de uma barra presa em uma ponta | `efeitos.ts` |
 | Batidas de madeira, tampa, petisco, ploft | Soma de modos de vibração de cada material | `efeitos.ts` |

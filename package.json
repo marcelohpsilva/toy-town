@@ -1,7 +1,7 @@
 {
   "name": "toy-town",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "description": "Toy Town: uma cidade de brinquedos em 3D para jogar no iPhone.",
   "scripts": {
