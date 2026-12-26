@@ -11,6 +11,7 @@ import { Motor } from '../som/motor';
 import { bolinhas, CaraDe, duracao, Figura, numero, Valor } from './Figura';
 import { IconeVolume } from './icones';
 import { Chave, Volumes } from './Paineis';
+import { Tutorial } from './Tutorial';
 
 type Props = { jogo: Jogo; c: Cidade };
 const META = PREFEITURA[1].preco;
@@ -139,10 +140,11 @@ function Menu({ jogo }: { jogo: Jogo }) {
         <button onClick={ir({ tipo: 'prateleira' })}><Figura nome="prateleira" />Prateleira de cidades</button>
         <button onClick={ir({ tipo: 'backup' })}><Figura nome="guardar" />Cópia de segurança</button>
         <button onClick={ir({ tipo: 'som' })}><IconeVolume mudo={jogo.caderno.pref.mudo} />Sons</button>
+        <button onClick={() => { jogo.motor.tocar('clique'); jogo.verTutorial(); }}><Figura nome="duvida" />Tutorial</button>
         <button onClick={() => { jogo.motor.tocar('clique'); jogo.verBastidores(); }}><Figura nome="palco" />Bastidores</button>
         <button onClick={ir({ tipo: 'ausencia' })}><Figura nome="sono" />Testar uma ausência</button>
       </div>
-      <p className="miudo">{g.travada ? 'Esta cidade foi guardada por uma versão mais nova do jogo. Feche e abra de novo para atualizar.' : g.onde === 'memoria' ? 'Este aparelho não deixou guardar o progresso. Faça uma cópia antes de fechar.' : g.guardadoEm ? `Progresso guardado às ${hora(g.guardadoEm)}${g.onde === 'nuvem' ? ', nesta página' : ', neste aparelho'}.` : 'O progresso se guarda sozinho.'}</p>
+      <p className="miudo">{g.travada ? 'Esta cidade foi guardada por uma versão mais nova do jogo. Feche e abra de novo para atualizar.' : g.onde === 'memoria' ? 'Este aparelho não deixou guardar o progresso. Faça uma cópia antes de fechar.' : g.guardadoEm ? `Progresso guardado às ${hora(g.guardadoEm)}${g.onde === 'nuvem' ? ', nesta página' : ', neste aparelho'}.` : 'O progresso se guarda sozinho.'} Versão {__VERSAO__}.</p>
     </>
   );
 }
@@ -225,6 +227,7 @@ function Pronto({ jogo, servico: s, entrega: e }: { jogo: Jogo; servico: Servico
 
 function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'batizar') return <Batizar jogo={jogo} />;
+  if (f.tipo === 'tutorial') return <Tutorial jogo={jogo} passo={f.passo} />;
   if (f.tipo === 'menu') return <Menu jogo={jogo} />;
   if (f.tipo === 'prateleira') return <Prateleira jogo={jogo} />;
   if (f.tipo === 'backup') return <Backup jogo={jogo} />;
@@ -243,7 +246,7 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
 
 /** A moldura de todas elas. Avisa a câmera de quanto espaço ocupa, para o assunto continuar à vista. */
 export function PapelAberto({ jogo }: { jogo: Jogo }) {
-  const f = jogo.estado.ficha, ref = useRef<HTMLDivElement>(null), tipo = f?.tipo, presa = tipo === 'batizar', semFechar = presa || tipo === 'pronto';
+  const f = jogo.estado.ficha, ref = useRef<HTMLDivElement>(null), tipo = f?.tipo, presa = tipo === 'batizar', semFechar = presa || tipo === 'pronto' || tipo === 'tutorial';
   useLayoutEffect(() => {
     const el = ref.current, { margem } = jogo.mundo.palco;
     if (!el || presa) return;

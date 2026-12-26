@@ -28,6 +28,7 @@ export const FIGURAS = {
   menu: [{ d: 'M5 8.6h22M5 16h22M5 23.4h22', esp: 4 }],
   fechar: [{ d: 'M7.4 7.4l17.2 17.2M24.6 7.4L7.4 24.6', esp: 4.2 }],
   voltar: [{ d: 'M19.6 6L9 16l10.6 10', esp: 4.4 }],
+  duvida: [{ d: roda(16, 16, 12.6), cor: '#7cc7ee' }, { d: 'M11.6 12.4c.2-5.6 9.2-5.6 9 0-.2 3.4-4.6 3.4-4.6 7', linha: '#ffffff', esp: 3.6 }, { d: roda(16, 23.2, 2.1), cor: '#ffffff', esp: 0 }],
   lupa: [{ d: roda(13.4, 13.4, 8.8), cor: '#e2f6ff' }, { d: 'M20.2 20.2l7.6 7.6', esp: 4.6 }, { d: 'M9 12.4q1.2-3.2 4.6-3.6', linha: '#ffffff', esp: 2.4 }],
   lapis: [{ d: 'M22.4 3.6l6 6L11 27l-7.4 1.4L5 21z', cor: '#ffd23c' }, { d: 'M19 7l6 6', esp: 1.8 }, { d: 'M5 21l6 6-7.4 1.4z', cor: '#fff4dd', esp: 1.8 }, { d: 'M4.2 25l2.8 2.8-3.4.6z', cor: TRACO, esp: 0 }],
   estrela: [{ d: 'M16 2.8l4 8.4 9.2 1.2-6.8 6.4 1.8 9.2L16 23.4 7.8 28l1.8-9.2L2.8 12.4l9.2-1.2z', cor: '#ffd23c' }],

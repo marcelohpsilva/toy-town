@@ -14,7 +14,7 @@ export type Acontecimento =
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
-  | { tipo: 'batizar' } | { tipo: 'construir'; lote: number | null } | { tipo: 'morador'; id: number } | { tipo: 'pintar'; id: number }
+  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; lote: number | null } | { tipo: 'morador'; id: number } | { tipo: 'pintar'; id: number }
   | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'portao' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
   | { tipo: 'menu' } | { tipo: 'prateleira' } | { tipo: 'backup' } | { tipo: 'ausencia' } | { tipo: 'som' };
 

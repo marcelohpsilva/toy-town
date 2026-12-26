@@ -1,7 +1,7 @@
 // O que fica por cima da cidade: contador, meta, recados, dicas e os dois botões de baixo.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Jogo } from '../jogo';
-import { filaCheia, rendaPorHora, type Cidade, type Passo } from '../regras/cidade';
+import { filaCheia, rendaPorHora, semComeco, type Cidade, type Passo } from '../regras/cidade';
 import { PREFEITURA } from '../regras/precos';
 import { Figura, numero } from './Figura';
 
@@ -59,7 +59,8 @@ const ENSINA: Partial<Record<Passo, [frase: string, falta: (c: Cidade) => boolea
 };
 export function BaseDaCidade({ jogo }: { jogo: Jogo }) {
   const c = jogo.partida.cidade, passo = jogo.passo, [frase, falta] = (passo && ENSINA[passo]) || ['', () => false];
-  if (!c) return null;
+  // o tutorial vem antes dos botões
+  if (!c || semComeco(c)) return null;
   const fila = c.oficina.length, espera = c.esperando.length, vagos = c.areas.caixa!.filter((x) => !x).length, abrir = (f: () => void) => () => { jogo.motor.tocar('clique'); f(); };
   return (
     <>

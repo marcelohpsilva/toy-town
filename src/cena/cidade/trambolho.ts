@@ -48,8 +48,8 @@ export class Trambolho {
   /** Fora de cena, buscando coisa. */
   get longe(): boolean { return this.fase === 'fora'; }
   pedido(a: Ator): 'maos' | 'martelo' | 'corda' | null { const e = a.estragos[0]; return e ? (e === 'amassado' ? 'martelo' : 'maos') : this.fase === 'parado' && this.maquina?.pronta && !this.trabalhando ? 'corda' : null; }
-  /** Volta para a vaga, sem caminhada. */
-  estacionar(): void { this.ir('parado'); this.devendo = 0; this.espera = 1.4; }
+  /** Volta para a vaga, sem caminhada. O saco e a chave somem: se há Trambolho, o próximo quadro devolve; se a cidade não tem um, eles não ficam para trás. */
+  estacionar(): void { this.ir('parado'); this.devendo = 0; this.espera = 1.4; this.chave.visible = this.saco.visible = false; }
   private ir(f: Fase, caminho?: Ponto[], pressa = 1): void { this.fase = f; this.u = 0; this.despejou = false; this.anda = caminho ? new Caminhada(new Rota(caminho), 'robo', this.escala, pressa) : null; }
   private escala = 0.3;
 

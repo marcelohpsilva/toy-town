@@ -260,6 +260,8 @@ export function abrir(c: Cidade): void { c.snow.restam = SNOW.porVisita; c.snow.
 
 export function batizar(b: Boneco, nome: string): void { const n = nome.replace(/\s+/g, ' ').trim().slice(0, 16); if (n) b.nome = n; }
 /** Primeira vez que algo acontece nesta cidade. */
+/** Cidade que ganhou nome e mais nada. É quando o tutorial aparece sozinho: quem já cavou só vê se pedir. */
+export const semComeco = (c: Cidade): boolean => !c.marcos.includes('tutorial') && !c.monte.cavados && !c.moradores.length;
 export function marcar(c: Cidade, m: string): boolean { if (c.marcos.includes(m)) return false; c.marcos.push(m); return true; }
 
 /** O próximo passo à vista. O jogo sem fim precisa sempre de um. */

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { Pintar } from '../cena/cenas/consertos/pintar';
 import type { Anim, Tela } from '../cena/mundo';
 import type { Aba, Estado, Jogo, Morador } from '../jogo';
+import { semComeco } from '../regras/cidade';
 import { Motor } from '../som/motor';
 import { BaseDaCidade, Recado, TopoDaCidade } from './Cidade';
 import { PapelAberto } from './Fichas';
@@ -11,6 +12,7 @@ import { IconeSnow, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons
 import { MesaDeSons } from './MesaDeSons';
 import { BaseDaOficina, Potes, TopoDaOficina } from './Oficina';
 import { Chave, Fps, PainelDeDesempenho, PainelDeSom, Placar } from './Paineis';
+import { falaDaMeta } from './Tutorial';
 
 const ABAS: [Aba, string, () => React.JSX.Element][] = [
   ['snow', 'Snow', IconeSnow], ['palhaco', 'Palhaço', IconePalhaco], ['robo', 'Robô', IconeRobo], ['urso', 'Urso', IconeUrso],
@@ -127,10 +129,12 @@ function Dica({ jogo }: { jogo: Jogo }) {
 }
 
 function NaCidade({ jogo }: { jogo: Jogo }) {
-  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado;
+  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado, c = jogo.partida.cidade;
+  // antes e durante o tutorial a cena fica limpa: o topo só chega quando o assunto é a meta
+  const aula = ficha?.tipo === 'tutorial', meta = aula && falaDaMeta(ficha.passo), guardado = !meta && (aula || (!!c && semComeco(c)));
   return (
     <>
-      <div className="topo cidade" ref={topo}><TopoDaCidade jogo={jogo} /></div>
+      <div className={`topo cidade${guardado ? ' guardado' : meta ? ' meta-nova' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} /></div>
       <div className="base cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
       <PapelAberto jogo={jogo} />
     </>

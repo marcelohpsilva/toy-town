@@ -208,6 +208,10 @@ export class Jogo {
     this.partida.comecar(nome);
     void this.guarda.firmar();
   }
+  /** Pedido no Menu. A cortina esconde a troca da cidade de verdade pela de demonstração. */
+  verTutorial(): void { this.fecharCortina(() => this.abrirFicha({ tipo: 'tutorial', passo: 0 })); }
+  /** Terminar e pular dão no mesmo: ele não volta sozinho, e a cidade de verdade reaparece como estava. */
+  fecharTutorial(): void { this.partida.marcar('tutorial'); this.fecharCortina(() => this.cidadeEmCena.mostrarFicha(null)); }
   /** Conta o que aconteceu enquanto o jogo estava fechado, se foi tempo que valha a pena contar. */
   private contarAusencia(p: NonNullable<ReturnType<Partida['voltar']>>): void { if (p.tempo > 10 * MINUTO && (p.aluguel >= 1 || p.punhados || p.enguicou || p.parou)) this.abrirFicha({ tipo: 'volta', passagem: p }); }
   private batida = 0; private segundos = 0;

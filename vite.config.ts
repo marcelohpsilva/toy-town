@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
   const artefato = mode === 'artefato';
   return {
     base: './',
-    define: { __ARTEFATO__: JSON.stringify(artefato) },
+    define: { __ARTEFATO__: JSON.stringify(artefato), __VERSAO__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
     plugins: [react(), artefato ? arquivoUnico() : semInternet()],
     publicDir: artefato ? false : 'public',
     build: { outDir: artefato ? 'dist-artefato' : 'dist', assetsInlineLimit: artefato ? 1e8 : 4096, chunkSizeWarningLimit: 1500, target: 'safari16.4' },
