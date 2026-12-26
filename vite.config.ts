@@ -17,7 +17,7 @@ const arquivoUnico = (): Plugin => ({
       else if (nome !== 'index.html') this.warn(`sobrou ${nome}`);
       if (nome !== 'index.html') delete pacote[nome];
     }
-    pagina.source = html.replace('</title>', '</title>\n<meta name="claude:search" content="Toy Town, teste no iPhone: Snow, palhaço de mola, robô de lata e urso de pelúcia em 3D, consertos com o dedo, 40 bonecos com medidor de quadros por segundo e mesa de sons para votar.">');
+    pagina.source = html.replace('</title>', '</title>\n<meta name="claude:search" content="Toy Town, página de testes da etapa 1: cidade de papelão, oficina com oito consertos, cenas de cada boneco, medidor de quadros por segundo e mesa de sons para votar.">');
   },
 });
 

@@ -178,7 +178,7 @@ nav button:active svg{transform:scale(1.12,.86)}
 .papel h2{font-family:var(--titulo);font-weight:400;font-size:25px;line-height:1.08;padding-right:46px}
 .papel h3{font-family:var(--titulo);font-weight:400;font-size:18px;padding-top:9px;border-top:2px solid var(--areia)}
 .papel small{display:block;font-weight:700;font-size:13.5px;line-height:1.25}
-.papel form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.nomear{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .fecha{position:absolute;right:11px;top:11px;width:40px;height:40px;background:var(--branco)}
 .miudo{font-size:13.5px;font-weight:700}
 .falta{color:#b3122a;font-weight:800}

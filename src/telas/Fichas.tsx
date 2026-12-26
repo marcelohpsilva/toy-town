@@ -17,16 +17,17 @@ const META = PREFEITURA[1].preco;
 
 function Batizar({ jogo }: { jogo: Jogo }) {
   const usados = jogo.partida.salvo.cidades.map((c) => c.nome), sortear = () => [...CIDADES].filter((n) => !usados.includes(n)).sort(() => Math.random() - 0.5).slice(0, 3);
-  const [ideias, setIdeias] = useState(sortear), [nome, setNome] = useState(ideias[0]), pode = nome.trim().length > 0;
+  const [ideias, setIdeias] = useState(sortear), [nome, setNome] = useState(ideias[0]), pode = nome.trim().length > 0, escrever = () => { if (pode) jogo.comecarCidade(nome); };
+  // sem <form>: a página de testes roda numa moldura que proíbe enviar formulários
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (pode) jogo.comecarCidade(nome); }}>
+    <div className="nomear">
       <h2>Toda cidade séria tem nome</h2>
       <p>A sua também merece um. Vai escrito a giz no papelão.</p>
-      <div className="campo"><input value={nome} maxLength={18} aria-label="Nome da cidade" autoComplete="off" autoCorrect="off" enterKeyHint="done" onChange={(e) => setNome(e.target.value)} onFocus={(e) => e.target.select()} />
+      <div className="campo"><input value={nome} maxLength={18} aria-label="Nome da cidade" autoComplete="off" autoCorrect="off" enterKeyHint="done" onChange={(e) => setNome(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); escrever(); } }} />
         <button type="button" className="tecla redonda" aria-label="Sortear outros nomes" onClick={() => { jogo.motor.tocar('toco'); const l = sortear(); setIdeias(l); setNome(l[0]); }}><Figura nome="dado" /></button></div>
       <div className="ideias">{ideias.map((n) => <button type="button" key={n} aria-pressed={n === nome} onClick={() => { jogo.motor.tocar('clique'); setNome(n); }}>{n}</button>)}</div>
-      <div className="acoes">{jogo.partida.salvo.cidades.length > 0 && <button type="button" className="tecla" onClick={() => jogo.desistirDeComecar()}>Voltar</button>}<button className="tecla principal" disabled={!pode}>Escrever no papelão</button></div>
-    </form>
+      <div className="acoes">{jogo.partida.salvo.cidades.length > 0 && <button type="button" className="tecla" onClick={() => jogo.desistirDeComecar()}>Voltar</button>}<button className="tecla principal" disabled={!pode} onClick={escrever}>Escrever no papelão</button></div>
+    </div>
   );
 }
 

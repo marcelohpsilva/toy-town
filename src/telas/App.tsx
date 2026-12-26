@@ -79,6 +79,7 @@ function Entrada({ jogo }: { jogo: Jogo }) {
         ? <div className="cartao"><Chave ligada={pref.mesmoNoSilencioso} aoMudar={(v) => jogo.caderno.preferir({ mesmoNoSilencioso: v })}>Tocar som mesmo com o iPhone no silencioso</Chave></div>
         : <p className="nota">Aumente o som: metade da graça está nele.</p>}
       <button className="porTras" disabled={fase === 'carregando'} onClick={() => jogo.verBastidores()}>Bastidores</button>
+      {__ARTEFATO__ && <p className="nota">Página de testes. A cidade daqui não é a do jogo instalado.</p>}
     </div>
   );
 }
