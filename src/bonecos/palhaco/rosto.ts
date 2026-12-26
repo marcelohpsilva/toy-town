@@ -8,7 +8,7 @@ import { Tubo } from '../../nucleo/tubo';
 const RX = 0.335, RY = 0.375, RZ = 0.355;
 
 /** Raio da cabeça na direção (x, y, z): um ovo com bochechas e queixo mais largos. */
-function forma(x: number, y: number, z: number): number {
+export function forma(x: number, y: number, z: number): number {
   const elipse = 1 / Math.sqrt((x / RX) ** 2 + (y / RY) ** 2 + (z / RZ) ** 2);
   const baixo = suave((0.15 - y) / 0.75), frente = suave((x + 0.5) / 1);
   const bochecha = Math.exp(-(((Math.abs(z) - 0.62) / 0.33) ** 2) - ((y + 0.28) / 0.34) ** 2);
@@ -25,10 +25,11 @@ export function naFrente(y: number, z: number, folga: number, saida: THREE.Vecto
   return saida.set(x + folga, y, z);
 }
 
-function pintura(): THREE.CanvasTexture {
+export function pintura(largura = 1024): THREE.CanvasTexture {
   const W = 1024, H = 512, c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  c.width = largura; c.height = largura / 2;
   const x = c.getContext('2d')!;
+  x.scale(largura / W, largura / W);
   // na textura, o meio da tela é a frente do rosto; para a direita fica o lado -Z
   const px = (lon: number) => (0.5 + lon / TAU) * W, py = (lat: number) => (0.5 - lat / Math.PI) * H;
   x.fillStyle = '#ffe9d3';

@@ -4,12 +4,13 @@ import * as E from './efeitos';
 import { FITA, planejarFala, velocidadeDaFita, type FalaDoRobo, type FalaDoUrso, type TipoFala } from './fala';
 import { musica } from './musica';
 import * as K from './consertos';
+import * as T from './coro';
 import * as L from './robo';
 import * as U from './urso';
 import { TIMBRES, biparCom, falarCom, naFita } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Bolinhas' | 'Consertos' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Bolinhas' | 'Consertos' | 'Todo mundo' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -39,7 +40,7 @@ const bipe = (nome: string, fala: FalaDoRobo, volume: number, variacoes = 5): Re
 
 const urro = (nome: string, fala: FalaDoUrso, volume: number, variacoes = 5): Receita => ({ nome, dono: Z, canal: 'vozes', volume, variacoes, fala, faz: (s) => U.falarUrso(planejarFala(fala, s), s) });
 
-const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Bolinhas', Q: Dono = 'Quintal', N: Dono = 'Consertos';
+const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Bolinhas', Q: Dono = 'Quintal', N: Dono = 'Consertos', G: Dono = 'Todo mundo';
 
 export const RECEITAS = {
   // palhaço
@@ -176,6 +177,14 @@ export const RECEITAS = {
   no: efeito(N, 'Nó', -18, 5, K.no),
   descostura: efeito(N, 'Pontos arrebentando', -16, 5, K.descostura),
   consertou: efeito(N, 'Consertou!', -15, 5, K.consertou),
+  // todo mundo junto
+  hunfGeral: efeito(G, 'HUMPF! de quarenta', -13.5, 5, T.hunfGeral, { canal: 'vozes' }),
+  pisadaGeral: efeito(G, 'Pisada geral', -13.5, 5, T.pisadaGeral),
+  olaDeTodos: efeito(G, 'Ôôô da onda', -16, 5, T.olaDeTodos, { canal: 'vozes' }),
+  prendeAr: efeito(G, 'Todos prendendo o ar', -21, 5, T.prendeAr),
+  cabecas: efeito(G, 'Cabeças virando', -20, 5, T.cabecas),
+  piscadaGeral: efeito(G, 'Piscada geral', -23, 5, T.piscadaGeral),
+  deCostas: efeito(G, 'Todos viram de costas', -19, 5, T.deCostas),
   // quintal
   panico: { ...voz('Robozinhos em pânico', 'panico', -22, 6), dono: Q, faz: (s) => falarCom(planejarFala('panico', s), TIMBRES.robozinho, s) },
   musica: { nome: 'Bandinha de brinquedo', dono: Q, canal: 'musica', volume: -27, variacoes: 1, faz: () => musica() },

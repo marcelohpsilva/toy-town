@@ -102,6 +102,7 @@ export class Palco {
     this.enquadro = e;
     if (voltar) { this.lado = Math.atan2(Math.sin(this.lado), Math.cos(this.lado)); this.voltando = true; this.zoom = 1; }
   }
+  get enquadroAtual(): Enquadro { return this.enquadro; }
   private voltando = false;
   /** Quanto a câmera acompanha quem está andando, em relação ao enquadramento. */
   readonly passo = { x: 0, z: 0 };

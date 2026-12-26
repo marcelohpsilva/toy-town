@@ -16,6 +16,8 @@ export abstract class Cena {
   /** Quantas vezes a animação repete antes da próxima. O parado repete para sempre. */
   voltas(anim: Anim): number { return anim === 'parado' ? Infinity : 1; }
   depois(_anim: Anim): Anim { return 'parado'; }
+  /** Cena que desenha os bonecos juntos diz ela mesma quem está embaixo do dedo. */
+  alvo(_px: number, _py: number): Alvo | null { return null; }
   /** Resposta ao toque. Falso deixa a resposta comum de cada boneco acontecer. */
   tocar(_alvo: Alvo): boolean { return false; }
   /** Animação com que o brinquedo reclama do jogador, se ele souber reclamar disso. */

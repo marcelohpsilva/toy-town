@@ -16,6 +16,7 @@ import { CenaCaixa } from './cenas/caixa';
 import { CenaConsertos } from './cenas/consertos';
 import type { Alvo, Cena } from './cenas/cena';
 import { CenaJuntos } from './cenas/juntos';
+import { CenaMultidao } from './cenas/multidao';
 import { CenaPalhaco } from './cenas/palhaco';
 import { CenaRobo } from './cenas/robo';
 import { CenaUrso } from './cenas/urso';
@@ -26,13 +27,13 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos';
+export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao';
 /** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
 export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda';
-export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto;
+export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro';
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao };
 
 export class Mundo {
   readonly palco: Palco;
@@ -211,6 +212,7 @@ export class Mundo {
   // ---------- toque ----------
   raio(px: number, py: number): THREE.Raycaster {
     const { palco } = this, r = palco.ren.domElement.getBoundingClientRect(), raio = new THREE.Raycaster();
+    palco.camera.updateMatrixWorld();
     raio.setFromCamera(new THREE.Vector2(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2), palco.camera);
     return raio;
   }
@@ -249,7 +251,7 @@ export class Mundo {
   /** Um toque curto: tudo responde com movimento e som. */
   cutucar(px: number, py: number): string {
     if (this.vidro.tocar(this.raio(px, py))) return 'vidro';
-    const alvo = this.tocarEm(px, py), { quem, parte } = alvo;
+    const alvo = this.atual!.alvo(px, py) ?? this.tocarEm(px, py), { quem, parte } = alvo;
     if (!quem) return '';
     if (!this.atual!.tocar(alvo)) REACOES[quem]?.(this, alvo);
     if (quem !== 'casa' && quem !== 'grama' && quem !== 'bolinhas') { const m = this.paciencia.tocou(); if (m) this.reclamar(m); }

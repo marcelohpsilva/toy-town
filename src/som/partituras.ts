@@ -1,4 +1,5 @@
 // Partituras: que som toca em que instante de cada animação. Os tempos vêm das próprias animações.
+import { CORO } from '../cena/coro';
 import { ENCONTRO as E } from '../cena/encontro';
 import { DESFEITA, PASSADA } from '../bonecos/bolinhas/modelo';
 import { ANDA, CARIMBADAS, CARIMBO, CHAMA, MULTA, PARA_DE_DANCAR, PILHA, RADIO, RAIVA, REV, carimbaVidro } from '../bonecos/robo/tempos';
@@ -399,7 +400,18 @@ const caixa: Partial<Record<Anim, Partitura>> = {
   ],
 };
 
-const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos, caixa, consertos: {} };
+const multidao: Partial<Record<Anim, Partitura>> = {
+  // o silêncio entre a cabeçada geral e a piscada é a piada: nada toca ali
+  coro: () => [
+    { t: 0, musica: false, cala: ['olaDeTodos'] }, s(CORO.vira, 'cabecas', 1), s(CORO.pisca, 'piscadaGeral', 1), s(CORO.respira, 'prendeAr', 1),
+    s(CORO.bate, 'hunfGeral', 1), s(CORO.bate, 'pisadaGeral', 1, { treme: 1.5 }), s(CORO.costas, 'deCostas', 1),
+    s(CORO.ronco, 'ronco', 1.25), s(CORO.acorda, 'urAcordou', 1.15), s(CORO.percebe + 0.1, 'urUe', 1), ...repetir(4, (i) => s(CORO.corre + i * 0.075, 'passoFofo', 1.5, { tom: i % 2 ? -3 : 1 })), s(CORO.corre + 0.42, 'fuic', 0.7),
+    s(CORO.fim - 0.42, 'deCostas', 0.6), { t: CORO.fim - 0.1, musica: true },
+  ],
+  tonto: () => [s(0, 'tontura', 0.9), s(0.35, 'ue', 0.8), s(0.8, 'bipDuvida', 0.7), s(1.5, 'urHum', 0.9), s(2.3, 'deCostas', 0.5), s(3.1, 'bipMomento', 0.7), s(3.6, 'ai', 0.8)],
+};
+
+const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos, caixa, consertos: {}, multidao };
 
 /** Eventos de uma volta da animação, em ordem. */
 export const partitura = (tela: Tela, anim: Anim, volta = 0, vez = volta): Evento[] => (TODAS[tela][anim]?.(volta, vez) ?? []).sort((a, b) => a.t - b.t);

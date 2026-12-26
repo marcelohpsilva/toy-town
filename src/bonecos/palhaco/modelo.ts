@@ -2,12 +2,13 @@
 // As animações dizem onde o corpo quer estar; uma mola de verdade decide como ele chega lá.
 import * as THREE from 'three';
 import { TAU, aproximar, limitar, misturar, suave } from '../../nucleo/matematica';
-import { grupo, malha, material } from '../../nucleo/pecas';
+import { grupo, ligar, malha, material } from '../../nucleo/pecas';
 import { Tubo } from '../../nucleo/tubo';
 import type { Fala } from '../../som/fala';
 import { bocaDaFala } from '../../som/fala';
 import { ANIMACOES, DURACAO_PALHACO, type AnimPalhaco } from './animacoes';
 import { ALTURA, cabelo, caixa, gola, manivela, mao, roupa, sapato, tampa, type Mao } from './partes';
+import * as L from './leve';
 import { aviso } from './placa';
 import { NEUTRO, Rosto, chapeu, type Expressao } from './rosto';
 
@@ -83,21 +84,22 @@ export class Palhaco {
   private tampaG = grupo(-0.53, ALTURA, 0);
   private man: ReturnType<typeof manivela>;
   private sapatos: THREE.Group[] = [];
-  private meias: { t: Tubo; m: THREE.Mesh }[] = [];
-  private mola = new Tubo(150, 6, () => '#ffffff');
+  private meias: { t: Tubo | null; m: THREE.Mesh }[] = [];
+  private mola: Tubo | null = null;
   private molaM: THREE.Mesh;
   readonly corpo = grupo();
   private pano: THREE.Group;
-  private golaG = gola();
+  private golaG: THREE.Group;
   readonly cabeca = grupo();
-  private rosto: Rosto;
+  private rosto: Rosto | L.RostoLeve;
   private cabelos: THREE.Mesh[];
   private chapeu: ReturnType<typeof chapeu>;
   private maos: Mao[];
-  private bracos: { t: Tubo; m: THREE.Mesh }[] = [];
+  /** De perto, a manga é um tubo de pano; de longe, dois pedaços com cotovelo. */
+  private bracos: { t: Tubo | null; m: THREE.Mesh; m2?: THREE.Mesh }[] = [];
   readonly bolinhas: THREE.Mesh[] = [];
   /** Placa de aberto e fechado, pendurada na frente da caixa. */
-  readonly aviso = aviso();
+  readonly aviso: THREE.Group;
 
   /** Tamanho do boneco no mundo. */
   escala = 0.33;
@@ -123,52 +125,59 @@ export class Palhaco {
   /** Quanto a mola está balançando agora; o som do bóing usa isso. */
   energia = 0;
 
-  constructor(envMap: THREE.Texture | null = null) {
+  /** `leve` monta a versão que aparece de longe, no meio da multidão. */
+  constructor(envMap: THREE.Texture | null = null, readonly leve = false) {
     const brilho = envMap ? { envMap, envMapIntensity: 0.42 } : {};
-    const { raiz, corpo, cabeca } = this;
-    this.caixa.add(caixa(brilho), this.tampaG);
-    this.tampaG.add(tampa(brilho));
-    this.man = manivela(brilho);
+    const { raiz, corpo, cabeca } = this, tintas = leve ? L.tintas(envMap) : null;
+    this.aviso = leve ? grupo() : aviso();
+    this.caixa.add(tintas ? L.caixaLeve(tintas.roupa) : caixa(brilho), this.tampaG);
+    this.tampaG.add(tintas ? L.tampaLeve(tintas.roupa) : tampa(brilho));
+    this.man = tintas ? { grupo: L.manivelaLeve(tintas.roupa), punho: grupo() } : manivela(brilho);
     this.man.grupo.position.set(0.02, 0.5, 0.492);
     this.caixa.add(this.man.grupo, this.aviso);
     raiz.add(this.caixa);
 
+    const meiaG = leve ? L.meiaLeve() : null, mangaG = leve ? L.mangaLeve() : null;
     for (const s of [1, -1]) {
-      const sp = sapato(s, brilho);
+      const sp = tintas ? L.sapatoLeve(s, tintas.roupa) : sapato(s, brilho);
       this.sapatos.push(sp);
       raiz.add(sp);
-      const t = new Tubo(9, 10, (u) => (Math.floor(u * 7.99) % 2 ? '#ffffff' : '#dd2b36')), m = malha(t.geometria, material(0xffffff, 0.9, { vertexColors: true }));
+      const t = leve ? null : new Tubo(9, 10, (u) => (Math.floor(u * 7.99) % 2 ? '#ffffff' : '#dd2b36')), m = t ? malha(t.geometria, material(0xffffff, 0.9, { vertexColors: true })) : malha(meiaG!, tintas!.roupa);
       m.userData.parte = 'sapato';
       this.meias.push({ t, m });
       raiz.add(m);
     }
 
-    this.molaM = malha(this.mola.geometria, material(0xaebccb, 0.2, { metalness: envMap ? 0.9 : 0.1, ...(envMap ? { envMap, envMapIntensity: 1.15 } : {}) }));
+    if (!leve) this.mola = new Tubo(150, 6, () => '#ffffff');
+    this.molaM = this.mola ? malha(this.mola.geometria, material(0xaebccb, 0.2, { metalness: envMap ? 0.9 : 0.1, ...(envMap ? { envMap, envMapIntensity: 1.15 } : {}) })) : malha(L.molaLeve(), tintas!.fixa);
     this.molaM.userData.parte = 'mola';
     raiz.add(this.molaM);
 
-    this.pano = roupa(brilho);
+    this.pano = tintas ? L.roupaLeve(tintas.roupa) : roupa(brilho);
+    this.golaG = tintas ? L.golaLeve(tintas.roupa) : gola();
     this.golaG.position.y = 0.27;
     corpo.add(this.pano, this.golaG, cabeca);
-    this.rosto = new Rosto(brilho);
+    this.rosto = tintas ? new L.RostoLeve(tintas) : new Rosto(brilho);
     cabeca.add(this.rosto.grupo);
-    this.cabelos = [1, -1].map((s) => cabelo(s));
-    this.chapeu = chapeu(brilho);
+    this.cabelos = [1, -1].map((s) => (tintas ? L.cabeloLeve(s, tintas.roupa) : cabelo(s)));
+    this.chapeu = tintas ? L.chapeuLeve(tintas.roupa) : chapeu(brilho);
     cabeca.add(...this.cabelos, this.chapeu.grupo);
     raiz.add(corpo);
 
     // a luva do lado +Z tem o polegar para dentro, no lado -Z
-    this.maos = [1, -1].map((s) => mao(-s, brilho));
+    this.maos = [1, -1].map((s) => (tintas ? { grupo: L.maoLeve(-s, tintas.fixa), dedos: [], polegar: grupo() } : mao(-s, brilho)));
     for (const s of [0, 1]) {
-      const t = new Tubo(20, 10, (u) => (Math.floor(u * 9.99) % 2 ? '#ffffff' : '#17b0a0')), m = malha(t.geometria, material(0xffffff, 0.9, { vertexColors: true }));
+      const t = leve ? null : new Tubo(20, 10, (u) => (Math.floor(u * 9.99) % 2 ? '#ffffff' : '#17b0a0')), m = t ? malha(t.geometria, material(0xffffff, 0.9, { vertexColors: true })) : malha(mangaG!, tintas!.roupa);
       m.userData.parte = 'mao';
-      this.bracos.push({ t, m });
+      const b: (typeof this.bracos)[number] = { t, m };
+      if (!t) { b.m2 = malha(mangaG!, tintas!.roupa); b.m2.userData.parte = 'mao'; raiz.add(b.m2); }
+      this.bracos.push(b);
       raiz.add(m, this.maos[s].grupo);
     }
 
     // bolinhas de gude do malabarismo
     ['#19b36b', '#ffb11f', '#e33b8f'].forEach((cor) => {
-      const m = malha(new THREE.SphereGeometry(0.078, 22, 16), material(cor, 0.05, envMap ? { envMap, envMapIntensity: 1.1 } : {}));
+      const m = malha(new THREE.SphereGeometry(0.078, leve ? 7 : 22, leve ? 5 : 16), material(cor, 0.05, envMap ? { envMap, envMapIntensity: 1.1 } : {}));
       m.visible = false;
       this.bolinhas.push(m);
       raiz.add(m);
@@ -385,7 +394,9 @@ export class Palhaco {
   }
 
   private desenharMola(s: Pose, vib: number, fv: number): void {
-    const comp = base.distanceTo(topo), k = comp * 0.36, voltas = 8, N = this.mola.aneis, R = 0.185 * limitar(Math.sqrt(1.0 / Math.max(comp, 0.2)), 0.78, 1.16);
+    const mola = this.mola;
+    if (!mola) { ligar(this.molaM, base, topo); return; }
+    const comp = base.distanceTo(topo), k = comp * 0.36, voltas = 8, N = mola.aneis, R = 0.185 * limitar(Math.sqrt(1.0 / Math.max(comp, 0.2)), 0.78, 1.16);
     const u1 = v1.set(0, 1, 0).applyQuaternion(this.corpo.quaternion);
     const p1x = base.x + eixo.x * k, p1y = base.y + eixo.y * k, p1z = base.z + eixo.z * k, p2x = topo.x - u1.x * k, p2y = topo.y - u1.y * k, p2z = topo.z - u1.z * k;
     const n = new THREE.Vector3(1, 0, 0), bn = new THREE.Vector3(), tg = new THREE.Vector3();
@@ -406,9 +417,9 @@ export class Palhaco {
       const onda = vib * 1.9 * Math.sin(u * Math.PI * 2) * Math.sin(fv * 1.02 + 0.5);
       x += onda * 0.6; z += onda;
       const g = u * voltas * TAU + s.gira, r = R * (1.12 - 0.2 * u), cg = Math.cos(g) * r, sg = Math.sin(g) * r;
-      this.mola.ponto(i, x + n.x * cg + bn.x * sg, y + n.y * cg + bn.y * sg, z + n.z * cg + bn.z * sg);
+      mola.ponto(i, x + n.x * cg + bn.x * sg, y + n.y * cg + bn.y * sg, z + n.z * cg + bn.z * sg);
     }
-    this.mola.refazer(0.027);
+    mola.refazer(0.027);
   }
 
   private moverSapatos(s: Pose): void {
@@ -416,8 +427,9 @@ export class Palhaco {
       const lado = i ? -1 : 1, sx = i ? s.s2x : s.s1x, sy = i ? s.s2y : s.s1y, sr = i ? s.s2r : s.s1r, sp = this.sapatos[i];
       sp.position.set(0.27 + sx, Math.max(0, sy), lado * 0.235);
       sp.rotation.set(0, -lado * 0.2, sr);
-      const { t } = this.meias[i], topo = v1.set(0.2, 0.05, lado * 0.225).applyMatrix4(this.caixa.matrix), pe = v2.set(0.0, 0.19, 0).applyQuaternion(sp.quaternion).add(sp.position);
+      const { t, m: meia } = this.meias[i], topo = v1.set(0.2, 0.05, lado * 0.225).applyMatrix4(this.caixa.matrix), pe = v2.set(0.0, 0.19, 0).applyQuaternion(sp.quaternion).add(sp.position);
       if (topo.y < pe.y + 0.02) topo.y = pe.y + 0.02;
+      if (!t) { ligar(meia, pe, topo); continue; }
       const bojo = limitar(0.32 - topo.distanceTo(pe), 0, 0.2) * 0.35;
       for (let k = 0; k < t.aneis; k++) { const u = k / (t.aneis - 1); t.ponto(k, misturar(pe.x, topo.x, u) - bojo * Math.sin(u * Math.PI), misturar(pe.y, topo.y, u), misturar(pe.z, topo.z, u)); }
       t.refazer(0.058);
@@ -456,18 +468,20 @@ export class Palhaco {
       });
       M.polegar.rotation.set(-lado * misturar(0.25, 1.25, d.polegar), 0, -0.35 * (1 - d.polegar));
       // braço de pano: sobra tecido, então ele faz barriga para baixo e para fora
-      const om = v1.set(0.01, 0.235 * this.pano.scale.y, lado * 0.15).applyMatrix4(this.corpo.matrix), pulso = this.posMao[i], { t, m: malhaB } = this.bracos[i];
+      const om = v1.set(0.01, 0.235 * this.pano.scale.y, lado * 0.15).applyMatrix4(this.corpo.matrix), pulso = this.posMao[i], { t, m: malhaB, m2 } = this.bracos[i];
       const dist = om.distanceTo(pulso), folga = Math.sqrt(Math.max(0, (BRACO / 2) ** 2 - (Math.min(dist, BRACO) / 2) ** 2)) * 0.95;
       const dir = v2.set(0, 1, 0).applyQuaternion(this.girMao[i]), fora = v3.set(-0.35, -0.75, lado * 0.85).normalize().applyQuaternion(this.corpo.quaternion);
       const c1x = om.x + fora.x * folga + (pulso.x - om.x) * 0.2, c1y = om.y + fora.y * folga * 0.8 + (pulso.y - om.y) * 0.2, c1z = om.z + fora.z * folga + (pulso.z - om.z) * 0.2;
+      if (!t) { v2.set(misturar(om.x, pulso.x, 0.5) + fora.x * folga * 0.72, misturar(om.y, pulso.y, 0.5) + fora.y * folga * 0.62, misturar(om.z, pulso.z, 0.5) + fora.z * folga * 0.72); ligar(malhaB, om, v2); ligar(m2!, v2, pulso); }
       const k = 0.22 + folga * 0.5, c2x = pulso.x - dir.x * k + fora.x * folga * 0.45, c2y = pulso.y - dir.y * k + fora.y * folga * 0.45, c2z = pulso.z - dir.z * k + fora.z * folga * 0.45;
-      for (let j = 0; j < t.aneis; j++) {
+      if (t) for (let j = 0; j < t.aneis; j++) {
         const u = j / (t.aneis - 1), w = 1 - u, a3 = w * w * w, b3 = 3 * w * w * u, c3 = 3 * w * u * u, d3 = u * u * u;
         t.ponto(j, a3 * om.x + b3 * c1x + c3 * c2x + d3 * pulso.x, a3 * om.y + b3 * c1y + c3 * c2y + d3 * pulso.y, a3 * om.z + b3 * c1z + c3 * c2z + d3 * pulso.z);
       }
-      t.refazer((u) => 0.056 - 0.008 * u);
+      t?.refazer((u) => 0.056 - 0.008 * u);
       const escondida = sumiu && h.esp !== 'raiz';
       M.grupo.visible = malhaB.visible = !escondida;
+      if (m2) m2.visible = !escondida;
     }
   }
 

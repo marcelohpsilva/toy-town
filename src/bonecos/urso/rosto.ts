@@ -55,7 +55,7 @@ export class RostoUrso {
   private linha: Tubo | null = null;
   private costura: THREE.Mesh;
   private boca = grupo();
-  private dentro: THREE.Mesh; private aro: THREE.Mesh; private aroT: Tubo; private lingua: THREE.Mesh;
+  private dentro: THREE.Mesh; private aro: THREE.Mesh; private aroT: Tubo | null = null; private lingua: THREE.Mesh;
   readonly bolha: THREE.Mesh;
   private bochechas: THREE.Mesh[];
 
@@ -97,10 +97,13 @@ export class RostoUrso {
     g.add(this.costura);
     // boca aberta: um buraco de feltro com a língua dentro e um rolinho de pelúcia em volta
     this.dentro = malha(new THREE.CircleGeometry(1, leve ? 12 : 30).rotateY(Math.PI / 2), material(C.boca, 0.95));
-    this.aroT = new Tubo(leve ? 12 : N_ARO, leve ? 5 : 8, () => C.creme, true);
-    this.aroT.geometria.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
-    comPele(this.aroT.geometria, (i) => { const L = leve ? 5 : 8, a = Math.floor(i / L), b = (i % L) / L; return [a * 0.045, Math.cos(b * TAU) * 0.03, Math.sin(b * TAU) * 0.03]; });
-    this.aro = malha(this.aroT.geometria, pelo);
+    if (leve) this.aro = malha(comPele(new Cola().por(new THREE.TorusGeometry(1, 0.24, 4, 12).rotateY(Math.PI / 2), C.creme).geometria()), pelo);
+    else {
+      const t = (this.aroT = new Tubo(N_ARO, 8, () => C.creme, true));
+      t.geometria.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+      comPele(t.geometria, (i) => { const a = Math.floor(i / 8), b = (i % 8) / 8; return [a * 0.045, Math.cos(b * TAU) * 0.03, Math.sin(b * TAU) * 0.03]; });
+      this.aro = malha(t.geometria, pelo);
+    }
     this.lingua = malha(bola(0.05, 1, 1, leve, 18), material('#f08a94', 0.6));
     for (const m of [this.dentro, this.aro, this.lingua]) { m.castShadow = false; this.boca.add(m); }
     this.boca.userData.parte = 'boca';
@@ -155,9 +158,9 @@ export class RostoUrso {
       const cx = this.naFrente(Math.max(cy, fy - 0.12), 0, 0).x + 0.012 - 0.035 * Math.max(0, abre - 1);
       this.boca.position.set(cx, cy, 0); this.boca.rotation.z = -vira;
       this.dentro.scale.set(1, ry, rz);
-      const grosso = 0.017 + 0.013 * suave(abre), n = this.aroT.aneis;
-      for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.aroT.ponto(i, 0.004, Math.sin(a) * ry, Math.cos(a) * rz); }
-      this.aroT.refazer(grosso);
+      const grosso = 0.017 + 0.013 * suave(abre), t = this.aroT;
+      if (t) { for (let i = 0, n = t.aneis; i < n; i++) { const a = (i / n) * TAU; t.ponto(i, 0.004, Math.sin(a) * ry, Math.cos(a) * rz); } t.refazer(grosso); }
+      else this.aro.scale.set(grosso * 5, ry, rz);
       const l = limitar((abre - 0.3) / 0.5, 0, 1);
       this.lingua.visible = l > 0.02;
       this.lingua.position.set(0.006 + 0.07 * e.lingua, -ry * (0.62 + 0.3 * e.lingua), 0);
