@@ -35,18 +35,18 @@ const ATOS: Record<Exclude<Aba, 'sons'>, Ato[]> = {
 const instalado = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const ehIPhone = () => /iPhone|iPad/.test(navigator.userAgent);
 
-/** Avisa a câmera de quanto espaço os botões ocupam. */
-function useMargem(jogo: Jogo, qual: 'topo' | 'base', depende: unknown) {
+/** Avisa a câmera de quanto espaço os botões ocupam. `noCanto`: com o aparelho deitado eles vão para o canto e não tomam altura. */
+function useMargem(jogo: Jogo, qual: 'topo' | 'base', depende: unknown, noCanto = false) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     // escondidos por um papel aberto, os botões não ocupam nada: quem manda na margem é o papel
-    const medir = () => { if (!el.hidden) jogo.mundo.palco.margem[qual] = el.offsetHeight; };
+    const deitado = matchMedia('(max-height:460px)'), medir = () => { if (!el.hidden) jogo.mundo.palco.margem[qual] = noCanto && deitado.matches ? 14 : el.offsetHeight; };
     const o = new ResizeObserver(medir);
     o.observe(el); medir();
     return () => o.disconnect();
-  }, [jogo, qual, depende]);
+  }, [jogo, qual, depende, noCanto]);
   return ref;
 }
 
@@ -129,13 +129,13 @@ function Dica({ jogo }: { jogo: Jogo }) {
 }
 
 function NaCidade({ jogo }: { jogo: Jogo }) {
-  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado, c = jogo.partida.cidade;
-  // antes e durante o tutorial a cena fica limpa: o topo só chega quando o assunto é a meta
-  const aula = ficha?.tipo === 'tutorial', meta = aula && falaDaMeta(ficha.passo), guardado = !meta && (aula || (!!c && semComeco(c)));
+  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0, true), { ficha } = jogo.estado, c = jogo.partida.cidade;
+  // o tutorial apresenta o topo aos poucos: nada, depois os contadores, e a meta só no fim
+  const aula = ficha?.tipo === 'tutorial', meta = aula && falaDaMeta(ficha.passo), conta = aula && !meta && ficha.passo > 0, guardado = !meta && !conta && (aula || (!!c && semComeco(c)));
   return (
     <>
-      <div className={`topo cidade${guardado ? ' guardado' : meta ? ' meta-nova' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} /></div>
-      <div className="base cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
+      <div className={`topo cidade${guardado ? ' guardado' : meta ? ' meta-nova' : conta ? ' so-contador' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} /></div>
+      <div className="base cidade lugar-cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
       <PapelAberto jogo={jogo} />
     </>
   );

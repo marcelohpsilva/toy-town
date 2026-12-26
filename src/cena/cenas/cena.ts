@@ -3,8 +3,8 @@ import type * as THREE from 'three';
 import type { Motivo } from '../paciencia';
 import type { Anim, Mundo } from '../mundo';
 
-/** O que está embaixo do dedo. */
-export interface Alvo { quem: string | null; parte: string; ponto: THREE.Vector3 | null; objeto: THREE.Object3D | null }
+/** O que está embaixo do dedo. `dado` diz qual deles, quando há vários iguais. */
+export interface Alvo { quem: string | null; parte: string; ponto: THREE.Vector3 | null; objeto: THREE.Object3D | null; dado?: number }
 
 export abstract class Cena {
   constructor(protected readonly m: Mundo) {}

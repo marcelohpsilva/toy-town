@@ -1,44 +1,25 @@
 import './tela-falsa';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Bolinhas } from '../src/cena/cidade/bolinhas';
-import { CenaCidade } from '../src/cena/cenas/cidade';
-import type { Mundo } from '../src/cena/mundo';
-import { Partida, type Ficha } from '../src/partida';
-import { marcar, novaCidade, semComeco, type Boneco, type Cidade } from '../src/regras/cidade';
+import type { Partida } from '../src/partida';
+import { marcar, semComeco, type Boneco, type Cidade } from '../src/regras/cidade';
 import type { Tipo } from '../src/regras/conteudo';
-import { HORA } from '../src/regras/precos';
+import { novaCidade } from '../src/regras/nova';
+import { FAIXAS, HORA } from '../src/regras/precos';
 import { lerCidade } from '../src/regras/salvo';
+import { montar } from './palco-falso';
 
 const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
-const nada = () => {};
-/** A cidade em cena, com o mundo em volta de mentira: sem tela, sem som e com o relógio parado. */
-function montar() {
-  const partida = new Partida(), fichas: (Ficha | null)[] = [];
-  partida.agora = () => 1e9;
-  const m = {
-    partida, anim: 'parado', quieto: true, som: null, reflexo: null, aCaminho: 0, gudes: new Bolinhas(null), snow: { raiz: new THREE.Group(), pronta: false },
-    dizer: () => null, aoNotar: nada, recado: nada, pedirOficina: nada, estourarGudes: nada, pontoDoContador: () => new THREE.Vector3(), naTela: () => [0, 0], creditar: () => nada,
-    abrirFicha: (f: Ficha | null) => { fichas.push(f); cena.mostrarFicha(f); },
-    sopros: { soltar: nada }, vidro: { noMundo: nada },
-    quintal: { cena: new THREE.Scene(), robos: [], esconderCidade: nada, cortarGrama: nada, focarSombra: nada, animar: nada, soltarFolhas: nada },
-    palco: { camera: new THREE.PerspectiveCamera(), distancia: 10, passo: { x: 0, z: 0 }, enquadrar: nada, tremer: nada },
-  };
-  const cena: CenaCidade = new CenaCidade(m as unknown as Mundo);
-  let t = 0;
-  const roda = (segundos: number) => { for (let i = 0; i < segundos * 30; i++) cena.avancar(1 / 30, (t += 1 / 30), 'parado'); };
-  return { cena, partida, fichas, m, roda, abrir: (passo: number) => cena.mostrarFicha({ tipo: 'tutorial', passo }) };
-}
 /** Já tem morador, casa, fila, Trambolho e dinheiro. */
 function emAndamento(p: Partida): Cidade {
   const c = p.comecar('Vila Teimosa')!;
-  c.moradores.push({ ...quem(1, 'palhaco'), consertado: 0 }); c.areas.caixa![2] = { modelo: 'carretel', nivel: 1, morador: 1, guardado: 9 };
+  c.moradores.push({ ...quem(1, 'palhaco'), consertado: 0 }); c.areas.caixa![2] = { tipo: 'casa', modelo: 'carretel', nivel: 1, morador: 1, guardado: 9, uso: 0, quebrado: false };
   c.oficina.push({ id: 9, origem: 'monte', quem: quem(3, 'urso'), estragos: ['sujo'], feitos: [] });
   c.maquina = { quem: quem(4, 'robo'), pronta: true, corda: HORA, rumo: 0, gasto: 0 };
   c.monte = { punhados: 4, cavados: 19, seco: 0 }; c.bolinhas = 240; c.proximo = 30;
   return c;
 }
-const tudoOQueDaParaTocar = ['monte', 'casinha', 'placa', 'portao', 'varanda', 'papelao', 'letreiro', 'grama'];
+const tudoOQueDaParaTocar = ['monte', 'montinho', 'soldado', 'casinha', 'placa', 'portao', 'varanda', 'papelao', 'letreiro', 'grama'];
 
 describe('tutorial', () => {
   it('só aparece sozinho em cidade que não começou, e só uma vez', () => {
@@ -88,11 +69,11 @@ describe('tutorial', () => {
     expect(antes).toEqual(['1 palhaco mora 2', '3 urso fila 0', '4 robo maquina 0']);
     for (const passo of [0, 1, 2, 3]) {
       abrir(passo); roda(9);
-      expect(gente()).toEqual([[], ['1 urso espera 0'], ['1 urso mora 0'], ['1 urso mora 0']][passo]);
-      expect(m.gudes.naPorta('c2')).toBe(0);
+      expect(gente()).toEqual([[], [], ['1 urso mora 0'], ['1 urso mora 0']][passo].map((x) => x.replace(/^\d+/, String(cena.elenco.gente[0].quem.id))));
+      expect(m.gudes.naPilha('c2')).toBe(0);
       cena.mostrarFicha(null); roda(0.2);
       expect(gente()).toEqual(antes);
-      expect(m.gudes.naPorta('c2')).toBe(9);
+      expect(m.gudes.naPilha('c2')).toBe(9);
     }
   });
   it('dá para adiantar ou pular em qualquer instante', () => {
@@ -100,7 +81,10 @@ describe('tutorial', () => {
       const { cena, partida, abrir, roda } = montar();
       emAndamento(partida); cena.entrar('parado', true); roda(0.1);
       abrir(1); roda(q); abrir(2); roda(q); abrir(3); roda(1);
-      expect(cena.elenco.gente.map((a) => [a.tipo, a.papel, a.vaga, a.anda, a.mala])).toEqual([['urso', 'mora', 0, null, null]]);
+      expect(cena.elenco.gente.map((a) => [a.tipo, a.papel, a.vaga])).toEqual([['urso', 'mora', 0]]);
+      // se ainda vinha pela rua de mala na mão, chega em casa enquanto a caixa enche
+      roda(6);
+      expect(cena.elenco.gente.map((a) => [a.anda, a.mala])).toEqual([[null, null]]);
       abrir(1); roda(q); cena.mostrarFicha(null); roda(6);
       expect(cena.elenco.gente.map((a) => a.quem.id).sort()).toEqual([1, 3, 4]);
     }
@@ -114,8 +98,24 @@ describe('tutorial', () => {
   it('bolinhas que ainda voavam contam na hora, em vez de sumir do contador', () => {
     const { cena, partida, abrir, m } = montar();
     emAndamento(partida); cena.entrar('parado', true);
-    m.aCaminho = 9; abrir(0);
-    expect(m.aCaminho).toBe(0);
+    m.aCaminho.bolinhas = 9; m.aCaminho.sucata = 4; abrir(0);
+    expect(m.aCaminho).toEqual({ sucata: 0, bolinhas: 0 });
+  });
+  it('conta a história inteira com as regras de verdade: barraco, morador, caixa cheia e uma parede no chão', () => {
+    const { cena, partida, abrir, roda } = montar(), tipos = () => cena.demonstracao!.areas.caixa!.map((p) => p?.tipo ?? null);
+    partida.comecar('Vila'); cena.entrar('parado', true);
+    abrir(1); roda(7);
+    expect(tipos()).toEqual(['barraco', null, null, null, null, null]);
+    abrir(2); roda(7);
+    expect(cena.demonstracao!.moradores).toHaveLength(1); expect(cena.demonstracao!.oficina).toHaveLength(0);
+    abrir(3); roda(1);
+    // o contador mostra o que dá para encher a caixa e abrir uma parede, e termina em zero
+    expect(cena.demonstracao!.sucata).toBeGreaterThan(FAIXAS[0]);
+    roda(9);
+    expect(tipos()).toEqual(['barraco', 'mineradora', 'barraco', 'barraco', 'torre', 'quartel']);
+    expect(cena.demonstracao!.areas.direita).toHaveLength(4); expect(Math.floor(cena.demonstracao!.sucata)).toBe(0);
+    cena.mostrarFicha(null);
+    expect(cena.demonstracao).toBeNull(); expect(partida.cidade!.areas.caixa!.every((p) => p === null)).toBe(true); expect(partida.cidade!.sucata).toBe(0);
   });
   it('o saco do Trambolho não fica esquecido no gramado de quem não tem Trambolho', () => {
     const { cena, partida, abrir, roda } = montar(), solto = () => cena.elenco.trambolho.grupo.children.filter((o) => o.visible).length;

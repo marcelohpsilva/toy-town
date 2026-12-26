@@ -33,7 +33,7 @@ export function catar(c: Cidade, id: number): Montinho | null {
 
 export const soldados = (p: Predio | undefined): number => (p ? doNivel(QUARTEL.soldados, p.nivel) : 0);
 /** Onde cada soldado está na ronda, de 0 (saindo) a 1 (chegando com a sucata). */
-export function rondas(c: Cidade): number[] { const n = soldados(achar(c, 'quartel')?.predio); return Array.from({ length: n }, (_, i) => (c.ronda / QUARTEL.volta + i / n) % 1); }
+export function rondas(c: Cidade, relogio = c.ronda): number[] { const n = soldados(achar(c, 'quartel')?.predio); return Array.from({ length: n }, (_, i) => (relogio / QUARTEL.volta + i / n) % 1); }
 
 /** Passa o tempo no quintal. Devolve a sucata que os soldados trouxeram, que já entrou no bolso. */
 export function passarQuintal(c: Cidade, tempo: number, aberto: boolean): number {

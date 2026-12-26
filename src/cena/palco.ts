@@ -11,6 +11,18 @@ export interface Enquadro {
   folga?: number;
   /** Com a câmera perto, um dedo passeia pela cena, até esta distância do centro, em vez de girar. */
   passeia?: { x: number; z: number };
+  /** O que não pode sair da tela, do fundo até a beira da frente. Numa tela baixa a câmera escorrega e recua só o que faltar. */
+  cabe?: { fundo: { y: number; z: number }; beira: { y: number; z: number } };
+}
+/** A menor distância, a partir de `d`, e o centro mais perto do pedido em que o fundo e a beira cabem. `meia`: tangente da metade da altura livre. */
+export function caber(e: Enquadro, d: number, meia: number): { d: number; z: number } {
+  if (!e.cabe) return { d, z: e.z };
+  const s = Math.sin(e.elevacao), c = Math.cos(e.elevacao), { fundo, beira } = e.cabe, f = fundo.y - e.y, b = beira.y - e.y;
+  for (;; d *= 1.02) {
+    // até onde a beira pode ficar do centro sem passar do limite de baixo
+    const z = Math.max(e.z, beira.z - (b * (c - meia * s) + meia * d) / (s + meia * c)), q = fundo.z - z;
+    if (f * c - q * s <= meia * (d - q * c - f * s) || d > 60) return { d, z };
+  }
 }
 
 export interface Medida { qps: number; pior: number; ms: number; triangulos: number; chamadas: number; nitidez: number }
@@ -158,8 +170,8 @@ export class Palco {
     }
     if (e.passeia) { const k = limitar((1 - this.zoom) / 0.5, 0, 1); this.desvio.x = limitar(this.desvio.x, -e.passeia.x * k, e.passeia.x * k); this.desvio.z = limitar(this.desvio.z, -e.passeia.z * k, e.passeia.z * k); }
     const tv = Math.tan((this.camera.fov * Math.PI) / 360), th = tv * this.camera.aspect;
-    const d = Math.max(e.meiaLargura / (th * utilL), e.meiaAltura / (tv * util)) * this.zoom, a = this.atual, k = dt ? aproximar(7, dt) : 1;
-    a.x = misturar(a.x, e.x + this.passo.x + this.desvio.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, e.z + this.passo.z + this.desvio.z, k); a.d = misturar(a.d, d, k); a.el = misturar(a.el, e.elevacao, k);
+    const cabe = caber(e, Math.max(e.meiaLargura / (th * utilL), e.meiaAltura / (tv * util)), tv * util), a = this.atual, k = dt ? aproximar(7, dt) : 1;
+    a.x = misturar(a.x, e.x + this.passo.x + this.desvio.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, cabe.z + this.passo.z + this.desvio.z, k); a.d = misturar(a.d, cabe.d * this.zoom, k); a.el = misturar(a.el, e.elevacao, k);
     const el = a.el + this.alto, az = lado + (e.lado ?? 0);
     this.distancia = a.d;
     this.tremor *= Math.exp(-dt * 6);

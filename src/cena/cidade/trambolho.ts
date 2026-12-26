@@ -6,7 +6,6 @@ import { CARAS_ROBO } from '../../bonecos/robo/rosto';
 import { TAU, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
 import { Cola, PANO, encaixe, grupo, malha, verniz } from '../../nucleo/pecas';
 import type { Maquina } from '../../regras/cidade';
-import { CORDA } from '../../regras/precos';
 import type { Anim, Mundo } from '../mundo';
 import { Caminhada, Rota, andarRobo, type Ponto } from './andar';
 import type { Ator } from './moradores';
@@ -101,7 +100,7 @@ export class Trambolho {
     this.torce += dt * (this.trabalhando && !quebrado ? (f === 'parado' ? 1.4 : 3.4) : murcha && f === 'apaga' ? 3 * (1 - murcha) : 0);
     b.raiz.updateMatrixWorld(true);
     this.chave.visible = b.raiz.visible && m.pronta; this.chave.matrix.multiplyMatrices(b.tronco.grupo.matrixWorld, NAS_COSTAS).multiply(M.makeRotationX(this.torce));
-    const cheio = this.devendo ? 1 : 0.42 + 0.5 * limitar(m.rumo / CORDA.punhado, 0, 1);
+    const cheio = this.devendo ? 1 : 0.42 + 0.5 * limitar(m.rumo, 0, 1);
     this.incha = misturar(this.incha, f === 'traz' || (f === 'despeja' && !this.despejou) ? cheio : 0.3, 1 - Math.exp(-(f === 'despeja' ? 14 : 5) * dt));
     this.saco.visible = f === 'traz' || f === 'despeja' || f === 'vai';
     const cx = Math.cos(a.giro), sz = -Math.sin(a.giro), ergue = f === 'despeja' ? trilha(u, 0, 0, 0.35, 1, 0.8, 1, 1.3, 0.2) : 0, atras = misturar(-0.32, 0.26, ergue), bate = passo ? Math.abs(Math.sin((passo.n + passo.u) * Math.PI)) : 0, k = 0.5 + 0.75 * this.incha;

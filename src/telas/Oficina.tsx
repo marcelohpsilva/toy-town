@@ -22,7 +22,7 @@ export function TopoDaOficina({ jogo }: { jogo: Jogo }) {
           </span>
         </div>
       )}
-      {c && <Contador jogo={jogo} c={c} />}
+      {c && <Contador jogo={jogo} />}
     </>
   );
 }

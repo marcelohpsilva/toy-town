@@ -1,18 +1,18 @@
-// O tutorial: quatro cartões curtos. Cada um fala de uma coisa enquanto a maquete, atrás, mostra essa mesma coisa.
+// O tutorial: quatro cartões curtos. Cada um fala de uma coisa enquanto a maquete, atrás, faz essa mesma coisa numa cidade de mentira.
 import { useRef } from 'react';
 import type { Jogo } from '../jogo';
 import type { NomeDaFigura } from '../nucleo/figuras';
-import { PREFEITURA } from '../regras/precos';
-import { Figura, numero } from './Figura';
+import { AREAS, DE_SUCATA } from '../regras/precos';
+import { Figura } from './Figura';
 
 const LICOES: readonly { figura: NomeDaFigura; titulo: string; texto: string }[] = [
   { figura: 'caixa', titulo: 'A cidade começa aqui', texto: 'Por enquanto, ela cabe numa caixa de papelão. O objetivo é crescer até tomar o quintal inteiro.' },
-  { figura: 'pa', titulo: 'Cave e conserte', texto: 'Do monte de sucata saem bolinhas de gude, o dinheiro daqui, e brinquedos quebrados. Conserte cada um com o dedo.' },
-  { figura: 'casa', titulo: 'Dê uma casa', texto: 'Brinquedo consertado vira morador e paga aluguel, até com o jogo fechado. Toque na casa para recolher.' },
-  { figura: 'portao', titulo: 'Abra a varanda', texto: `Com ${numero(PREFEITURA[1].preco)} bolinhas, a cidade passa do portão. É a sua primeira meta, e ela fica no alto da tela.` },
+  { figura: 'sucata', titulo: 'Cate sucata', texto: `Toque nos montes da grama: sempre aparece mais. No começo, tudo se constrói com sucata. ${DE_SUCATA.barraco.preco} peças já viram um barraco.` },
+  { figura: 'maos', titulo: 'Cave e conserte', texto: 'Do monte grande saem brinquedos quebrados. Conserte com o dedo: cada um se muda para um barraco e paga aluguel em bolinhas de gude.' },
+  { figura: 'parede', titulo: 'Encha a caixa', texto: `Com os ${AREAS.caixa.lotes} lotes cheios, você derruba uma parede e a cidade toma a grama. A meta da vez fica no alto da tela.` },
 ];
 
-/** O último passo fala da meta, e é nele que o topo da tela aparece. */
+/** O último passo fala da meta: é nele que ela aparece no topo. Os contadores chegam antes, junto com a sucata. */
 export const falaDaMeta = (passo: number): boolean => passo === LICOES.length - 1;
 
 export function Tutorial({ jogo, passo }: { jogo: Jogo; passo: number }) {

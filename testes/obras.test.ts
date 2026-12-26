@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cacamba, escavaPorHora, forca, guardado, marteladas, nivelMaximo, precoDaAba, precoDeConstruir, precoDoNivel, precoDoRemendo, rendaPorHora } from '../src/regras/cidade';
 import { PREDIOS } from '../src/regras/conteudo';
-import { abrirAba, caixaCheia, construir, melhorar, podeAbrirAba, precoDaMelhoria, prefeituraPronta, quebrados, recolher, reformar, remendar, subirPrefeitura } from '../src/regras/obras';
-import { ABAS, AREAS, DE_SUCATA, HORA, MINUTO, PREFEITURA, QUEBRA, REFORMA, type DeSucata } from '../src/regras/precos';
+import { abrirAba, caixaCheia, construir, melhorar, podeAbrirAba, precoDaMelhoria, prefeituraPronta, quebrados, recolher, reformar, remendar, separar, subirPrefeitura } from '../src/regras/obras';
+import { ABAS, AREAS, DE_SUCATA, HORA, MINUTO, PREFEITURA, QUEBRA, REFORMA, SEPARA, type DeSucata } from '../src/regras/precos';
 import { anda, caixaPronta, em, erguer, nova, papelaoCheio, povoar, rica } from './ajuda';
 
 describe('construções de sucata', () => {
@@ -29,6 +29,14 @@ describe('construções de sucata', () => {
     expect(anda(c, 3 * HORA, false).escavada).toBeCloseTo(60);
     anda(c, 10 * HORA, false); expect(p.guardado).toBe(160); expect(cacamba(1)).toBe(160);
     expect(anda(c, HORA, true).escavada).toBe(0); expect(escavaPorHora(2, true)).toBeCloseTo(84);
+  });
+});
+
+describe('separar plástico e metal', () => {
+  it('hoje sai tudo em sucata, em qualquer prefeitura', () => { const c = rica(); for (c.prefeitura = 1; c.prefeitura < 4; c.prefeitura++) expect(separar(c, 80)).toBe(80); expect(c.recursos).toMatchObject({ plastico: 0, metal: 0 }); });
+  it('quando os dois existirem, começa na varanda e não perde nem inventa peça', () => {
+    const c = rica(), parte = { ...SEPARA, plastico: 0.25, metal: 0.1 };
+    expect(separar(c, 80, parte)).toBe(80); c.prefeitura = 2; expect(separar(c, 77, parte)).toBe(77 - 19 - 7); expect(c.recursos).toMatchObject({ plastico: 19, metal: 7 });
   });
 });
 

@@ -10,9 +10,10 @@ import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
 import { Partida, type Acontecimento, type Ficha } from './partida';
-import { proximoPasso, type Passo } from './regras/cidade';
+import type { Cidade, Endereco } from './regras/cidade';
 import type { FerramentaId, ModeloDeCasa } from './regras/conteudo';
-import { MINUTO } from './regras/precos';
+import { proximoPasso, type Passo } from './regras/guia';
+import { MINUTO, type AreaId, type Moeda, type PredioId } from './regras/precos';
 import { escreverBackup, lerBackup, type Salvo } from './regras/salvo';
 import { Encomendas } from './som/encomendas';
 import { ABERTURA, Motor, ordemDeFabricacao } from './som/motor';
@@ -83,7 +84,10 @@ export class Jogo {
     this.mundo.pedirOficina = (s) => this.pedirOficina(s);
     this.mundo.aoNotar = () => this.avisar();
     this.partida.aoMudar = () => this.guarda.gravar(this.partida.salvo);
-    this.partida.ouvir((a) => { if (a.que === 'recolheu' || a.que === 'corda') this.partida.marcar(a.que); if (a.que !== 'passou' || a.passagem.punhados || a.passagem.enguicou || a.passagem.parou) this.avisar(); });
+    this.partida.ouvir((a) => {
+      if (a.que === 'recolheu') this.partida.marcar(a.veio.moeda === 'sucata' ? 'esvaziou' : 'recolheu'); else if (a.que === 'corda' || a.que === 'catou' || a.que === 'remendou') this.partida.marcar(a.que);
+      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length) this.avisar();
+    });
     this.partida.ouvir((a) => this.naOficina(a));
     this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
     this.lido = this.guarda.abrir().then((s) => { if (s) this.partida.carregar(s); this.avisar(); });
@@ -148,7 +152,8 @@ export class Jogo {
   /** Monta os outros moradores aos poucos, enquanto ninguém espera por eles, para a primeira visita não engasgar. */
   private aquecer(): void {
     // a cidade vem primeiro: é para lá que o jogador vai
-    const m = this.mundo, c = () => this.cidadeEmCena, passos = [() => void c(), () => c().adiantar(), () => c().adiantar(), () => c().adiantar(), () => void m.urso, () => void m.robo, () => (m.cena('multidao') as CenaMultidao).adiantar(), () => void m.preparar()];
+    const m = this.mundo, c = () => this.cidadeEmCena, daCidade = (): void => { if (c().adiantar()) passos.unshift(daCidade); };
+    const passos: (() => void)[] = [() => void c(), daCidade, () => void m.urso, () => void m.robo, () => void (m.cena('multidao') as CenaMultidao).adiantar(), () => void m.preparar()];
     const seguir = () => {
       if (!this.rodando) return;
       // nunca no meio de uma cena que o jogador está vendo
@@ -213,7 +218,7 @@ export class Jogo {
   /** Terminar e pular dão no mesmo: ele não volta sozinho, e a cidade de verdade reaparece como estava. */
   fecharTutorial(): void { this.partida.marcar('tutorial'); this.fecharCortina(() => this.cidadeEmCena.mostrarFicha(null)); }
   /** Conta o que aconteceu enquanto o jogo estava fechado, se foi tempo que valha a pena contar. */
-  private contarAusencia(p: NonNullable<ReturnType<Partida['voltar']>>): void { if (p.tempo > 10 * MINUTO && (p.aluguel >= 1 || p.punhados || p.enguicou || p.parou)) this.abrirFicha({ tipo: 'volta', passagem: p }); }
+  private contarAusencia(p: NonNullable<ReturnType<Partida['voltar']>>): void { if (p.tempo > 10 * MINUTO && (p.aluguel >= 1 || p.escavada >= 1 || p.punhados || p.enguicou || p.parou || p.quebraram.length)) this.abrirFicha({ tipo: 'volta', passagem: p }); }
   private batida = 0; private segundos = 0;
   /** Quatro vezes por segundo a cidade anda. Uma vez por segundo a interface confere os relógios; a cada meio minuto, grava. */
   private bater(agora: number): void {
@@ -310,12 +315,24 @@ export class Jogo {
   }
 
   private numero = 0;
-  recado(texto: string, figura?: NomeDaFigura): void { this.mudar({ recado: { id: ++this.numero, texto, figura } }); }
-  construir(lote: number, modelo: ModeloDeCasa): boolean { const foi = this.partida.construir(lote, modelo); if (foi) this.abrirFicha(null); return foi; }
+  /** Uma frase no alto da tela. Some sozinha, depois de um tempo que dê para ler. */
+  recado(texto: string, figura?: NomeDaFigura): void { const id = ++this.numero; this.mudar({ recado: { id, texto, figura } }); setTimeout(() => { if (this.estado.recado?.id === id) this.mudar({ recado: null }); }, 1700 + texto.length * 45); }
+  /** Fecha o papel quando a obra começa: o espetáculo é na cena. */
+  private obra(foi: boolean): boolean { if (foi) this.abrirFicha(null); return foi; }
+  construir(onde: Endereco, tipo: PredioId, modelo?: ModeloDeCasa): boolean { return this.obra(this.partida.construir(onde, tipo, modelo)); }
+  reformar(onde: Endereco, modelo: ModeloDeCasa): boolean { return this.obra(this.partida.reformar(onde, modelo)); }
+  abrirAbaDaCaixa(area: AreaId): boolean { return this.obra(this.partida.abrirAba(area)); }
+  subirPrefeitura(): boolean { return this.obra(this.partida.subirPrefeitura() !== null); }
+  /** Aqui o papel fica: quem melhora uma vez costuma querer outra. */
+  melhorar(onde: Endereco): boolean { return this.partida.melhorar(onde); }
   comprar(f: FerramentaId): boolean { return this.partida.comprar(f); }
   get passo(): Passo | null { const c = this.partida.cidade; return c ? proximoPasso(c) : null; }
-  /** Bolinhas que a interface mostra: as que ainda voam só contam quando chegam. */
-  get bolinhas(): number { return Math.max(0, (this.partida.cidade?.bolinhas ?? 0) - this.mundo.aCaminho); }
+  /** A cidade que a tela mostra: a do jogador ou, durante o tutorial, a de demonstração. */
+  get cidadeNaTela(): Cidade | null { return (this.mundo.tela === 'cidade' ? this.cidadeEmCena.demonstracao : null) ?? this.partida.cidade; }
+  /** O que os contadores mostram: o que ainda voa só conta quando chega. */
+  private naMao(moeda: Moeda): number { return Math.max(0, Math.floor((this.cidadeNaTela?.[moeda] ?? 0) + 1e-6) - this.mundo.aCaminho[moeda]); }
+  get bolinhas(): number { return this.naMao('bolinhas'); }
+  get sucata(): number { return this.naMao('sucata'); }
   /** Modo de teste: o jogador some por este tempo. Dá para desfazer. */
   private antesDeFaltar: string | null = null;
   faltar(tempo: number): void {

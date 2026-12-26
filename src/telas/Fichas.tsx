@@ -1,20 +1,22 @@
 // Fichas: os papéis que sobem por cima da cidade. Cada uma trata de um assunto e fecha com um toque fora dela.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Jogo } from '../jogo';
 import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha } from '../partida';
-import { faltaConsertar, podeMorar, precoDaCasa, rendaDoNivel, type Cidade, type Entrega, type Passagem, type Servico } from '../regras/cidade';
-import { BRINQUEDOS, CASAS, CIDADES, ESTRAGOS, FERRAMENTA, type FerramentaId, type ModeloDeCasa } from '../regras/conteudo';
-import { AREAS, CORDA, DIA, FERRAMENTAS, HORA, PREFEITURA } from '../regras/precos';
+import { moradias, rendaDoNivel, type Cidade, type Servico } from '../regras/cidade';
+import { BRINQUEDOS, CIDADES, ESTRAGOS, FERRAMENTA, PREDIOS, type FerramentaId } from '../regras/conteudo';
+import { faltaConsertar, podeMorar, type Entrega } from '../regras/oficina';
+import { CORDA, DIA, FERRAMENTAS, HORA } from '../regras/precos';
 import { CIDADES_AO_TODO, naPrateleira } from '../regras/salvo';
+import type { Passagem } from '../regras/tempo';
 import { Motor } from '../som/motor';
-import { bolinhas, CaraDe, duracao, Figura, numero, Valor } from './Figura';
+import { bolinhas, CaraDe, duracao, Figura, numero, ritmo, Valor } from './Figura';
 import { IconeVolume } from './icones';
+import { Cofre, Construir, DaAba, DoPortao, DoPredio, nomeDoLote } from './Obras';
 import { Chave, Volumes } from './Paineis';
 import { Tutorial } from './Tutorial';
 
 type Props = { jogo: Jogo; c: Cidade };
-const META = PREFEITURA[1].preco;
 
 function Batizar({ jogo }: { jogo: Jogo }) {
   const usados = jogo.partida.salvo.cidades.map((c) => c.nome), sortear = () => [...CIDADES].filter((n) => !usados.includes(n)).sort(() => Math.random() - 0.5).slice(0, 3);
@@ -32,26 +34,6 @@ function Batizar({ jogo }: { jogo: Jogo }) {
   );
 }
 
-function Construir({ jogo, c, lote }: Props & { lote: number | null }) {
-  const casas = c.areas.caixa!, vagos = casas.flatMap((x, i) => (x ? [] : [i])), em = lote !== null && !casas[lote] ? lote : vagos[0], preco = precoDaCasa('caixa'), falta = preco - c.bolinhas, quem = c.esperando[0];
-  // a câmera mostra o lote que está em discussão
-  useEffect(() => { if (em !== undefined && lote !== em) jogo.abrirFicha({ tipo: 'construir', lote: em }); }, [em, lote, jogo]);
-  if (em === undefined) return <><h2>Não cabe mais ninguém</h2><p>A caixa está cheia. O próximo lugar é a varanda, por {bolinhas(META)}.</p></>;
-  const mudar = (d: number) => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'construir', lote: vagos[(vagos.indexOf(em) + d + vagos.length) % vagos.length] }); };
-  return (
-    <>
-      <div className="setas"><button className="tecla redonda" aria-label="Lote anterior" disabled={vagos.length < 2} onClick={() => mudar(-1)}><Figura nome="voltar" tam={22} /></button><h2>Lote {em + 1}</h2><button className="tecla redonda vira" aria-label="Próximo lote" disabled={vagos.length < 2} onClick={() => mudar(1)}><Figura nome="voltar" tam={22} /></button></div>
-      <p>{quem ? `${quem.nome} está na calçada, de mala pronta.` : 'Casa vazia não dura: o próximo consertado se muda sozinho.'}</p>
-      <div className="casas">
-        {(Object.keys(CASAS) as ModeloDeCasa[]).map((m) => (
-          <button key={m} className="tecla casa" disabled={falta > 0} onClick={() => jogo.construir(em, m)}><Figura nome={m} tam={58} /><b>{CASAS[m].nome}</b><small>{CASAS[m].frase}</small><Valor n={preco} /></button>
-        ))}
-      </div>
-      {falta > 0 ? <p className="falta">Faltam {bolinhas(falta)}. Cave o monte ou recolha o aluguel.</p> : <p>As duas rendem {numero(rendaDoNivel('caixa', 1))} por hora. A diferença é o gosto.</p>}
-    </>
-  );
-}
-
 function Servicos({ jogo, c }: Props) {
   const vende = (Object.keys(FERRAMENTAS) as FerramentaId[]).filter((f) => !c.ferramentas.includes(f));
   return (
@@ -65,7 +47,7 @@ function Servicos({ jogo, c }: Props) {
               <button className="tecla principal pequena" onClick={() => jogo.pedirOficina(s.id)}>{s.feitos.length ? 'Continuar' : 'Consertar'}</button></li>
           );
         })}</ul>
-      ) : <p>Ninguém quebrado. Que estranho. Cave o monte: sempre sai alguém torto.</p>}
+      ) : <p>Ninguém quebrado. Que estranho. Cave o monte grande: sempre sai alguém torto.</p>}
       {vende.length > 0 && <><h3>Ferramentas à venda</h3>
         <ul className="fila">{vende.map((f) => (
           <li key={f}><span className="cara"><Figura nome={f} tam={34} /></span><span><b>{FERRAMENTA[f].nome}</b><small>{FERRAMENTA[f].serve}</small></span>
@@ -77,15 +59,19 @@ function Servicos({ jogo, c }: Props) {
 }
 
 function DoMorador({ jogo, c, id }: Props & { id: number }) {
-  const b = jogo.partida.achar(id), casa = c.areas.caixa!.find((x) => x?.morador === id), lote = c.areas.caixa!.findIndex((x) => x?.morador === id);
+  const b = jogo.partida.achar(id), casa = moradias(c).find((x) => x.predio.morador === id);
   if (!b) return null;
   const B = BRINQUEDOS[b.tipo];
   return (
     <>
-      <div className="quem"><CaraDe tipo={b.tipo} /><span><h2>{b.nome}</h2><small>{B.nome}{lote >= 0 && `, lote ${lote + 1}`}</small></span></div>
+      <div className="quem"><CaraDe tipo={b.tipo} /><span><h2>{b.nome}</h2><small>{B.nome}{casa && `, ${nomeDoLote(casa).toLowerCase()}`}</small></span></div>
       <p className="mania">“{B.manias[b.mania]}”</p>
-      <dl>{casa && <><dt>Aluguel</dt><dd>{numero(rendaDoNivel('caixa', casa.nivel))} por hora</dd><dt>Na porta agora</dt><dd>{bolinhas(casa.guardado)}</dd></>}</dl>
-      <div className="acoes">{c.ferramentas.includes('tintas') ? <button className="tecla principal" onClick={() => jogo.pintar(id)}><Figura nome="tintas" />Pintar</button> : <p className="miudo">Com os potes de tinta da oficina, você escolhe as cores de cada um.</p>}</div>
+      {casa && <dl><dt>Aluguel</dt><dd>{ritmo(rendaDoNivel(casa.area, casa.predio.nivel, casa.predio.tipo))} por hora</dd><dt>Na porta agora</dt><dd>{bolinhas(casa.predio.guardado)}</dd></dl>}
+      <div className="acoes">
+        {casa && <button className="tecla" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'predio', onde: { area: casa.area, lote: casa.lote } }); }}><Figura nome={casa.predio.tipo === 'casa' ? casa.predio.modelo : 'barraco'} />Ver {casa.predio.tipo === 'casa' ? 'a casa' : 'o barraco'}</button>}
+        {c.ferramentas.includes('tintas') && <button className="tecla principal" onClick={() => jogo.pintar(id)}><Figura nome="tintas" />Pintar</button>}
+      </div>
+      {!c.ferramentas.includes('tintas') && <p className="miudo">Com os potes de tinta da oficina, você escolhe as cores de cada um.</p>}
     </>
   );
 }
@@ -103,25 +89,19 @@ function DaMaquina({ jogo, c }: Props) {
   );
 }
 
-function DoPortao({ jogo }: { jogo: Jogo }) {
-  const n = jogo.bolinhas, falta = META - n;
-  return (
-    <>
-      <div className="quem"><span className="cara"><Figura nome="portao" tam={40} /></span><span><h2>Varanda</h2><small>Mais {AREAS.varanda.lotes} lotes, do outro lado do portão</small></span></div>
-      <div className="barra"><i style={{ width: `${Math.min(100, (100 * n) / META)}%` }} /></div>
-      {falta > 0 ? <p>Abre com {bolinhas(META)}. Faltam <b>{numero(falta)}</b>.</p> : <p><b>Você já tem as {numero(META)}.</b> O portão está em obras e abre na próxima etapa do jogo. Tudo o que você juntou espera com você.</p>}
-    </>
-  );
-}
-
 const Linha = ({ figura, children }: { figura: NomeDaFigura; children: React.ReactNode }) => <li><span className="cara"><Figura nome={figura} tam={34} /></span><span>{children}</span></li>;
+/** "Barraco", "Barraco e torre", "Barraco, torre e quartel". */
+const juntas = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);
 function Volta({ jogo, p }: { jogo: Jogo; p: Passagem }) {
+  const caidos = p.quebraram.flatMap(({ area, lote }) => { const x = jogo.partida.cidade?.areas[area]?.[lote]; return x ? [PREDIOS[x.tipo].nome.toLowerCase()] : []; }), frase = juntas(caidos);
   return (
     <>
       <h2>Você sumiu por {duracao(p.tempo)}</h2>
       <ul className="fila">
+        {p.escavada >= 1 && <Linha figura="sucata"><b>+{numero(p.escavada)} nas caçambas</b><small>As mineradoras cavam sozinhas, na metade do ritmo.</small></Linha>}
         {p.aluguel >= 1 && <Linha figura="gude"><b>+{numero(p.aluguel)} nas portas</b><small>Com o jogo fechado, o aluguel rende metade.</small></Linha>}
-        {p.punhados > 0 && <Linha figura="pa"><b>{p.punhados === 1 ? 'Um punhado' : `${p.punhados} punhados`} de sucata</b><small>Presente do Trambolho.</small></Linha>}
+        {p.punhados > 0 && <Linha figura="pa"><b>{p.punhados === 1 ? 'Um punhado' : `${p.punhados} punhados`} no monte</b><small>Presente do Trambolho.</small></Linha>}
+        {caidos.length > 0 && <Linha figura="martelo"><b>{frase.charAt(0).toUpperCase() + frase.slice(1)} em pedaços</b><small>{caidos.length > 1 ? 'Trabalham' : 'Trabalha'} pela metade até você martelar.</small></Linha>}
         {p.parou && <Linha figura="corda"><b>O Trambolho parou</b><small>A corda acabou no caminho.</small></Linha>}
         {p.enguicou && <Linha figura="maos"><b>{p.enguicou.nome} enguiçou</b><small>Jura que não foi ele.</small></Linha>}
       </ul>
@@ -211,14 +191,15 @@ function Pronto({ jogo, servico: s, entrega: e }: { jogo: Jogo; servico: Servico
   return (
     <>
       <div className="quem"><CaraDe tipo={s.quem.tipo} /><span><h2>{s.quem.nome} está inteiro</h2><small>{B.nome}</small></span></div>
-      {e.que === 'mora' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Vai morar no lote {e.lote + 1} e já deixou o primeiro aluguel na porta.</p></>}
+      {e.que === 'mora' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Vai morar aqui: {nomeDoLote(e).toLowerCase()}. O primeiro aluguel já está na porta.</p></>}
       {e.que === 'espera' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>Quer morar aqui, mas falta casa. Espera na calçada, de mala na mão.</p></>}
       {e.que === 'paga' && <p>{s.origem === 'morador' ? 'Volta para casa e paga o conserto:' : B.porque && !podeMorar(jogo.partida.cidade!, s.quem.tipo) ? `Ainda não pode morar aqui. ${B.porque} Pagou e seguiu viagem:` : 'Não há lote vago. Pagou e seguiu viagem:'} <Valor n={e.bolinhas} mais /></p>}
       {e.que === 'maquina' && <p>Agora só falta corda. Cada volta na chave vale duas horas de trabalho.</p>}
+      {e.sucata > 0 && <p className="sobra">{e.sucata === 1 ? 'Sobrou uma peça' : `Sobraram ${e.sucata} peças`} na bancada: <Valor n={e.sucata} moeda="sucata" mais /></p>}
       <div className="acoes">
         {proximo && e.que !== 'maquina' && <button className="tecla" onClick={ir(() => jogo.pedirOficina(proximo.id))}>Próximo da fila</button>}
         {e.que === 'maquina' ? <button className="tecla principal" onClick={ir(() => jogo.pedirOficina('corda'))}><Figura nome="corda" />Dar corda</button>
-          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina({ tipo: 'construir', lote: null }))}>Escolher lote</button>
+          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina({ tipo: 'construir', onde: null }))}>Escolher lote</button>
           : <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina())}>{e.que === 'mora' ? 'Levar para casa' : 'Ver a cidade'}</button>}
       </div>
     </>
@@ -236,11 +217,14 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'volta') return <Volta jogo={jogo} p={f.passagem} />;
   if (f.tipo === 'pronto') return <Pronto jogo={jogo} servico={f.servico} entrega={f.entrega} />;
   if (!c) return null;
-  if (f.tipo === 'construir') return <Construir jogo={jogo} c={c} lote={f.lote} />;
+  if (f.tipo === 'construir') return <Construir jogo={jogo} c={c} onde={f.onde} />;
+  if (f.tipo === 'predio') return <DoPredio jogo={jogo} c={c} onde={f.onde} />;
+  if (f.tipo === 'aba') return <DaAba jogo={jogo} c={c} area={f.area} />;
+  if (f.tipo === 'cofre') return <Cofre jogo={jogo} c={c} />;
   if (f.tipo === 'oficina') return <Servicos jogo={jogo} c={c} />;
   if (f.tipo === 'morador') return <DoMorador jogo={jogo} c={c} id={f.id} />;
   if (f.tipo === 'maquina') return <DaMaquina jogo={jogo} c={c} />;
-  if (f.tipo === 'portao') return <DoPortao jogo={jogo} />;
+  if (f.tipo === 'portao') return <DoPortao jogo={jogo} c={c} />;
   return null;
 }
 

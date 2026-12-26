@@ -1,5 +1,5 @@
 // Obras: levantar, melhorar, reformar, abrir as abas do papelão e a varanda, e o que cansa e quebra.
-import { ABAS, AREAS, DE_SUCATA, PREFEITURA, PREFEITURA_PRONTA, QUEBRA, REFORMA, SEGUNDO, type AreaId, type PredioId } from './precos.ts';
+import { ABAS, AREAS, DE_SUCATA, PREFEITURA, PREFEITURA_PRONTA, QUEBRA, REFORMA, SEGUNDO, SEPARA, type AreaId, type PredioId } from './precos.ts';
 import type { ModeloDeCasa } from './conteudo.ts';
 import { abasAbertas, abriga, nivelMaximo, pagar, podePagar, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoNivel, precoDoRemendo, predios, quantos, receber, rendaDoNivel, terraDeSucata, type Boneco, type Cidade, type Erguido, type Preco, type Predio } from './cidade.ts';
 
@@ -41,13 +41,19 @@ export function reformar(c: Cidade, area: AreaId, lote: number, modelo: ModeloDe
   return true;
 }
 
+/** Tira da sucata da mineradora a parte que vira plástico e metal e devolve o que continua sucata. */
+export function separar(c: Cidade, quanto: number, parte = SEPARA): number {
+  if (c.prefeitura < parte.desde) return quanto;
+  const plastico = Math.floor(quanto * parte.plastico), metal = Math.floor(quanto * parte.metal);
+  c.recursos.plastico += plastico; c.recursos.metal += metal;
+  return quanto - plastico - metal;
+}
 /** Leva o que espera na construção: bolinhas da porta ou sucata da caçamba. O pedaço que sobra continua lá. */
 export function recolher(c: Cidade, area: AreaId, lote: number): Preco | null {
   const p = c.areas[area]?.[lote], n = p ? Math.floor(p.guardado + 1e-6) : 0;
   if (!p || n < 1) return null;
   p.guardado = Math.max(0, p.guardado - n);
-  const moeda = abriga(p) ? 'bolinhas' : 'sucata';
-  return { quanto: receber(c, moeda, n), moeda };
+  return abriga(p) ? { quanto: receber(c, 'bolinhas', n), moeda: 'bolinhas' } : { quanto: receber(c, 'sucata', separar(c, n)), moeda: 'sucata' };
 }
 
 // ---------- terreno novo ----------

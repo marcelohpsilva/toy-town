@@ -4,6 +4,7 @@ import * as E from './efeitos';
 import { FITA, planejarFala, velocidadeDaFita, type FalaDoRobo, type FalaDoUrso, type TipoFala } from './fala';
 import { musica } from './musica';
 import * as C from './cidade';
+import * as O from './construcoes';
 import * as K from './consertos';
 import * as T from './coro';
 import * as L from './robo';
@@ -197,6 +198,22 @@ export const RECEITAS = {
   portaTrancada: efeito(V, 'Porta trancada', -17, 5, C.portaTrancada),
   semBolinhas: efeito(V, 'Cofrinho vazio', -18, 5, C.semBolinhas),
   giz: efeito(V, 'Giz no papelão', -21, 6, C.giz),
+  pecinha: efeito(V, 'Uma peça de sucata', -25, 12, O.pecinha, { baixo: true }),
+  montinho: efeito(V, 'Catando sucata na grama', -18.5, 8, O.montinho),
+  obraBarraco: efeito(V, 'Montando o barraco', -15.5, 5, O.obraBarraco),
+  obraMineradora: efeito(V, 'Montando a mineradora', -15.5, 5, O.obraMineradora),
+  obraTorre: efeito(V, 'Montando a torre de vigia', -15.5, 5, O.obraTorre),
+  obraQuartel: efeito(V, 'Montando o quartel', -15, 5, O.obraQuartel),
+  broca: efeito(V, 'A mineradora cava', -22, 7, O.broca, { baixo: true }),
+  avista: efeito(V, 'O vigia viu sucata', -19, 5, O.avista),
+  corneta: efeito(V, 'Corneta dos soldados', -18, 6, O.corneta),
+  marcha: efeito(V, 'Soldados de tampinha', -20, 6, O.marcha, { baixo: true }),
+  abaCai: efeito(V, 'A parede da caixa cai', -13, 5, O.abaCai),
+  portaoAbre: efeito(V, 'O portão da varanda cai', -13, 5, O.portaoAbre),
+  quebrou: efeito(V, 'Construção em pedaços', -15, 6, O.quebrou),
+  martelada: efeito(V, 'Martelo no prego', -16.5, 7, O.martelada),
+  nivel: efeito(V, 'Subiu de nível', -16.5, 5, O.nivel),
+  reforma: efeito(V, 'Barraco vira casa', -16, 5, O.reforma),
   // todo mundo junto
   hunfGeral: efeito(G, 'HUMPF! de quarenta', -13.5, 5, T.hunfGeral, { canal: 'vozes' }),
   pisadaGeral: efeito(G, 'Pisada geral', -13.5, 5, T.pisadaGeral),

@@ -44,6 +44,8 @@ export const DE_SUCATA: Record<DeSucata, { preco: number; limite: number }> = {
 export const BARRACO = { renda: 4 };
 /** Sucata por hora no nível 1. Com o jogo fechado, a caçamba enche em `horas` e a mineradora para. */
 export const MINERADORA = { aberto: 40, fechado: 20, horas: 8 };
+/** Da prefeitura `desde` em diante, a mineradora separa estas partes da sucata em plástico e metal. Zeradas até os dois existirem no jogo. */
+export const SEPARA = { desde: 2, plastico: 0, metal: 0 };
 /** A torre avista um monte escondido de tempos em tempos. `acada` e `vale` são por nível. */
 export const TORRE = { acada: [100 * SEGUNDO, 90 * SEGUNDO, 80 * SEGUNDO], vale: [8, 12, 16], cabem: 2, lugares: 6 };
 /** Cada soldado sai, cata e volta em `volta`, só com o jogo aberto. `soldados` é por nível. */

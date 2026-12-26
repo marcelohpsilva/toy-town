@@ -8,6 +8,7 @@ import { Urso, type AnimUrso } from '../bonecos/urso/modelo';
 import type { Boneco } from '../bonecos/boneco';
 import { Roupa } from '../bonecos/roupas';
 import type { Tipo } from '../regras/conteudo';
+import type { Moeda } from '../regras/precos';
 import { TAU } from '../nucleo/matematica';
 import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha, Partida } from '../partida';
@@ -23,6 +24,8 @@ import { CenaConsertos, fazerGesto } from './cenas/consertos';
 import type { Gesto } from './cenas/consertos/gesto';
 import type { Alvo, Cena } from './cenas/cena';
 import { Bolinhas } from './cidade/bolinhas';
+import type { Revoada } from './cidade/revoada';
+import { Sucata } from './cidade/sucata';
 import { CenaJuntos } from './cenas/juntos';
 import { CenaMultidao } from './cenas/multidao';
 import { CenaOficina } from './cenas/oficina';
@@ -69,9 +72,9 @@ export class Mundo {
   abrirFicha: (f: Ficha | null) => void = () => {};
   recado: (texto: string, figura?: NomeDaFigura) => void = () => {};
   pedirOficina: (servico: number | 'corda') => void = () => {};
-  /** Onde fica o contador na tela, em pixels, e quantas bolinhas ainda voam até ele. */
-  contador = { x: 60, y: 60 };
-  aCaminho = 0;
+  /** Onde fica cada contador na tela, em pixels, e quanto ainda voa até ele. */
+  readonly contadores: Record<Moeda, { x: number; y: number }> = { sucata: { x: 30, y: 60 }, bolinhas: { x: 30, y: 85 } };
+  readonly aCaminho: Record<Moeda, number> = { sucata: 0, bolinhas: 0 };
   /** Mudou algo que a interface mostra: o contador ou a dica do conserto. */
   aoNotar: () => void = () => {};
   antesDeMudar: () => void = () => {};
@@ -148,24 +151,38 @@ export class Mundo {
     this.snow.raiz.visible = v || this.tela === 'snow' || this.anim === 'encontro';
   }
 
-  // ---------- bolinhas de gude ----------
+  // ---------- bolinhas e sucata ----------
   private _gudes: Bolinhas | null = null;
   get gudes(): Bolinhas { if (!this._gudes) { this._gudes = new Bolinhas(this.brilho); this.quintal.cena.add(this._gudes.malha); } return this._gudes; }
-  private noContador = new THREE.Vector3();
-  /** O ponto da cena que fica atrás do contador, a meio caminho da câmera. */
-  pontoDoContador = (): THREE.Vector3 => { const r = this.palco.ren.domElement.getBoundingClientRect(); return this.vidro.noMundo(((this.contador.x - r.left) / r.width) * 2 - 1, 1 - ((this.contador.y - r.top) / r.height) * 2, this.palco.distancia * 0.36, this.noContador); };
-  /** Conta as bolinhas uma a uma, conforme chegam. Devolve o que chamar em cada chegada. */
-  creditar(quantas: number): (i: number, de: number) => void {
+  private _sucata: Sucata | null = null;
+  get sucata(): Sucata { if (!this._sucata) { this._sucata = new Sucata(this.brilho); this.quintal.cena.add(this._sucata.grupo); } return this._sucata; }
+  /** Quem carrega cada moeda pela cena. */
+  junta(moeda: Moeda): Revoada { return moeda === 'sucata' ? this.sucata : this.gudes; }
+  private noContador = { sucata: new THREE.Vector3(), bolinhas: new THREE.Vector3() };
+  private atrasDoContador(moeda: Moeda): THREE.Vector3 { const c = this.contadores[moeda], r = this.palco.ren.domElement.getBoundingClientRect(); return this.vidro.noMundo(((c.x - r.left) / r.width) * 2 - 1, 1 - ((c.y - r.top) / r.height) * 2, this.palco.distancia * 0.36, this.noContador[moeda]); }
+  /** O ponto da cena que fica atrás de cada contador, a meio caminho da câmera. */
+  readonly pontoDoContador: Record<Moeda, () => THREE.Vector3> = { sucata: () => this.atrasDoContador('sucata'), bolinhas: () => this.atrasDoContador('bolinhas') };
+  /** Conta uma a uma, conforme chegam. Devolve o que chamar em cada chegada. */
+  creditar(moeda: Moeda, quantas: number): (i: number, de: number) => void {
     let chegaram = 0, somadas = 0;
-    this.aCaminho += quantas; this.aoNotar();
+    this.aCaminho[moeda] += quantas; this.aoNotar();
     return (_i, de) => {
       const ate = Math.round((quantas * ++chegaram) / de);
-      this.aCaminho = Math.max(0, this.aCaminho - (ate - somadas)); somadas = ate;
-      this.aoNotar(); this.dizer('gude', { vol: 0.5, tom: Math.min(14, chegaram) });
+      this.aCaminho[moeda] = Math.max(0, this.aCaminho[moeda] - (ate - somadas)); somadas = ate;
+      this.aoNotar(); this.dizer(moeda === 'sucata' ? 'pecinha' : 'gude', { vol: 0.5, tom: Math.min(14, chegaram) });
     };
   }
-  /** As bolinhas estouram de um lugar e correm para o contador. */
-  estourarGudes(de: THREE.Vector3, quantas: number): void { this.gudes.estourar(de, quantas, this.pontoDoContador, this.creditar(quantas)); }
+  /** Estouram de um lugar e correm para o contador. */
+  estourar(moeda: Moeda, de: THREE.Vector3, quantas: number): void { this.junta(moeda).estourar(de, quantas, this.pontoDoContador[moeda], this.creditar(moeda, quantas)); }
+  /** Uma pilha inteira voa para o contador. Se ela ainda não apareceu na cena, as peças saem do mesmo lugar. */
+  levar(moeda: Moeda, chave: string, de: THREE.Vector3, quantas: number): void {
+    const j = this.junta(moeda), para = this.pontoDoContador[moeda], credita = this.creditar(moeda, quantas);
+    if (!j.recolher(chave, para, credita)) j.entregar(de, quantas, para, credita);
+  }
+  /** O que estava no ar já é do jogador: o contador mostra tudo. */
+  private quitar(): void { this.aCaminho.sucata = this.aCaminho.bolinhas = 0; this.aoNotar(); }
+  /** Tira de cena as pilhas e o que voava. */
+  recolherTudo(): void { this._gudes?.esvaziarTudo(); this._sucata?.esvaziarTudo(); this.quitar(); }
 
   // ---------- cenas ----------
   cena(tela: Tela): Cena { return (this.cenas[tela] ??= new CENAS[tela](this)); }
@@ -175,7 +192,7 @@ export class Mundo {
   escolher(tela: Tela, anim: Anim): void {
     this.antesDeMudar();
     const trocou = tela !== this.tela || !this.atual, { palco } = this, k = `${tela}/${anim}`;
-    if (trocou) { this.atual?.sair(); this.vidro.limpar(); this.sopros.limpar(); if (this._gudes) { this._gudes.pousar(); this._gudes.comPortas = tela === 'cidade'; } this.aCaminho = 0; this.aoNotar(); }
+    if (trocou) { this.atual?.sair(); this.vidro.limpar(); this.sopros.limpar(); for (const j of [this._gudes, this._sucata]) if (j) { j.pousar(); j.comPilhas = tela === 'cidade'; } this.quitar(); }
     this.tela = tela;
     this.anim = anim;
     this.t = 0;
@@ -250,7 +267,7 @@ export class Mundo {
     const tv = Math.tan((palco.camera.fov * Math.PI) / 360);
     for (const b of [this._robo, this._urso]) if (b) { b.abertura.altura = tv; b.abertura.largura = tv * palco.camera.aspect; }
     this.atual!.avancar(dt, this.t, this.anim);
-    this._gudes?.avancar(dt);
+    this._gudes?.avancar(dt); this._sucata?.avancar(dt);
     this.sopros.avancar(dt, palco.camera);
     this.vidro.avancar(dt);
   }

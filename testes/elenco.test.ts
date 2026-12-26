@@ -6,16 +6,18 @@ import { Robo } from '../src/bonecos/robo/modelo';
 import { Urso } from '../src/bonecos/urso/modelo';
 import { Elenco } from '../src/cena/cidade/moradores';
 import type { Mundo } from '../src/cena/mundo';
-import { novaCidade, type Boneco, type Cidade } from '../src/regras/cidade';
+import type { Boneco, Cidade, Predio } from '../src/regras/cidade';
 import { BRINQUEDOS, type Estrago, type Tipo } from '../src/regras/conteudo';
+import { novaCidade } from '../src/regras/nova';
 
 const CORPO = { robo: Robo, urso: Urso, palhaco: Palhaco };
 const mundo = () => ({ reflexo: new THREE.Texture(), anim: 'parado', quieto: true, som: null, sopros: { soltar() {} }, palco: { camera: new THREE.PerspectiveCamera() }, naTela: () => [0, 0] }) as unknown as Mundo;
 const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
+const casa = (morador: number): Predio => ({ tipo: 'casa', modelo: 'papelao', nivel: 1, morador, guardado: 0, uso: 0, quebrado: false });
 /** Cidade com um morador e um brinquedo na fila. */
 const cidade = (id: string, mora: Boneco, quebrado: Boneco, estragos: Estrago[]): Cidade => {
   const c = novaCidade(id, id, 0);
-  c.moradores.push({ ...mora, consertado: 0 }); c.areas.caixa![0] = { modelo: 'papelao', nivel: 1, morador: mora.id, guardado: 0 };
+  c.moradores.push({ ...mora, consertado: 0 }); c.areas.caixa![0] = casa(mora.id);
   c.oficina.push({ id: 90, origem: 'monte', quem: quebrado, estragos, feitos: [] });
   return c;
 };
@@ -38,7 +40,7 @@ describe('elenco da cidade', () => {
     c.oficina = []; c.esperando = [quem(3, 'palhaco')];
     e.sincronizar(c, true); roda(e, 0.2);
     expect(e.ator(3)!.mala).not.toBeNull();
-    c.moradores.push({ ...c.esperando.pop()!, consertado: 0 }); c.areas.caixa![1] = { modelo: 'papelao', nivel: 1, morador: 3, guardado: 0 };
+    c.moradores.push({ ...c.esperando.pop()!, consertado: 0 }); c.areas.caixa![1] = casa(3);
     e.sincronizar(c); roda(e, 0.2);
     expect(e.ator(3)!.mala).not.toBeNull();
     e.sincronizar(c, true);

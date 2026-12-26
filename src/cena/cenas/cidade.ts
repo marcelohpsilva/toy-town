@@ -1,17 +1,31 @@
-// A cidade: caixa de papelão, monte de sucata e quem mora nela. Cada toque vira uma ação da partida, e cada acontecimento da partida vira movimento e som.
+// A cidade: caixa de papelão, sucata pelo quintal, construções e quem mora nelas. Cada toque vira uma ação da partida, e cada acontecimento da partida vira movimento e som.
 import * as THREE from 'three';
 import { sorteio } from '../../nucleo/matematica';
-import type { Acontecimento, Ficha } from '../../partida';
-import { naPorta, novaCidade, precoDaCasa, proximoPasso, semComeco, snowPronta, type Achado, type Boneco, type Cidade, type Servico } from '../../regras/cidade';
-import { BRINQUEDOS } from '../../regras/conteudo';
-import { MONTE, PREFEITURA } from '../../regras/precos';
+import type { NomeDaFigura } from '../../nucleo/figuras';
+import { Partida, type Acontecimento, type Ficha } from '../../partida';
+import { abriga, achar, cacamba, forca, marteladas, podePagar, precoDeConstruir, precoDoRemendo, predios, semComeco, terraDeSucata, type Cidade, type Endereco, type Predio, type Preco } from '../../regras/cidade';
+import { BRINQUEDOS, PREDIOS, type ModeloDeCasa } from '../../regras/conteudo';
+import { proximoPasso, sugestao, type Passo } from '../../regras/guia';
+import { novaCidade } from '../../regras/nova';
+import { podeAbrirAba } from '../../regras/obras';
+import { snowPronta, type Achado } from '../../regras/oficina';
+import { ABAS, FAIXAS, MONTE, type AreaId, type DeSucata, type PredioId } from '../../regras/precos';
+import { rondas, soldados } from '../../regras/quintal';
+import { novoSalvo } from '../../regras/salvo';
+import type { NomeSom } from '../../som/receitas';
 import { Balao } from '../cidade/baloes';
+import { Barraco } from '../cidade/barraco';
 import { Casinha, Plaquinha } from '../cidade/casas';
-import { Maquete } from '../cidade/maquete';
+import type { Construcao } from '../cidade/construcao';
+import { ABRE, Maquete, PORTAO_ABRE } from '../cidade/maquete';
+import { Mineradora } from '../cidade/mineradora';
 import { Elenco, type Ator } from '../cidade/moradores';
 import { Monte } from '../cidade/monte';
 import { CORES_DE_SUCATA } from '../cidade/pecinhas';
-import { CAIXA, LOTES, MONTE_EM, NA_CASA, NA_PORTA, PORTAO, VISTA, noLote } from '../cidade/planta';
+import { LOTES, MONTE_EM, PORTAO, endereco, indice, lugarDoMontinho, meioDaArea, noLote, semGrama, sombra, vista, vistaDaAba, vistaDoLote, vistaDoPortao } from '../cidade/planta';
+import { Quartel } from '../cidade/quartel';
+import { Torre } from '../cidade/torre';
+import { Tropa } from '../cidade/tropa';
 import { VisitaDaSnow } from '../cidade/visita-da-snow';
 import { CORO } from '../coro';
 import type { Anim, Mundo } from '../mundo';
@@ -22,30 +36,53 @@ import { Cena, type Alvo } from './cena';
 const P = new THREE.Vector3(), D = new THREE.Vector3(), CIMA = new THREE.Vector3(0, 1, 0.3);
 const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
 /** Quanto tempo sem toque até a seta aparecer. */
-const PACIENCIA = 7;
-/** Quem faz a demonstração no tutorial, e o aluguel que deixa na porta. Não mora em cidade nenhuma. */
-const FIGURANTE: Boneco = { id: 1, tipo: 'urso', nome: BRINQUEDOS.urso.nomes[0], mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' }, GORJETA = 6;
-/** Onde a grama não pode nascer: dentro da caixa, embaixo do monte, na varanda e na calçada. */
-const semGrama = (x: number, z: number): boolean => (Math.abs(x) < CAIXA.x + 0.55 && z > CAIXA.z0 - 0.75 && z < 3) || Math.hypot(x - MONTE_EM.x, z - MONTE_EM.z) < MONTE_EM.r + 0.05 || (Math.abs(x) < 3.4 && z < -2.8 && z > -5.2) || (x > -0.4 && z >= 3 && z < 4.05);
+const PACIENCIA = 6;
+/** Distância, em pixels, em que um toque ainda vale para uma coisa menor que o dedo. */
+const FOLGA = 30;
 const estatico = (o: THREE.Object3D | null, k: string): unknown => { for (; o; o = o.parent) if (o.userData[k] !== undefined) return o.userData[k]; return undefined; };
+
+type Molde = new (nivel: number, cor: number, env: THREE.Texture | null) => Construcao;
+const MOLDES: Record<DeSucata, Molde> = { barraco: Barraco, mineradora: Mineradora, torre: Torre, quartel: Quartel };
+/** Cada obra tem a própria chuva de peças, com o som no mesmo compasso. */
+const OBRA: Record<DeSucata, NomeSom> = { barraco: 'obraBarraco', mineradora: 'obraMineradora', torre: 'obraTorre', quartel: 'obraQuartel' };
+const CASA: Record<ModeloDeCasa, NomeSom> = { papelao: 'casaPapelao', carretel: 'casaCarretel' };
+const somDaObra = (p: Pick<Predio, 'tipo' | 'modelo'>): NomeSom => (p.tipo === 'casa' ? CASA[p.modelo] : OBRA[p.tipo]);
+/** O que cada construção responde quando alguém bate nela sem ter o que recolher. */
+const BATE: Record<PredioId, NomeSom> = { barraco: 'papelao', mineradora: 'broca', torre: 'avista', quartel: 'corneta', casa: 'papelao' };
+/** Altura do balão de aviso em cima de cada construção. */
+const TOPO: Record<PredioId, number> = { barraco: 0.72, mineradora: 1.06, torre: 1.5, quartel: 0.72, casa: 0.98 };
+/** A cidade de mentira do tutorial, e o que enche os cinco lotes que faltam nela. */
+const ENSAIO = 'tutorial', ENCHE: readonly DeSucata[] = ['mineradora', 'barraco', 'barraco', 'torre', 'quartel'];
 
 export class CenaCidade extends Cena {
   private raiz = new THREE.Group();
-  private maquete: Maquete; private monte: Monte;
+  private maquete: Maquete; private monte: Monte; private tropa: Tropa;
   readonly elenco: Elenco;
   private visita: VisitaDaSnow;
-  private casas: (Casinha | null)[] = LOTES.map(() => null);
+  private obras: (Construcao | null)[] = LOTES.map(() => null);
   private placas: Plaquinha[];
+  /** Lotes já pagos, esperando a chuva de peças. */
+  private emObra = new Set<number>();
+  /** Marteladas que cada construção quebrada já levou. */
+  private batidas = LOTES.map(() => 0);
+  /** Balões das construções e dos montes escondidos, pela chave da pilha. */
+  private avisos = new Map<string, Balao>();
   private seta = new Balao(0.34);
   private vitrine = new THREE.Vector3();
   private agenda: { falta: number; faz: () => void }[] = [];
-  private ocioso = 0; private fumaca = 1; private quem = '';
+  private ocioso = 0; private fumaca = 1; private quem = ''; private atencao = 4; private pensa = 0;
   private emCena = false;
+  /** Montinhos que o jogador já viu cair. */
+  private vistos = new Set<number>();
+  /** O relógio dos soldados, corrido quadro a quadro: o das regras só anda quatro vezes por segundo. */
+  private ronda = 0;
   /** Tempo da abertura, quando a caixa cai no quintal pela primeira vez. Negativo: já passou. */
   private estreia = -1;
   private ficha: Ficha | null = null;
-  /** A cidade de mentira onde o tutorial se representa. A de verdade espera, intacta. */
-  private aula: Cidade | null = null;
+  /** A cidade de mentira onde o tutorial se representa, com as regras de verdade. A do jogador espera, intacta. */
+  private ensaio: Partida | null = null;
+  /** O passo do tutorial para o qual o ensaio já está armado. */
+  private armado = -1;
   /** Para onde a seta do tutorial aponta. */
   private mira: { x: number; y: number; z: number } | null = null;
   /** O tutorial está para subir. Até lá a cena não aceita toques. */
@@ -54,25 +91,30 @@ export class CenaCidade extends Cena {
   constructor(m: Mundo) {
     super(m);
     const env = m.reflexo;
-    this.maquete = new Maquete(env); this.monte = new Monte(env); this.elenco = new Elenco(m); this.visita = new VisitaDaSnow(m);
-    this.placas = LOTES.map((l, i) => { const p = new Plaquinha(String(precoDaCasa('caixa'))), o = noLote(i, { x: 0.02, z: -0.12 }); p.raiz.position.set(o.x, CAIXA.chao, o.z); p.raiz.rotation.y = -l.lado * 0.1; p.raiz.userData.lote = i; return p; });
-    this.raiz.add(this.maquete.grupo, this.monte.raiz, this.monte.voadoras, this.elenco.grupo, this.seta.sprite, ...this.placas.map((p) => p.raiz));
+    this.maquete = new Maquete(env); this.monte = new Monte(env); this.elenco = new Elenco(m); this.visita = new VisitaDaSnow(m); this.tropa = new Tropa(env);
+    this.placas = LOTES.map((l, i) => { const p = new Plaquinha(env, l.jeito.tam), o = noLote(i, 'placa'); p.raiz.position.set(o.x, l.y, o.z); p.raiz.rotation.y = -l.lado * 0.1; p.raiz.userData.lote = i; p.raiz.visible = false; return p; });
+    this.raiz.add(this.maquete.grupo, this.monte.raiz, this.monte.voadoras, this.elenco.grupo, this.tropa.grupo, this.seta.sprite, ...this.placas.map((p) => p.raiz));
     this.raiz.visible = false; m.quintal.cena.add(this.raiz);
     this.elenco.aoChegar = (a) => this.chegou(a);
     this.elenco.chama = (a) => this.chamando(a);
     this.elenco.trambolho.aoDespejar = (de, cheio) => this.despejar(de, cheio);
     m.partida?.ouvir((a) => this.acontecer(a));
   }
-  private get cidade(): Cidade | null { return this.aula ?? this.m.partida?.cidade ?? null; }
+  /** A cidade que está em cena: a do jogador ou a do tutorial. */
+  get cidade(): Cidade | null { return (this.ensaio ?? this.m.partida)?.cidade ?? null; }
+  /** Só durante o tutorial: a interface mostra os números daqui. */
+  get demonstracao(): Cidade | null { return this.ensaio?.cidade ?? null; }
   private agendar(falta: number, faz: () => void): void { this.agenda.push({ falta, faz }); }
+  private predio(i: number): Predio | null { const l = LOTES[i]; return this.cidade?.areas[l.area]?.[l.lote] ?? null; }
+  /** O meio da construção, na altura de quem olha. */
+  private noAlto(i: number, y = 0.5): THREE.Vector3 { const o = noLote(i, 'casa'); return P.set(o.x, LOTES[i].y + y, o.z); }
 
   // ---------- entrar e sair ----------
   entrar(anim: Anim, trocou: boolean): void {
     const { quintal: q } = this.m;
     this.raiz.visible = this.emCena = true;
     if (trocou) {
-      q.esconderCidade(true); q.cortarGrama(semGrama); for (const r of q.robos) r.visible = false;
-      q.focarSombra(0, 0.35, 3.75);
+      q.esconderCidade(true); for (const r of q.robos) r.visible = false;
       this.enquadrar();
       this.refazer(this.quem !== (this.cidade?.id ?? ''));
     }
@@ -80,43 +122,49 @@ export class CenaCidade extends Cena {
   }
   override sair(): void {
     const { quintal: q } = this.m;
-    this.raiz.visible = this.emCena = false; this.agenda = []; this.ficha = null;
-    this.aula = this.mira = null; this.vaiEnsinar = false;
+    this.raiz.visible = this.emCena = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
+    this.ensaio = this.mira = null; this.armado = -1; this.vaiEnsinar = false;
     this.visita.parar(); this.elenco.trambolho.estacionar();
     q.esconderCidade(false); q.cortarGrama(null);
   }
   duracao(anim: Anim): number { return anim === 'coro' ? CORO.fim : anim === 'tonto' ? 5 : 1e9; }
   override voltas(anim: Anim): number { return anim === 'coro' || anim === 'tonto' ? 1 : Infinity; }
   override queixa(motivo: Motivo): Anim | null {
-    if (this.estreia >= 0 || this.aula || !this.elenco.gente.some((a) => a.papel === 'mora')) return null;
+    if (this.estreia >= 0 || this.ensaio || !this.elenco.gente.some((a) => a.papel === 'mora')) return null;
     if (motivo === 'abandono') { this.elenco.onda(0, 4, 0.7); return null; }
     if (motivo === 'volta') { this.elenco.onda(0, 4, 1); return null; }
     return motivo === 'giro' ? 'tonto' : 'coro';
   }
-  /** Um passo por vez, enquanto o jogador olha o letreiro: monta bonecos de reserva. */
-  adiantar(): boolean { return this.elenco.adiantar(); }
+  private reservas = [() => new Barraco(1, 0, this.m.reflexo), () => new Mineradora(1, 1, this.m.reflexo), () => new Torre(1, 4, this.m.reflexo), () => new Quartel(1, 5, this.m.reflexo)];
+  /** Um passo por vez, enquanto o jogador olha o letreiro: monta bonecos e construções de reserva. Falso quando não há mais o que adiantar. */
+  adiantar(): boolean { return this.elenco.adiantar() || !!this.reservas.shift()?.(); }
 
+  // ---------- câmera ----------
   /** A câmera vai para onde a ficha aberta fala. */
   mostrarFicha(f: Ficha | null): void {
     const antes = this.ficha, mudou = f?.tipo !== antes?.tipo || JSON.stringify(f) !== JSON.stringify(antes);
     this.ficha = f;
-    if (f?.tipo === 'tutorial') { if (mudou) this.ensinar(f.passo); } else if (this.aula) this.fimDaAula();
+    if (f?.tipo === 'tutorial') { if (mudou) this.ensinar(f.passo); } else if (this.ensaio) this.fimDaAula();
     if (mudou) this.enquadrar(false);
   }
   private enquadrar(voltar = true): void {
-    const f = this.ficha, perto = (x: number, y: number, z: number, l: number, a: number, elevacao: number): Enquadro => ({ x, y, z, meiaLargura: l, meiaAltura: a, elevacao, folga: 0.95 });
-    let e: Enquadro = { ...VISTA, passeia: { x: 1.1, z: 1.7 } };
-    if (f?.tipo === 'construir' && f.lote !== null) { const l = LOTES[f.lote]; e = perto(l.x * 0.86, 0.3, l.z + 0.1, 1.15, 0.92, 0.72); }
-    else if (f?.tipo === 'portao') e = perto(0, 0.75, PORTAO.z, 1.5, 0.95, 0.42);
+    const f = this.ficha, c = this.cidade, perto = (x: number, y: number, z: number, l: number, a: number, elevacao: number): Enquadro => ({ x, y, z, meiaLargura: l, meiaAltura: a, elevacao, folga: 0.95 });
+    let e = vista(c);
+    if (f?.tipo === 'construir' && f.onde) e = vistaDoLote(indice(f.onde));
+    else if (f?.tipo === 'predio') e = vistaDoLote(indice(f.onde));
+    else if (f?.tipo === 'aba') e = vistaDaAba(f.area);
+    else if (f?.tipo === 'portao') e = vistaDoPortao(!!c?.areas.varanda);
     else if (f?.tipo === 'maquina') e = perto(0.2, 0.35, 3.1, 1.3, 0.8, 0.5);
-    else if (f?.tipo === 'tutorial') e = [perto(0, 0.1, 0.75, 2.9, 3.2, 0.72), perto(-0.4, 0.3, 2.5, 1.42, 0.8, 0.5), perto(LOTES[0].x * 0.86, 0.3, LOTES[0].z - 0.42, 1.15, 0.92, 0.72), perto(0, 0.75, PORTAO.z, 1.5, 0.95, 0.42)][f.passo];
+    else if (f?.tipo === 'tutorial') e = [perto(0, 0.1, 0.75, 2.9, 3.2, 0.72), perto(-0.35, 0.2, 3.05, 2.1, 1.75, 0.72), perto(-0.62, 0.3, 2.2, 1.6, 1.25, 0.62), perto(0.5, 0.1, 0.2, 2.95, 2.5, 0.8)][f.passo];
     this.m.palco.enquadrar(e, voltar);
   }
+  /** Grama aparada e sombra do tamanho que a cidade tem hoje. */
+  private arredores(): void { const c = this.cidade, { quintal: q } = this.m; q.cortarGrama(semGrama(c)); q.focarSombra(...sombra(c)); }
 
+  // ---------- a cidade das regras aparece aqui ----------
   /** A próxima cidade que aparecer acabou de ganhar nome: um giz escreve na hora. */
   aEscrever = false;
-  // ---------- a cidade das regras aparece aqui ----------
-  /** Confere casa por casa e brinquedo por brinquedo. `ja`: tudo no lugar de uma vez, sem cerimônia. */
+  /** Confere lote por lote e brinquedo por brinquedo. `ja`: tudo no lugar de uma vez, sem cerimônia. */
   private refazer(ja: boolean): void {
     const c = this.cidade, m = this.m;
     // cada cidade conta os brinquedos do um em diante: a gente de uma nunca vira a da outra
@@ -125,64 +173,113 @@ export class CenaCidade extends Cena {
     let dura = 0;
     if (c && this.aEscrever) { dura = this.maquete.escrever(c.nome); for (let q = 0; q < dura; q += 0.62) m.dizer('giz', { vol: 0.9 }, q); m.dizer('achado', { tom: 2 }, dura + 0.1); this.ocioso = 0; } else this.maquete.batizar(c?.nome ?? '');
     this.aEscrever = false;
-    this.maquete.escreverPlaca(PREFEITURA[1].preco.toLocaleString('pt-BR'));
-    LOTES.forEach((_, i) => {
-      const casa = c?.areas.caixa?.[i] ?? null, v = this.casas[i];
-      if (v && v.modelo !== casa?.modelo) { this.raiz.remove(v.raiz); this.casas[i] = null; }
-      if (casa && !this.casas[i]) this.porCasa(i, casa.modelo);
-      this.placas[i].raiz.visible = !!c && !casa;
-    });
-    // as que estavam no ar já são do jogador: o contador mostra todas
-    if (ja) { m.gudes.esvaziarTudo(); m.aCaminho = 0; m.aoNotar(); this.agenda = []; this.vaiEnsinar = false; this.visita.parar(); }
+    // o que estava no ar já é do jogador: os contadores mostram tudo
+    if (ja) { m.recolherTudo(); this.agenda = []; this.emObra.clear(); this.vaiEnsinar = false; this.visita.parar(); }
+    this.maquete.ajustar(c); this.arredores(); this.erguer(); this.alojar();
     this.monte.encher(c ? c.monte.punhados / MONTE.cabe : 0, ja);
     this.elenco.trambolho.estacionar();
-    if (c) this.elenco.sincronizar(c, ja);
-    this.portas();
+    if (c) { this.elenco.sincronizar(c, ja); this.ronda = c.ronda; }
+    this.vistos = new Set(c?.quintal.montinhos.map((x) => x.id)); this.pilhas(); this.pensa = 0;
     // cidade que ainda não começou abre com o tutorial, assim que o giz termina
-    if (c && !this.aula && !this.vaiEnsinar && semComeco(c)) { this.vaiEnsinar = true; this.agendar(dura + 0.7, () => { this.vaiEnsinar = false; if (semComeco(c)) m.abrirFicha({ tipo: 'tutorial', passo: 0 }); }); }
+    if (c && !this.ensaio && !this.vaiEnsinar && semComeco(c)) { this.vaiEnsinar = true; this.agendar(dura + 0.7, () => { this.vaiEnsinar = false; if (semComeco(c)) m.abrirFicha({ tipo: 'tutorial', passo: 0 }); }); }
   }
-  private porCasa(i: number, modelo: Casinha['modelo']): Casinha {
-    const v = new Casinha(modelo, i, this.m.reflexo), o = noLote(i, NA_CASA);
-    v.raiz.position.set(o.x, CAIXA.chao, o.z); v.raiz.rotation.y = -LOTES[i].lado * 0.16; v.raiz.userData.lote = i;
-    this.casas[i] = v; this.raiz.add(v.raiz);
+  /** Põe no chão o que as regras dizem que está de pé, e uma placa em cada lote vago. */
+  private erguer(): void {
+    LOTES.forEach((l, i) => {
+      const p = this.predio(i), v = this.obras[i], serve = !!v && !!p && v.tipo === p.tipo && v.nivel === p.nivel && (!(v instanceof Casinha) || v.modelo === p.modelo);
+      if (v && !serve) { this.raiz.remove(v.raiz); this.obras[i] = null; }
+      if (p && !this.obras[i] && !this.emObra.has(i)) this.levantar(i, p);
+      this.obras[i]?.entortar(p?.quebrado ? this.torta(i, p) : 0, true);
+      this.placas[i].raiz.visible = !!this.cidade?.areas[l.area] && !p;
+    });
+  }
+  private levantar(i: number, p: Pick<Predio, 'tipo' | 'modelo' | 'nivel'>): Construcao {
+    const env = this.m.reflexo, l = LOTES[i], o = noLote(i, 'casa'), v = p.tipo === 'casa' ? new Casinha(p.modelo, p.nivel, i, env) : new MOLDES[p.tipo](p.nivel, i, env);
+    if (this.obras[i]) this.raiz.remove(this.obras[i]!.raiz);
+    v.raiz.position.set(o.x, l.y, o.z); v.raiz.rotation.y = -l.lado * 0.16; v.raiz.scale.setScalar(l.jeito.tam); v.raiz.userData.lote = i;
+    this.obras[i] = v; this.raiz.add(v.raiz); this.placas[i].raiz.visible = false;
     return v;
   }
-  private portas(): void {
-    this.cidade?.areas.caixa?.forEach((casa, i) => { const o = noLote(i, NA_PORTA); this.m.gudes.porta(`c${i}`, { x: o.x, y: CAIXA.chao, z: o.z }, casa && !this.casas[i]?.montando ? casa.guardado + 1e-6 : 0); });
+  private alojar(): void { const c = this.cidade, q = c && achar(c, 'quartel'), i = q ? indice(q) : -1, v = i >= 0 ? this.obras[i] : null; this.tropa.alojar(v && !v.montando ? noLote(i, 'porta') : null, v && !v.montando ? soldados(q!.predio) : 0); }
+  /** Bolinhas nas portas, sucata nas caçambas e montinhos na grama. */
+  private pilhas(): void {
+    const c = this.cidade, { gudes, sucata } = this.m, vivas = new Set<string>();
+    if (!c) return;
+    for (const x of predios(c)) {
+      const i = indice(x), v = this.obras[i], k = `c${i}`, n = v && !v.montando ? x.predio.guardado + 1e-6 : 0;
+      vivas.add(k);
+      if (abriga(x.predio)) { const o = noLote(i, 'porta'); gudes.pilha(k, { x: o.x, y: LOTES[i].y, z: o.z }, n); }
+      // a caçamba balança com a mineradora: a pilha dela é posta no lugar a cada quadro
+      else if (v instanceof Mineradora) sucata.pilha(k, v.cacamba(P), n >= 1 ? Math.max(1, Math.round((12 * n) / cacamba(x.predio.nivel))) : 0, 0.46);
+    }
+    for (const x of c.quintal.montinhos) { vivas.add(`m${x.id}`); sucata.pilha(`m${x.id}`, lugarDoMontinho(x), Math.min(12, x.vale)); }
+    gudes.manter(vivas); sucata.manter(vivas);
   }
   private sujeira(): void { const c = this.cidade; if (c) this.monte.encher((c.monte.punhados - this.elenco.trambolho.devendo) / MONTE.cabe); }
 
+  // ---------- o que acontece ----------
   private acontecer(a: Acontecimento): void {
+    if (a.que === 'abriu') { if (!this.emCena) this.quem = ''; else if (this.ensaio && this.ficha?.tipo === 'tutorial') { this.armado = -1; this.ensinar(this.ficha.passo); } else { this.refazer(true); this.enquadrar(false); } return; }
+    if (this.emCena && !this.ensaio) this.encenar(a);
+  }
+  private encenar(a: Acontecimento): void {
     const { m, elenco } = this, c = this.cidade;
-    if (a.que === 'abriu') { if (!this.emCena) this.quem = ''; else if (this.aula && this.ficha?.tipo === 'tutorial') this.ensinar(this.ficha.passo, true); else this.refazer(true); return; }
-    if (!this.emCena || !c || this.aula) return;
-    if (a.que === 'passou') {
-      const p = a.passagem;
-      if (p.punhados) { elenco.trambolho.devendo += p.punhados; }
-      if (p.enguicou) { elenco.sincronizar(c); const x = elenco.ator(p.enguicou.id); if (x) elenco.assustar(x); m.recado(`${p.enguicou.nome} enguiçou e foi para a oficina.`, 'maos'); }
-      if (p.aluguel || p.punhados) { this.portas(); this.sujeira(); }
-    } else if (a.que === 'cavou') this.cavado(a.achado);
-    else if (a.que === 'recolheu') {
-      const casa = this.casas[a.lote];
-      m.gudes.recolher(`c${a.lote}`, m.pontoDoContador, m.creditar(a.quantas));
-      casa?.balancar(); m.dizer('portinha', { vol: 0.5 });
-      const dono = elenco.gente.find((x) => x.papel === 'mora' && x.vaga === a.lote && !x.anda);
-      if (dono) elenco.pular(dono, 0.08, 0.7, false, true);
-    } else if (a.que === 'construiu') this.construir(a.lote, a.modelo, a.custou);
-    else if (a.que === 'snow') m.estourarGudes(P.copy(this.caiu), a.quantas);
+    if (!c) return;
+    if (a.que === 'passou') this.passou(a.passagem, c);
+    else this.pensa = 0;
+    if (a.que === 'cavou') this.cavado(a.achado);
+    else if (a.que === 'catou') {
+      const o = lugarDoMontinho(a.montinho), v = a.montinho.vale;
+      m.levar('sucata', `m${a.montinho.id}`, P.set(o.x, o.y + 0.05, o.z).clone(), v);
+      m.dizer('montinho', { vol: v > 3 ? 1 : 0.8, tom: v > 3 ? -2 : 0 }); m.sopros.soltar('poeira', P.set(o.x, o.y + 0.03, o.z), CIMA, 0.8);
+      if (v > 3) { m.dizer('achado', { vol: 0.6 }, 0.12); m.sopros.soltar('estrela', P.setY(o.y + 0.3), CIMA, 1); m.recado(`Monte escondido: +${v} de sucata`, 'sucata'); }
+      this.pilhas();
+    } else if (a.que === 'recolheu') this.recolhido(indice(a.onde), a.veio);
+    else if (a.que === 'construiu') this.construido(indice(a.onde), a);
+    else if (a.que === 'melhorou') this.melhorado(indice(a.onde), a.custou);
+    else if (a.que === 'reformou') this.reformado(indice(a.onde), a.custou);
+    else if (a.que === 'remendou') this.remendado(indice(a.onde), a.custou);
+    else if (a.que === 'aba' || a.que === 'prefeitura') this.terrenoNovo(a.area, a.custou);
+    else if (a.que === 'snow') m.estourar('sucata', P.copy(this.caiu), a.quantas);
     else if (a.que === 'corda') elenco.trambolho.estacionar();
     else if (a.que === 'mudou' || a.que === 'entregou') { this.maquete.batizar(c.nome); elenco.sincronizar(c); for (const x of elenco.gente) x.roupa.vestir(x.quem, x.estragos.includes('desbotado') ? 'tudo' : []); }
+  }
+  /** O tempo andou: o que chegou, o que caiu, quem enguiçou e o que quebrou. */
+  private passou(p: Extract<Acontecimento, { que: 'passou' }>['passagem'], c: Cidade): void {
+    const { m, elenco } = this;
+    if (p.punhados) elenco.trambolho.devendo += p.punhados;
+    if (p.enguicou) { elenco.sincronizar(c); const x = elenco.ator(p.enguicou.id); if (x) elenco.assustar(x); m.recado(`${p.enguicou.nome} enguiçou e foi para a oficina.`, 'maos'); }
+    for (const onde of p.quebraram) this.quebrado(indice(onde));
+    if (p.trouxeram) {
+      const q = achar(c, 'quartel');
+      if (q) { const o = noLote(indice(q), 'porta'); m.sucata.entregar(new THREE.Vector3(o.x, LOTES[indice(q)].y + 0.35, o.z), p.trouxeram, m.pontoDoContador.sucata, m.creditar('sucata', p.trouxeram)); m.dizer('marcha', { vol: 0.35 }); }
+    }
+    for (const x of c.quintal.montinhos) if (!this.vistos.has(x.id)) {
+      this.vistos.add(x.id);
+      const o = lugarDoMontinho(x);
+      if (!x.oculto) { m.dizer('pecinha', { vol: 0.22, tom: -5 }, 0.3); continue; }
+      // o vigia viu um monte escondido
+      const t = this.obras.find((v): v is Torre => v instanceof Torre);
+      t?.apontar(o.x, o.z); m.dizer('avista', { vol: 0.7 });
+    }
+    this.pilhas(); this.sujeira();
   }
 
   // ---------- o que o dedo encontra ----------
   override alvo(px: number, py: number): Alvo | null {
-    const achou = (parte: string, ponto: THREE.Vector3 | null, objeto: THREE.Object3D | null, quem = 'lugar'): Alvo => ({ quem, parte, ponto: ponto?.clone() ?? null, objeto });
+    const achou = (parte: string, ponto: THREE.Vector3 | null, objeto: THREE.Object3D | null, quem = 'lugar', dado?: number): Alvo => ({ quem, parte, ponto: ponto?.clone() ?? null, objeto, dado });
     if (this.estreando) return achou('nada', null, null);
-    const a = this.elenco.alvo(px, py);
+    const a = this.elenco.alvo(px, py), { m } = this, longe = (x: number, y: number, z: number): number => { const [u, v] = m.naTela(P.set(x, y, z)); return Math.hypot(u - px, v - py); };
     if (a) return achou('corpo', P.set(a.x, 0.4, a.z), a.b.raiz, 'morador');
-    // a pilha na porta é menor que um dedo
-    for (let i = 0; i < LOTES.length; i++) if (this.m.gudes.naPorta(`c${i}`)) { const o = noLote(i, NA_PORTA), [x, y] = this.m.naTela(P.set(o.x, 0.12, o.z)); if (Math.hypot(x - px, y - py) < 30) return achou('casinha', P, this.casas[i]?.raiz ?? null); }
-    for (const h of this.m.raio(px, py).intersectObjects([this.raiz, this.m.snow.raiz, ...this.m.quintal.cena.children.filter((o) => o.userData.parte === 'grama')], true)) {
+    // pilhas e montinhos são menores que um dedo: vale o mais perto
+    let melhor: Alvo | null = null, menos = FOLGA;
+    const tentar = (d: number, faz: () => Alvo) => { if (d < menos) { menos = d; melhor = faz(); } };
+    for (const x of this.cidade?.quintal.montinhos ?? []) { const o = lugarDoMontinho(x), k = x.vale > 3 ? 0.8 : 1; tentar(Math.min(longe(o.x, o.y + 0.08, o.z), x.oculto ? longe(o.x, o.y + 0.72, o.z) : Infinity) * k, () => achou('montinho', P.set(o.x, o.y, o.z), null, 'lugar', x.id)); }
+    LOTES.forEach((l, i) => { if (m.gudes.naPilha(`c${i}`)) { const o = noLote(i, 'porta'); tentar(longe(o.x, l.y + 0.07, o.z), () => achou('casinha', P.set(o.x, l.y, o.z), this.obras[i]?.raiz ?? null)); } });
+    if (melhor) return melhor;
+    const s = this.tropa.perto(px, py, (p) => m.naTela(p));
+    if (s) return achou('soldado', s, null);
+    for (const h of m.raio(px, py).intersectObjects([this.raiz, m.snow.raiz, ...m.quintal.cena.children.filter((o) => o.userData.parte === 'grama')], true)) {
       let v = true; for (let k: THREE.Object3D | null = h.object; k; k = k.parent) if (!k.visible) v = false;
       if (!v) continue;
       if (estatico(h.object, 'quem') === 'snow') return achou('pelo', h.point, h.object, 'snow');
@@ -196,32 +293,48 @@ export class CenaCidade extends Cena {
     this.ocioso = 0;
     if (m.anim !== 'parado' || !c) return true;
     const lote = estatico(alvo.objeto, 'lote') as number | undefined;
-    if (this.aula) { this.brincar(alvo, lote); return true; }
+    if (this.ensaio) { this.brincar(alvo, lote); return true; }
     if (alvo.quem === 'snow') { this.tocarNaSnow(); return true; }
-    if (alvo.quem === 'grama') { if (alvo.ponto) { m.quintal.soltarFolhas(alvo.ponto); m.dizer('chuteDeGrama', { vol: 0.6, tom: 2 }); elenco.chamarAtencao(alvo.ponto, 2.4); } m.abrirFicha(null); return true; }
+    if (alvo.quem === 'grama') { this.naGrama(alvo.ponto); m.abrirFicha(null); return true; }
     if (alvo.quem === 'morador') { const a = elenco.gente.find((x) => x.b.raiz === alvo.objeto); if (a) this.tocarBoneco(a); return true; }
     if (alvo.parte === 'monte') { m.abrirFicha(null); p.cavar(); }
-    else if (alvo.parte === 'casinha' && lote !== undefined) this.tocarCasa(lote);
-    else if (alvo.parte === 'placa' && lote !== undefined) { this.placas[lote].pular(); m.dizer('toco', { vol: 0.8 }); m.abrirFicha({ tipo: 'construir', lote }); }
-    else if (alvo.parte === 'portao' || alvo.parte === 'varanda') { this.maquete.sacudirPortao(); m.dizer('portaTrancada'); m.abrirFicha({ tipo: 'portao' }); }
-    else if (alvo.parte === 'papelao' || alvo.parte === 'letreiro') { m.dizer('papelao', { vol: 0.6 }); if (alvo.ponto) { m.sopros.soltar('poeira', alvo.ponto, CIMA, 0.7); elenco.chamarAtencao(alvo.ponto, 1.3); } m.abrirFicha(null); }
+    else if (alvo.parte === 'montinho') { m.abrirFicha(null); p.catar(alvo.dado!); }
+    else if (alvo.parte === 'soldado') this.continencia();
+    else if (alvo.parte === 'casinha' && lote !== undefined) this.tocarConstrucao(lote);
+    else if (alvo.parte === 'placa' && lote !== undefined) { this.placas[lote].pular(); m.dizer('toco', { vol: 0.8 }); m.abrirFicha({ tipo: 'construir', onde: endereco(lote) }); }
+    else if (alvo.parte === 'portao' || (alvo.parte === 'varanda' && !c.areas.varanda)) { this.maquete.sacudirPortao(); m.dizer('portaTrancada'); m.abrirFicha({ tipo: 'portao' }); }
+    else this.noPapelao(alvo, c);
     return true;
   }
+  private naGrama(ponto: THREE.Vector3 | null): void { const { m } = this; if (!ponto) return; m.quintal.soltarFolhas(ponto); m.dizer('chuteDeGrama', { vol: 0.6, tom: 2 }); this.elenco.chamarAtencao(ponto, 2.4); }
+  /** Chão e paredes. Uma parede pronta para cair balança e conta quanto custa. */
+  private noPapelao(alvo: Alvo, c: Cidade): void {
+    const { m } = this, aba = estatico(alvo.objeto, 'aba') as (typeof ABAS)[number] | undefined, madeira = alvo.parte === 'varanda';
+    m.dizer(madeira ? 'toco' : 'papelao', { vol: 0.6, tom: madeira ? -5 : 0 });
+    if (alvo.ponto) { m.sopros.soltar('poeira', alvo.ponto, CIMA, 0.7); this.elenco.chamarAtencao(alvo.ponto, 1.3); }
+    if (aba && !c.areas[aba]) { this.maquete.balancarAba(aba); if (podeAbrirAba(c, aba)) { m.abrirFicha({ tipo: 'aba', area: aba }); return; } }
+    m.abrirFicha(null);
+  }
+  private continencia(): void { this.tropa.pular(); this.m.dizer('corneta', { vol: 0.8 }); }
   private tocarBoneco(a: Ator): void {
     const { m, elenco } = this, p = m.partida!;
     elenco.cutucar(a);
     if (a.servico !== null) { m.pedirOficina(a.servico); return; }
     if (a.papel === 'maquina') { if (!this.elenco.trambolho.trabalhando) m.pedirOficina('corda'); else m.abrirFicha({ tipo: 'maquina' }); }
-    else if (a.papel === 'espera') m.abrirFicha({ tipo: 'construir', lote: a.vaga });
-    else if (a.papel === 'mora') { if (!a.anda) p.recolher(a.vaga); m.abrirFicha({ tipo: 'morador', id: a.quem.id }); }
+    else if (a.papel === 'espera') m.abrirFicha({ tipo: 'construir', onde: a.vaga >= 0 ? endereco(a.vaga) : null });
+    else if (a.papel === 'mora') { if (!a.anda) p.recolher(endereco(a.vaga)); m.abrirFicha({ tipo: 'morador', id: a.quem.id }); }
   }
-  private tocarCasa(i: number): void {
-    const { m } = this, casa = this.casas[i];
-    if (!casa || casa.montando) return;
-    if (m.partida!.recolher(i)) { m.abrirFicha(null); return; }
-    casa.balancar(); m.dizer('papelao', { vol: 0.5, tom: 3 }); m.sopros.soltar('vapor', casa.chamine(P), D.set(0, 1, 0), 1);
-    const dono = this.elenco.gente.find((x) => x.papel === 'mora' && x.vaga === i);
-    if (dono) { this.elenco.assustar(dono, 0.1); m.abrirFicha({ tipo: 'morador', id: dono.quem.id }); }
+  private dono(i: number): Ator | undefined { return this.elenco.gente.find((x) => x.papel === 'mora' && x.vaga === i); }
+  /** Quebrada, leva uma martelada. Com alguma coisa guardada, entrega. Sem nada, conta quem é. */
+  private tocarConstrucao(i: number): void {
+    const { m } = this, v = this.obras[i], p = this.predio(i), onde = endereco(i);
+    if (!v || !p || v.montando) return;
+    if (p.quebrado) { this.martelar(i, p, v); return; }
+    if (m.partida!.recolher(onde)) { m.abrirFicha(null); return; }
+    v.balancar(); m.dizer(BATE[p.tipo], { vol: p.tipo === 'casa' || p.tipo === 'barraco' ? 0.5 : 0.7, tom: p.tipo === 'casa' ? 3 : 0 }); m.sopros.soltar('vapor', v.chamine(P), D.set(0, 1, 0), 1);
+    if (p.tipo === 'quartel') this.tropa.pular();
+    const dono = this.dono(i); if (dono) this.elenco.assustar(dono, 0.1);
+    m.abrirFicha({ tipo: 'predio', onde });
   }
   private caiu = new THREE.Vector3();
   private tocarNaSnow(): void {
@@ -233,16 +346,126 @@ export class CenaCidade extends Cena {
     m.partida!.derrubar();
   }
 
-  // ---------- acontecimentos ----------
+  // ---------- pagar, receber e comemorar ----------
+  /** O preço sai do contador e cai onde a obra é. */
+  private cobrar(p: Preco, onde: THREE.Vector3): void { const { m } = this; if (p.quanto) m.junta(p.moeda).pagar(m.pontoDoContador[p.moeda], onde.clone(), p.quanto, (k) => m.dizer(p.moeda === 'sucata' ? 'pecinha' : 'gude', { vol: 0.4, tom: -k % 5 })); }
+  private brilhar(i: number, y = 0.9): void { const { m } = this, o = noLote(i, 'casa'); for (const s of [-1, 1]) m.sopros.soltar('estrela', P.set(o.x + 0.2 * s, LOTES[i].y + y, o.z), D.set(s, 1, 0.5), 1); }
+  private poeirada(x: number, y: number, z: number, raio: number, n = 6): void { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; this.m.sopros.soltar('poeira', P.set(x + raio * Math.cos(a), y + 0.05, z + raio * Math.sin(a)), D.set(Math.cos(a), 0.5, Math.sin(a)), 1.3); } }
+  private recolhido(i: number, veio: Preco): void {
+    const { m, elenco } = this, v = this.obras[i], l = LOTES[i], o = noLote(i, 'porta'), dono = this.dono(i);
+    const de = v instanceof Mineradora ? v.cacamba(P).clone() : P.set(o.x, l.y + 0.07, o.z).clone();
+    m.levar(veio.moeda, `c${i}`, de, veio.quanto);
+    v?.balancar();
+    if (veio.moeda === 'sucata') m.dizer('montinho', { tom: -3 }); else m.dizer('portinha', { vol: 0.5 });
+    if (dono && !dono.anda) elenco.pular(dono, 0.08, 0.7, false, true);
+  }
+
+  // ---------- obras ----------
+  private construido(i: number, a: Pick<Predio, 'tipo' | 'modelo'> & { custou: Preco }): void {
+    const { m } = this, chao = this.noAlto(i, 0.05).clone();
+    this.emObra.add(i); this.placas[i].raiz.visible = false;
+    this.cobrar(a.custou, chao); m.dizer('compra', { vol: a.custou.moeda === 'bolinhas' ? 0.8 : 0.35 }); m.sopros.soltar('poeira', chao, CIMA, 1);
+    this.agendar(0.42, () => {
+      this.emObra.delete(i);
+      const p = this.predio(i);
+      if (!p) return;
+      const v = this.levantar(i, p);
+      v.montar(); m.dizer(somDaObra(p));
+      this.agendar(0.38, () => { m.palco.tremer(0.35); this.poeirada(chao.x, LOTES[i].y, chao.z, 0.34); });
+      this.agendar(1.15, () => { this.brilhar(i); m.dizer('consertou', { vol: 0.6 }); });
+      this.agendar(1.55, () => this.pronta(i, p));
+    });
+  }
+  /** Assentou a última peça: quem esperava se muda, a torre já procura e os soldados saem. */
+  private pronta(i: number, p: Predio): void {
+    const { m } = this, c = this.cidade;
+    if (!c) return;
+    this.elenco.sincronizar(c); this.pilhas(); this.alojar();
+    if (p.tipo === 'quartel') { this.ronda = c.ronda; this.tropa.pular(); m.dizer('corneta', { vol: 0.7 }); }
+    if (p.tipo === 'torre') { this.obras[i]?.balancar(); m.dizer('avista', { vol: 0.5, tom: 3 }); }
+  }
+  private melhorado(i: number, custou: Preco): void {
+    const { m } = this;
+    this.cobrar(custou, this.noAlto(i)); m.dizer('compra', { vol: custou.moeda === 'bolinhas' ? 0.7 : 0.35 });
+    this.agendar(0.4, () => {
+      const p = this.predio(i);
+      if (!p) return;
+      this.levantar(i, p).festejar(); m.dizer('nivel'); this.brilhar(i); this.poeirada(this.noAlto(i).x, LOTES[i].y, P.z, 0.36); this.pilhas(); this.alojar();
+      const dono = this.dono(i); if (dono) this.elenco.comemorar(dono, 0.25);
+    });
+  }
+  /** O barraco leva umas marteladas, some na poeira e volta casa. */
+  private reformado(i: number, custou: Preco): void {
+    const { m } = this, o = this.noAlto(i, 0.1).clone();
+    this.cobrar(custou, o); m.dizer('compra', { vol: 0.7 });
+    this.agendar(0.35, () => { m.dizer('reforma'); });
+    for (const t of [0.4, 0.62, 0.84]) this.agendar(t, () => { this.obras[i]?.martelar(); this.poeirada(o.x, LOTES[i].y, o.z, 0.3); });
+    this.agendar(1.05, () => {
+      const p = this.predio(i);
+      if (!p) return;
+      const v = this.levantar(i, p); v.montar(); m.dizer(somDaObra(p), { vol: 0.9 }); this.poeirada(o.x, LOTES[i].y, o.z, 0.4, 9);
+      this.agendar(1.15, () => { this.brilhar(i); m.dizer('nivel'); const dono = this.dono(i); if (dono) this.elenco.comemorar(dono, 0.1); });
+      this.agendar(1.55, () => this.pilhas());
+    });
+  }
+
+  // ---------- quebras ----------
+  private torta(i: number, p: Predio): number { return 1 - (0.85 * this.batidas[i]) / marteladas(p); }
+  private quebrado(i: number): void {
+    const { m } = this, v = this.obras[i], p = this.predio(i), o = this.noAlto(i, 0.2).clone();
+    if (!v || !p) return;
+    this.batidas[i] = 0; v.entortar(1);
+    m.dizer('quebrou'); m.palco.tremer(0.6); this.poeirada(o.x, LOTES[i].y, o.z, 0.34); this.elenco.chamarAtencao(o, 2.4);
+    const dono = this.dono(i); if (dono) this.elenco.assustar(dono, 0.1);
+    m.recado(`${PREDIOS[p.tipo].nome} em pedaços. ${marteladas(p)} marteladas resolvem.`, 'martelo');
+  }
+  /** Cada toque é uma martelada. A última põe tudo no lugar e cobra a sucata. */
+  private martelar(i: number, p: Predio, v: Construcao): void {
+    const { m } = this, onde = endereco(i), c = this.cidade!;
+    // sem sucata para as peças, a ficha explica quanto falta
+    if (!podePagar(c, precoDoRemendo(p))) { v.balancar(); m.dizer('semBolinhas', { vol: 0.7 }); m.abrirFicha({ tipo: 'predio', onde }); return; }
+    const n = ++this.batidas[i];
+    m.abrirFicha(null); v.martelar(); m.dizer('martelada', { tom: 2 * n - 2 }); m.palco.tremer(0.3); m.sopros.soltar('faisca', this.noAlto(i, 0.55), CIMA, 1);
+    if (n >= marteladas(p)) m.partida!.remendar(onde); else v.entortar(this.torta(i, p));
+  }
+  private remendado(i: number, custou: Preco): void {
+    const { m } = this, dono = this.dono(i);
+    this.batidas[i] = 0; this.obras[i]?.entortar(0);
+    this.cobrar(custou, this.noAlto(i)); m.dizer('consertou', { vol: 0.9 }, 0.12); this.brilhar(i);
+    if (dono) this.elenco.comemorar(dono, 0.2);
+    this.alojar();
+  }
+
+  // ---------- terreno novo ----------
+  /** Uma parede da caixa cai para fora, ou o portão da varanda desaba nos degraus. As placas brotam uma a uma. */
+  private terrenoNovo(area: AreaId, custou: Preco | null): void {
+    const { m } = this, o = meioDaArea(area), varanda = area === 'varanda', T = varanda ? PORTAO_ABRE : ABRE, cada = varanda ? 0.09 : ABRE.cada;
+    if (custou) this.cobrar(custou, P.set(o.x, o.y, o.z));
+    m.dizer('compra', { vol: 0.4 }); this.enquadrar(false);
+    this.agendar(0.5, () => {
+      this.maquete.abrir(area); m.dizer(varanda ? 'portaoAbre' : 'abaCai');
+      this.agendar(T.bate - 0.05, () => this.arredores());
+      this.agendar(T.bate, () => {
+        m.palco.tremer(varanda ? 1.2 : 1.6); this.elenco.onda(o.x, o.z, 0.8);
+        for (const x of this.cidade?.quintal.montinhos ?? []) m.sucata.pular(`m${x.id}`);
+        const s = Math.sign(o.x) || 1;
+        for (let i = 0; i < 9; i++) { const u = i / 8 - 0.5; if (varanda) P.set(1.4 * u, 0.2, PORTAO.z + 1); else if (area === 'fundos') P.set(4.2 * u, 0.06, o.z - 1.25); else P.set(o.x + 1.25 * s, 0.06, 4.4 * u); m.sopros.soltar('poeira', P, D.set(area === 'fundos' || varanda ? u : s, 0.5, area === 'fundos' ? -1 : varanda ? 1 : u), 1.5); }
+      });
+      LOTES.forEach((l, i) => { if (l.area === area) this.agendar(T.lotes + l.lote * cada, () => { if (this.predio(i)) return; const p = this.placas[i]; p.raiz.visible = true; p.brotar(); m.dizer('toco', { vol: 0.5, tom: l.lote }); }); });
+      this.agendar(T.fim, () => { this.pilhas(); m.dizer('tada', { vol: varanda ? 1 : 0.5 }); this.elenco.onda(o.x, o.z, varanda ? 1.2 : 0.6); if (!this.ensaio) m.recado(varanda ? 'A varanda é sua. Oito lotes, vista para o quintal.' : 'Terreno novo: quatro lotes.', varanda ? 'portao' : 'caixa'); });
+    });
+  }
+
+  // ---------- monte, Trambolho e mudança ----------
   private cavado(a: Achado | null): void {
     const { m, monte, elenco } = this, c = this.cidade!;
-    if (!a) { monte.tremer(); m.dizer('semBolinhas'); m.sopros.soltar('poeira', monte.topo, CIMA, 1); m.recado(c.maquina?.pronta ? 'Acabou. O Trambolho traz mais, se tiver corda.' : 'O monte acabou.', 'pa'); return; }
+    if (!a) { monte.tremer(); m.dizer('semBolinhas'); m.sopros.soltar('poeira', monte.topo, CIMA, 1); m.recado(c.maquina?.pronta ? 'Acabou. O Trambolho traz mais, se tiver corda.' : 'O monte acabou. Ainda tem sucata pela grama.', 'pa'); return; }
     monte.cavar(); m.dizer('cavar'); m.sopros.soltar('poeira', monte.topo, CIMA, 1); this.sujeira();
     monte.mostrar(a.forma, sorte(CORES_DE_SUCATA));
-    if (a.que === 'bolinhas') { m.recado(a.coisa); m.estourarGudes(monte.topo, a.quantas); m.dizer('achado', { vol: 0.7 }, 0.1); return; }
+    if (a.que === 'sucata') { if (!this.ensaio) m.recado(a.coisa); m.estourar('sucata', monte.topo, a.quantas); return; }
     const { quem } = a.servico;
     m.dizer('surge', { vol: 0.8 }, 0.1);
-    this.agendar(0.34, () => { monte.tremer(); elenco.sincronizar(c, false, monte.topo); m.dizer('tada', { vol: 0.9 }); m.palco.tremer(0.5); m.recado(a.que === 'maquina' ? 'Um robô de corda, em pedaços. É o Trambolho.' : `${quem.nome}! ${BRINQUEDOS[quem.tipo].nome}, com defeito.`, 'maos'); });
+    this.agendar(0.34, () => { monte.tremer(); elenco.sincronizar(c, false, monte.topo); m.dizer('tada', { vol: 0.9 }); m.palco.tremer(0.5); if (!this.ensaio) m.recado(a.que === 'maquina' ? 'Um robô de corda, em pedaços. É o Trambolho.' : `${quem.nome}! ${BRINQUEDOS[quem.tipo].nome}, com defeito.`, 'maos'); });
   }
   /** O Trambolho virou o saco. */
   private despejar(de: THREE.Vector3, cheio: boolean): void {
@@ -251,129 +474,188 @@ export class CenaCidade extends Cena {
     this.m.dizer(cheio ? 'cavar' : 'petiscoCai', { vol: cheio ? 0.7 : 0.5 }); if (!cheio) this.m.dizer('bipDesculpa', { vol: 0.35, tom: -4 }, 0.3);
     this.agendar(0.4, () => { if (cheio) this.monte.tremer(); this.sujeira(); });
   }
-  private construir(lote: number, modelo: Casinha['modelo'], custou: number): void {
-    const { m } = this, o = noLote(lote, NA_CASA), chao = new THREE.Vector3(o.x, 0.1, o.z);
-    if (custou) m.gudes.pagar(m.pontoDoContador, chao, custou, (i) => m.dizer('gude', { vol: 0.4, tom: -i % 5 }));
-    this.placas[lote].raiz.visible = false; m.dizer('compra', { vol: 0.8 }); m.sopros.soltar('poeira', chao, CIMA, 1);
-    this.agendar(0.5, () => {
-      const casa = this.porCasa(lote, modelo);
-      casa.montar(); m.dizer(modelo === 'papelao' ? 'casaPapelao' : 'casaCarretel');
-      this.agendar(0.4, () => m.palco.tremer(0.35));
-      this.agendar(1.15, () => { for (const s of [-1, 1]) m.sopros.soltar('estrela', P.set(o.x + 0.2 * s, 0.9, o.z), D.set(s, 1, 0.5), 1); m.dizer('consertou', { vol: 0.7 }); });
-      this.agendar(1.55, () => { const c = this.cidade; if (c) this.elenco.sincronizar(c); this.portas(); });
-    });
-  }
   private chegou(a: Ator): void {
     const { m } = this;
     if (a.papel !== 'mora' || !a.mala) return;
-    this.elenco.largarMala(a); this.elenco.comemorar(a); this.casas[a.vaga]?.balancar();
-    m.dizer('mudanca', { vol: 0.8 }); for (const s of [-1, 1]) m.sopros.soltar('estrela', P.set(a.x + 0.15 * s, 0.6, a.z), D.set(s, 1, 0.6), 1);
+    this.elenco.largarMala(a); this.elenco.comemorar(a); this.obras[a.vaga]?.balancar();
+    m.dizer('mudanca', { vol: 0.8 }); for (const s of [-1, 1]) m.sopros.soltar('estrela', P.set(a.x + 0.15 * s, LOTES[a.vaga].y + 0.55, a.z), D.set(s, 1, 0.6), 1);
     this.elenco.chamarAtencao(P, 2.5, a);
-    if (this.aula) this.agendar(0.7, () => this.pagarAluguel());
   }
 
   // ---------- tutorial ----------
-  /** Cada passo é uma cena curta com um urso de demonstração. Quem adianta no meio encontra o passo seguinte já armado. */
-  private ensinar(passo: number, refaz = false): void {
+  /** Cada passo é uma cena curta, representada numa cidade de mentira com as regras de verdade. Quem adianta no meio encontra o passo seguinte já armado. */
+  private ensinar(passo: number): void {
     const { m, monte, elenco } = this, real = m.partida?.cidade;
     if (!real) return;
-    if (!this.aula) { this.aula = novaCidade('tutorial', real.nome, 0); refaz = true; }
-    const c = this.aula, casas = c.areas.caixa!, servico: Servico = { id: 2, origem: 'monte', quem: FIGURANTE, estragos: ['descosturado'], feitos: [] };
-    const mudarSe = () => { c.esperando = []; c.moradores = [{ ...FIGURANTE, consertado: 0 }]; casas[0] = { modelo: 'papelao', nivel: 1, morador: FIGURANTE.id, guardado: 0 }; };
-    const cena = (falta: number, faz: () => void) => this.agendar(falta, () => { faz(); elenco.sincronizar(c, false, monte.topo); });
-    this.agenda = []; this.mira = null;
-    c.oficina = []; c.moradores = []; c.esperando = passo === 2 ? [FIGURANTE] : []; casas.fill(null);
-    if (passo === 3) mudarSe();
-    if (refaz || passo === 3 || elenco.ator(FIGURANTE.id)?.voo) this.refazer(true); else elenco.sincronizar(c);
-    if (passo === 1) {
-      this.mira = { x: MONTE_EM.x, y: monte.topo.y + 0.16, z: MONTE_EM.z };
-      this.agendar(1, () => { this.mira = null; monte.cavar(); m.dizer('cavar'); m.sopros.soltar('poeira', monte.topo, CIMA, 1); monte.mostrar('botao', CORES_DE_SUCATA[0]); });
-      cena(1.34, () => { c.oficina = [servico]; monte.tremer(); m.dizer('tada', { vol: 0.8 }); });
-      cena(4.3, () => { servico.feitos = ['descosturado']; m.dizer('consertou', { vol: 0.8 }); const a = elenco.ator(FIGURANTE.id); if (a) { elenco.comemorar(a); for (const s of [-1, 1]) m.sopros.soltar('estrela', P.set(a.x + 0.15 * s, 0.6, a.z), D.set(s, 1, 0.6), 1); } });
-      cena(5.8, () => { c.oficina = []; c.esperando = [FIGURANTE]; });
-    } else if (passo === 2) this.agendar(0.8, () => { mudarSe(); this.construir(0, 'papelao', 0); });
-    else if (passo === 3) this.agendar(0.6, () => { this.maquete.sacudirPortao(); m.dizer('portaTrancada'); this.mira = { x: 0, y: 1.34, z: PORTAO.z + 0.1 }; });
+    const continua = this.armado === passo;
+    this.agenda = []; this.mira = null; this.armado = -1;
+    if (!continua) { this.armar(passo, real.nome); this.refazer(true); }
+    const e = this.ensaio!, c = e.cidade!, fim = (t: number) => this.agendar(t, () => { this.armado = passo + 1; });
+    if (passo === 0) fim(0);
+    else if (passo === 1) {
+      // três montinhos voam para o contador e viram um barraco
+      const l = [...c.quintal.montinhos].sort((a, b) => lugarDoMontinho(a).x - lugarDoMontinho(b).x).slice(1, 5);
+      l.forEach((x, i) => { this.agendar(0.5 + 0.62 * i, () => { const o = lugarDoMontinho(x); this.mira = { x: o.x, y: o.y + 0.3, z: o.z }; }); this.agendar(0.92 + 0.62 * i, () => e.catar(x.id)); });
+      this.agendar(3.1, () => { this.mira = null; });
+      this.agendar(4, () => { c.sucata = Math.max(10, c.sucata); e.construir({ area: 'caixa', lote: 0 }, 'barraco'); });
+      fim(6.1);
+    } else if (passo === 2) {
+      this.agendar(0.5, () => { this.mira = { x: MONTE_EM.x, y: monte.topo.y + 0.16, z: MONTE_EM.z }; });
+      this.agendar(1.2, () => { this.mira = null; e.cavar(); });
+      this.agendar(3.6, () => { const s = c.oficina[0], a = s && elenco.ator(s.quem.id); if (!s) return; s.feitos = [...s.estragos]; m.dizer('consertou', { vol: 0.8 }); if (a) { elenco.comemorar(a); for (const q of [-1, 1]) m.sopros.soltar('estrela', P.set(a.x + 0.15 * q, 0.6, a.z), D.set(q, 1, 0.6), 1); } });
+      this.agendar(4.3, () => { if (c.oficina[0]) e.entregar(c.oficina[0].id); });
+      fim(4.9);
+    } else {
+      // chega sucata contada: dá para encher a caixa, derrubar uma parede e mais nada. A caixa enche num instante e a parede cai
+      const falta = ENCHE.reduce<number>((s, t) => s + precoDeConstruir(t, 'caixa').quanto, FAIXAS[0]) - c.sucata;
+      c.sucata += falta; m.estourar('sucata', P.set(1.1, 0.2, 4.3), falta);
+      ENCHE.forEach((tipo, i) => this.agendar(1.1 + 0.62 * i, () => e.construir({ area: 'caixa', lote: i + 1 }, tipo)));
+      this.agendar(5.9, () => e.abrirAba('direita'));
+    }
   }
-  /** O urso entrou em casa: o primeiro aluguel aparece na porta. */
-  private pagarAluguel(): void {
-    const o = noLote(0, NA_PORTA);
-    this.aula!.areas.caixa![0]!.guardado = GORJETA; this.portas(); this.mira = { x: o.x, y: 0.34, z: o.z };
-    for (let i = 0; i < 3; i++) this.m.dizer('gude', { vol: 0.5, tom: i * 3 }, i * 0.09);
+  /** Uma cidade no ponto em que este passo começa. */
+  private armar(passo: number, nome: string): void {
+    const e = new Partida(), c = novaCidade(ENSAIO, nome, 0, 11), feito = (tipo: PredioId, morador: number | null = null): Predio => ({ tipo, modelo: 'papelao', nivel: 1, morador, guardado: morador ? 4 : 0, uso: 0, quebrado: false });
+    // o próximo a sair do monte é o urso
+    c.monte.cavados = 2;
+    if (passo >= 2) { c.areas.caixa![0] = feito('barraco'); c.quintal.montinhos.splice(1, 3); }
+    if (passo >= 3) { const id = c.proximo++; c.monte.cavados = 3; c.moradores = [{ id, tipo: 'urso', nome: BRINQUEDOS.urso.nomes[0], mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira', consertado: 0 }]; c.areas.caixa![0] = feito('barraco', id); }
+    e.agora = () => 0; e.carregar({ ...novoSalvo(), cidades: [c], emJogo: c.id }); e.ouvir((a) => { this.encenar(a); this.m.aoNotar(); });
+    this.ensaio = e;
   }
-  /** Some a demonstração e volta a cidade de quem joga. Se ela ainda está vazia, a seta aponta o monte na hora. */
-  private fimDaAula(): void { this.aula = this.mira = null; this.refazer(true); this.ocioso = this.cidade?.monte.cavados ? 0 : PACIENCIA; }
+  /** Some a demonstração e volta a cidade de quem joga. Se ela ainda está vazia, a seta aponta o próximo passo na hora. */
+  private fimDaAula(): void { this.ensaio = this.mira = null; this.armado = -1; this.refazer(true); this.ocioso = this.cidade?.catada ? 0 : PACIENCIA; this.m.aoNotar(); }
   /** Durante o tutorial tudo reage ao dedo, mas nada conta. */
   private brincar(alvo: Alvo, lote: number | undefined): void {
-    const { m, elenco } = this, a = elenco.gente.find((x) => x.b.raiz === alvo.objeto);
+    const { m, elenco } = this, a = elenco.gente.find((x) => x.b.raiz === alvo.objeto), v = lote === undefined ? null : this.obras[lote];
     if (a) elenco.cutucar(a);
     else if (alvo.parte === 'monte') { this.monte.tremer(); m.dizer('cavar', { vol: 0.5 }); }
-    else if (alvo.parte === 'casinha' && lote !== undefined) { this.casas[lote]?.balancar(); m.dizer('portinha', { vol: 0.5 }); if (m.gudes.recolher(`c${lote}`, m.pontoDoContador)) { this.aula!.areas.caixa![lote]!.guardado = 0; this.mira = null; } }
+    else if (alvo.parte === 'montinho') { m.sucata.pular(`m${alvo.dado}`); m.dizer('montinho', { vol: 0.5 }); }
+    else if (alvo.parte === 'soldado') this.continencia();
+    else if (alvo.parte === 'casinha' && v && !v.montando) { v.balancar(); m.dizer(BATE[v.tipo], { vol: 0.5 }); }
     else if (alvo.parte === 'placa' && lote !== undefined) { this.placas[lote].pular(); m.dizer('toco', { vol: 0.8 }); }
     else if (alvo.parte === 'portao' || alvo.parte === 'varanda') { this.maquete.sacudirPortao(); m.dizer('portaTrancada'); }
-    else if (alvo.quem === 'grama') { if (alvo.ponto) m.quintal.soltarFolhas(alvo.ponto); m.dizer('chuteDeGrama', { vol: 0.6, tom: 2 }); }
+    else if (alvo.quem === 'grama') this.naGrama(alvo.ponto);
     else { m.dizer('papelao', { vol: 0.6 }); if (alvo.ponto) m.sopros.soltar('poeira', alvo.ponto, CIMA, 0.7); }
   }
 
   // ---------- próximo passo ----------
-  private passo = '' as ReturnType<typeof proximoPasso> | '';
+  private passo: Passo | '' = '';
   /** De 0 a 1: quanto o balão de alguém deve pular para chamar o dedo. */
   private chamando(a: Ator): number {
     if (this.ocioso < PACIENCIA || this.ficha) return 0;
     return (this.passo === 'consertar' && a.servico !== null) || (this.passo === 'corda' && a.papel === 'maquina') || (this.passo === 'construir' && a.papel === 'espera') ? 1 : 0;
   }
-  private apontar(dt: number): void {
-    const c = this.cidade; let em: { x: number; y: number; z: number } | null = null;
-    this.passo = c ? proximoPasso(c) : '';
-    if (this.aula) em = this.mira;
-    else if (c && this.ocioso > PACIENCIA && !this.ficha) {
-      if (this.passo === 'cavar') em = { x: MONTE_EM.x, y: this.monte.topo.y + 0.16, z: MONTE_EM.z };
-      else if (this.passo === 'recolher') { const n = c.areas.caixa!.map((x) => x?.guardado ?? 0), i = n.indexOf(Math.max(...n)), o = noLote(i, NA_PORTA); em = { x: o.x, y: 0.34, z: o.z }; }
-      else if (this.passo === 'construir' && !c.esperando.length) { const i = c.areas.caixa!.findIndex((x) => !x); if (i >= 0) em = { x: LOTES[i].x, y: 0.72, z: LOTES[i].z }; }
+  /** Onde mora o próximo passo. Null quando o próprio brinquedo chama, ou quando não há o que apontar. */
+  private lugarDoPasso(c: Cidade): { x: number; y: number; z: number } | null {
+    const l = predios(c), alto = (i: number, y: number) => { const o = noLote(i, 'casa'); return { x: o.x, y: LOTES[i].y + y, z: o.z }; }, cheio = (sim: (p: Predio) => boolean) => l.filter((x) => sim(x.predio) && x.predio.guardado >= 1).sort((a, b) => b.predio.guardado - a.predio.guardado)[0], em = (x: Endereco | undefined, y: number) => (x ? alto(indice(x), y) : null);
+    switch (this.passo) {
+      case 'cavar': return { x: MONTE_EM.x, y: this.monte.topo.y + 0.16, z: MONTE_EM.z };
+      case 'catar': { const x = c.quintal.montinhos.reduce((a, b) => (b.vale > a.vale ? b : a), c.quintal.montinhos[0]); if (!x) return null; const o = lugarDoMontinho(x); return { x: o.x, y: o.y + (x.oculto ? 0.95 : 0.3), z: o.z }; }
+      case 'recolher': { const x = cheio(abriga); if (!x) return null; const i = indice(x), o = noLote(i, 'porta'); return { x: o.x, y: LOTES[i].y + 0.3, z: o.z }; }
+      case 'esvaziar': return em(cheio((p) => p.tipo === 'mineradora'), 1.1);
+      case 'remendar': return null;
+      case 'construir': { if (c.esperando.length) return null; const deSucata = !!sugestao(c), i = LOTES.findIndex((o, k) => c.areas[o.area] && !this.predio(k) && terraDeSucata(o.area) === deSucata); return i < 0 ? null : { x: LOTES[i].x, y: LOTES[i].y + 0.72, z: LOTES[i].z }; }
+      case 'aba': { const a = ABAS.find((x) => podeAbrirAba(c, x)); if (!a) return null; const o = meioDaArea(a); return { x: o.x, y: o.y + 0.1, z: o.z }; }
+      case 'prefeitura': return { x: 0, y: 1.34, z: PORTAO.z + 0.1 };
+      case 'reformar': return em(l.find((x) => x.predio.tipo === 'barraco' && x.predio.morador !== null) ?? l.find((x) => x.predio.tipo === 'barraco'), 0.8);
+      default: return null;
     }
-    this.seta.mostrar(em ? 'seta' : null, '#ffd23c');
-    if (em) this.seta.avancar(dt, em.x, em.y, em.z, 1); else this.seta.avancar(dt, this.seta.sprite.position.x, this.seta.sprite.position.y, this.seta.sprite.position.z);
   }
-  /** Chamado quando a cidade nasce: a caixa cai do céu e o monte se espalha. Devolve quanto dura. */
+  private apontar(dt: number): void {
+    const c = this.cidade;
+    if ((this.pensa -= dt) < 0) { this.pensa = 0.25; this.passo = c ? proximoPasso(c) : ''; }
+    const em = this.ensaio ? this.mira : c && this.ocioso > PACIENCIA && !this.ficha && this.estreia < 0 ? this.lugarDoPasso(c) : null, s = this.seta.sprite.position;
+    this.seta.mostrar(em ? 'seta' : null, '#ffd23c');
+    if (em) this.seta.avancar(dt, em.x, em.y, em.z, 1); else this.seta.avancar(dt, s.x, s.y, s.z);
+  }
+  /** Balões por cima das coisas: martelo no que quebrou, sucata na caçamba cheia e no monte que o vigia achou. */
+  private avisar(dt: number): void {
+    const c = this.cidade, vivos = new Map<string, { x: number; y: number; z: number; figura: NomeDaFigura; chama: number }>(), chama = (p: Passo) => (this.passo === p && this.ocioso > PACIENCIA && !this.ficha ? 1 : 0);
+    if (c && this.m.anim !== 'coro') {
+      for (const x of predios(c)) {
+        const i = indice(x), v = this.obras[i], q = x.predio;
+        if (!v || v.montando || (!q.quebrado && !(q.tipo === 'mineradora' && q.guardado >= cacamba(q.nivel) - 0.5))) continue;
+        const o = noLote(i, 'casa'); vivos.set(`c${i}`, { x: o.x, y: LOTES[i].y + TOPO[q.tipo], z: o.z, figura: q.quebrado ? 'martelo' : 'sucata', chama: chama(q.quebrado ? 'remendar' : 'esvaziar') });
+      }
+      for (const x of c.quintal.montinhos) if (x.oculto) { const o = lugarDoMontinho(x); vivos.set(`m${x.id}`, { x: o.x, y: o.y + 0.36, z: o.z, figura: 'sucata', chama: chama('catar') }); }
+    }
+    for (const [k, v] of vivos) { let b = this.avisos.get(k); if (!b) { b = new Balao(0.42); this.avisos.set(k, b); this.raiz.add(b.sprite); } b.mostrar(v.figura, v.chama ? '#ffd23c' : '#fff8e7'); b.avancar(dt, v.x, v.y, v.z, v.chama); }
+    for (const [k, b] of this.avisos) if (!vivos.has(k)) { const s = b.sprite.position; b.mostrar(null); b.avancar(dt, s.x, s.y, s.z); if (!b.sprite.visible) { this.raiz.remove(b.sprite); this.avisos.delete(k); } }
+  }
+
+  // ---------- a caixa chega ----------
   get estreando(): boolean { return this.estreia >= 0 || this.vaiEnsinar; }
+  /** Chamado quando a cidade nasce: a caixa cai do céu e o monte se espalha. Devolve quanto dura. */
   estrear(): number { this.estreia = 0; this.monte.encher(0, true); this.maquete.batizar(''); return 3.6; }
   private abrirCaixa(dt: number): void {
     const antes = this.estreia, t = (this.estreia += dt), { m, monte } = this, passou = (x: number) => antes < x && t >= x, g = this.maquete.grupo;
     const cai = Math.min(1, t / 0.55), v = t - 0.55, k = v > 0 ? Math.exp(-v * 5) * Math.cos(v * 21) : 0;
-    this.monte.raiz.visible = t > 1.3; this.placas.forEach((p, i) => { p.raiz.visible = t > 2.9 && !this.casas[i]; });
+    this.monte.raiz.visible = t > 1.3; this.placas.forEach((p, i) => { p.raiz.visible = t > 2.9 && LOTES[i].area === 'caixa' && !this.obras[i]; });
     g.position.y = 7 * (1 - cai * cai); g.scale.set(1 + 0.05 * k, 1 - 0.16 * k, 1 + 0.05 * k); g.rotation.y = 0.5 * (1 - cai);
     if (passou(0.55)) { m.dizer('caixaCai'); m.palco.tremer(1.6); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.sopros.soltar('poeira', P.set(2 * Math.cos(a), 0.06, 2.3 * Math.sin(a)), D.set(Math.cos(a), 0.5, Math.sin(a)), 1.4); } }
     if (t > 1.3 && t < 2.5) { this.chove -= dt; if (this.chove < 0) { this.chove = 0.05; monte.lancar(sorte(['tampinha', 'botao', 'dado', 'lata', 'roda', 'carretel', 'mola', 'bloco', 'meia'] as const), P.set(MONTE_EM.x + 0.5 * (CH() - 0.5), 1.9 + 0.4 * CH(), MONTE_EM.z + 0.4 * (CH() - 0.5)), 0.25); } }
-    if (passou(1.35)) { m.dizer('cavar'); monte.encher((this.cidade?.monte.punhados ?? 11) / MONTE.cabe); }
+    if (passou(1.35)) { m.dizer('cavar'); monte.encher((this.cidade?.monte.punhados ?? MONTE.comeco) / MONTE.cabe); }
     if (passou(1.8)) m.dizer('cavar', { tom: -2 });
-    if (passou(2.9)) this.placas.forEach((p, i) => { p.pular(); m.dizer('toco', { vol: 0.5, tom: i }, i * 0.07); });
+    if (passou(2.9)) this.placas.slice(0, 6).forEach((p, i) => { p.pular(); m.dizer('toco', { vol: 0.5, tom: i }, i * 0.07); });
     if (t > 3.6) { this.estreia = -1; g.position.y = 0; g.scale.set(1, 1, 1); g.rotation.y = 0; }
   }
   private chove = 0;
 
   // ---------- quadro a quadro ----------
+  private brocas = new Map<number, number>();
+  /** Construções em pé: poeira a cada batida da broca, fumaça de quem está em casa e o balanço de cada uma. */
+  private viver(dt: number, c: Cidade | null): void {
+    const { m } = this;
+    this.obras.forEach((v, i) => {
+      if (!v) return;
+      v.avancar(dt);
+      if (!(v instanceof Mineradora) || v.montando) return;
+      const p = this.predio(i);
+      if (p) v.forca = p.guardado >= cacamba(p.nivel) - 0.5 ? 0 : 1;
+      const n = v.bate, antes = this.brocas.get(i) ?? n; this.brocas.set(i, n);
+      if (n === antes) return;
+      m.sopros.soltar('poeira', v.furo(P), D.set(0, 1, 0.6), 0.6);
+      if (n % 6 === i % 6 && !this.ensaio) m.dizer('broca', { vol: 0.16 });
+    });
+    if ((this.fumaca -= dt) > 0) return;
+    this.fumaca = 0.5 + 0.5 * Math.random();
+    const l = this.obras.filter((v, i): v is Construcao => { const p = this.predio(i); return !!v && !!c && !v.montando && !!p && (p.morador !== null || (p.tipo === 'mineradora' && v instanceof Mineradora && v.forca > 0)); });
+    if (l.length) m.sopros.soltar('vapor', sorte(l).chamine(P), D.set(0.15, 1, 0), 0.5);
+  }
+  /** Montinhos e pilhas dão um pulinho de vez em quando, um de cada vez, para ninguém esquecer deles. */
+  private lembrar(dt: number, c: Cidade): void {
+    if ((this.atencao -= dt) > 0) return;
+    this.atencao = 2.6 + 2 * Math.random();
+    const x = c.quintal.montinhos.length ? sorte(c.quintal.montinhos) : null;
+    if (x) this.m.sucata.pular(`m${x.id}`);
+  }
   avancar(dt: number, t: number, anim: Anim): void {
     const { m, elenco } = this, { palco } = m, livre = anim === 'parado', c = this.cidade;
     this.ocioso += dt;
-    for (const x of [...this.agenda]) if ((x.falta -= dt) <= 0) { this.agenda.splice(this.agenda.indexOf(x), 1); x.faz(); }
+    for (const x of [...this.agenda]) if ((x.falta -= dt) <= 0) { const i = this.agenda.indexOf(x); if (i >= 0) { this.agenda.splice(i, 1); x.faz(); } }
     if (this.estreia >= 0) this.abrirCaixa(dt);
     this.maquete.avancar(dt, t);
-    for (const casa of this.casas) casa?.avancar(dt);
-    const chama = c && c.esperando.length && c.bolinhas >= precoDaCasa('caixa') ? 1 : 0;
-    this.placas.forEach((p, i) => p.avancar(dt, chama * Math.max(0, Math.sin(t * 5 - i * 0.6))));
+    this.viver(dt, c);
+    const chama = this.passo === 'construir' && !this.ensaio ? 1 : 0;
+    this.placas.forEach((p, i) => { if (p.raiz.visible) p.avancar(dt, chama * Math.max(0, Math.sin(t * 5 - i * 0.6))); });
     m.vidro.noMundo(0, 0.12, palco.distancia * 0.56, this.vitrine);
     this.monte.avancar(dt, this.vitrine);
     elenco.avancar(dt, t, anim);
-    // chaminés de quem está em casa
-    if ((this.fumaca -= dt) < 0) { this.fumaca = 0.5 + 0.5 * Math.random(); const l = this.casas.filter((x, i): x is Casinha => !!x && !x.montando && c?.areas.caixa?.[i]?.morador != null); if (l.length) m.sopros.soltar('vapor', sorte(l).chamine(P), D.set(0.15, 1, 0), 0.5); }
+    if (c) {
+      const q = achar(c, 'quartel')?.predio, falta = c.ronda - (this.ronda += q && !this.ensaio ? dt * 1000 * forca(q) : 0);
+      this.ronda += Math.abs(falta) > 1500 ? falta : falta * (1 - Math.exp(-2 * dt));
+      this.tropa.avancar(dt, rondas(c, this.ronda), !!this.ensaio);
+      for (const [i, v] of this.obras.entries()) if (v instanceof Mineradora && m.sucata.naPilha(`c${i}`)) m.sucata.pilha(`c${i}`, v.cacamba(P), m.sucata.naPilha(`c${i}`), 0.46);
+      if (livre) this.lembrar(dt, c);
+    }
     // a Snow só passa quando a calçada está livre
     const passeio = elenco.trambolho.fase;
-    if (livre && c && !this.ficha && !this.visita.passando && snowPronta(c) && c.monte.cavados > 2 && (passeio === 'fora' || passeio === 'parado')) { this.visita.comecar(); if (this.visita.passando) { m.dizer('latido', { vol: 0.5 }); this.ocioso = 0; } }
+    if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && snowPronta(c) && c.monte.cavados > 2 && (passeio === 'fora' || passeio === 'parado')) { this.visita.comecar(); if (this.visita.passando) { m.dizer('latido', { vol: 0.5 }); this.ocioso = 0; } }
     if (this.visita.passando) { this.visita.avancar(dt); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
-    this.apontar(dt);
+    this.apontar(dt); this.avisar(dt);
     palco.passo.x = palco.passo.z = 0;
     m.quintal.animar(dt, t, false);
   }
-  /** Quantas bolinhas esperam nas portas: a interface mostra no botão de recolher. */
-  get esperando(): number { const c = this.cidade; return c ? naPorta(c) : 0; }
 }
 const CH = sorteio(5);

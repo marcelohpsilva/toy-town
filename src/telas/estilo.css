@@ -153,18 +153,23 @@ nav button:active svg{transform:scale(1.12,.86)}
 .topo.guardado{transform:translateY(calc(-70px - var(--cima)));opacity:0}
 .meta-nova .meta{animation:chamar 1.9s .3s infinite}
 .contador,.meta{background:var(--creme);border:3px solid var(--tinta);border-radius:16px;box-shadow:0 4px 0 var(--tinta);height:50px}
-.contador{flex:none;display:grid;grid-template-columns:auto auto;grid-template-rows:1fr auto;column-gap:7px;align-items:center;padding:3px 11px 4px 6px;min-width:112px}
-.contador i{grid-row:span 2}
-.contador b{font-family:var(--titulo);font-weight:400;font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
-.contador small{font-weight:800;font-size:11.5px;line-height:1;white-space:nowrap}
+.contador{flex:none;display:grid;align-content:space-evenly;padding:0 11px 1px 7px;min-width:78px;text-align:left}
+.contador span{display:flex;align-items:center;gap:6px}
+.contador b{font-family:var(--titulo);font-weight:400;font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
+.contador:active{transform:translateY(3px);box-shadow:0 1px 0 var(--tinta)}
+.so-contador .meta,.so-contador .redonda{visibility:hidden}
 .meta{flex:1;min-width:0;display:grid;align-content:space-evenly;padding:1px 8px 2px;text-align:left}
 .meta span{display:flex;align-items:center;gap:5px;font-family:var(--titulo);font-size:16px;line-height:1;min-width:0}
-.meta small{position:absolute;inset:0;text-align:center;font-style:normal;font-weight:900;font-size:12px;line-height:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meta small{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;font-style:normal;font-weight:900;font-size:12px;line-height:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meta.pronta{background:#c9f0c4}
+.meta.pronta u{background:#6fce62;border-right:0}
 .meta>i,.barra{grid-column:1/-1;display:block;height:11px;border:2.5px solid var(--tinta);border-radius:7px;background:var(--branco);overflow:hidden}
 .meta>i{position:relative;height:19px;border-radius:9px}
 .meta u,.barra i{display:block;height:100%;background:var(--sol);border-right:2px solid var(--tinta);transition:width .4s cubic-bezier(.2,1.4,.5,1)}
 .meta:active{transform:translateY(3px);box-shadow:0 1px 0 var(--tinta)}
 .base.cidade{padding-left:calc(10px + var(--esq));padding-right:calc(10px + var(--dir));padding-bottom:calc(14px + var(--baixo))}
+/* a dica da cidade mora no alto: embaixo ela cobriria a sucata da grama */
+.lugar-cidade .balao{position:fixed;left:50%;top:calc(70px + var(--cima));translate:-50% 0;margin:0;width:max-content;max-width:min(88vw,380px);border:3px solid var(--tinta)}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:6px}
 .larga{height:56px;gap:9px;font-size:22px;border-radius:18px}
 .larga:disabled,.tecla.casa:disabled,.principal:disabled{filter:saturate(.25);opacity:.72}
@@ -200,17 +205,43 @@ nav button:active svg{transform:scale(1.12,.86)}
 .quem h2{padding:0}
 .de-pronto .quem,.de-tutorial .quem{padding:0}
 .mania{font-size:16.5px;font-weight:800}
-.papel dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px}
-.papel dd{font-weight:900;font-variant-numeric:tabular-nums}
+.papel dl{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:5px 12px}
+.papel dd{font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
 .barra{height:20px;border-radius:11px;border-width:3px}
 .setas{display:flex;align-items:center;justify-content:center;gap:16px;padding:0 40px}
 .setas h2{padding:0;min-width:86px;text-align:center}
 .setas .redonda:disabled{opacity:.3}
+.setas small{margin-top:3px;font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800}
 .vira svg{transform:scaleX(-1)}
 .casas{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .tecla.casa{flex-direction:column;gap:4px;padding:10px 6px 12px;background:var(--branco)}
 .casa b{font-weight:400;font-size:17px}
 .casa small{font-family:"Nunito Variable",ui-rounded,sans-serif;text-align:center;min-height:2.5em;display:grid;align-items:center}
+.casas.curtas .tecla{flex-direction:row;gap:7px;padding:6px 6px 8px;justify-content:flex-start}
+.curtas span:not(.valor){display:grid;gap:3px;text-align:left}
+.curtas b{font-size:15px;line-height:1.05}
+/* a lista de obras: figura, o que faz e o preço */
+.obras{display:grid;gap:8px}
+.obra{position:relative;display:flex;align-items:center;gap:10px;min-height:62px;padding:5px 11px 6px 6px;text-align:left;background:var(--branco);border:3px solid var(--tinta);border-radius:17px;box-shadow:0 4px 0 var(--tinta);transition:transform .07s,box-shadow .07s}
+.obra:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--tinta)}
+.obra>span:nth-child(2){flex:1;min-width:0}
+.obra .cara{width:48px;height:48px;border:0;background:none}
+.obra .cara svg{width:44px;height:44px}
+.obra b{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;font-family:var(--titulo);font-weight:400;font-size:18px;line-height:1.1}
+.obra em{padding:2px 7px 3px;border-radius:8px;background:var(--tinta);color:var(--creme);font-style:normal;font-size:12px;line-height:1}
+.obra small{font-size:13px;line-height:1.2;margin-top:1px}
+.obra.boa:not(:disabled){background:#fff0bf}
+.obra:disabled{background:#f3ead2;box-shadow:0 2px 0 var(--tinta)}
+.obra:disabled .cara{filter:saturate(.3);opacity:.7}
+.custo{flex:none;display:grid;justify-items:end}
+.custo small{color:#b3122a;font-weight:900;font-size:12.5px;white-space:nowrap}
+.falta span{color:var(--tinta);font-weight:700}
+.elo{margin:-10px 0;padding:10px 0 10px 28px;font-weight:900;text-decoration:underline;text-underline-offset:3px}
+.sobe{min-height:54px;gap:11px;padding:6px 13px 7px 11px;border-radius:17px}
+.sobe>span:nth-child(2){flex:1;text-align:left}
+.sobe b{font-weight:400;font-size:19px}
+.sobe small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;line-height:1.15;margin-top:2px}
+.sobra{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .campo{display:flex;gap:9px}
 .campo input{flex:1;min-width:0;height:52px;padding:0 14px;border:3px solid var(--tinta);border-radius:15px;background:var(--branco);font-family:var(--titulo);font-size:23px}
 .campo .redonda{flex:none;width:52px;height:52px;background:var(--branco)}
@@ -288,7 +319,9 @@ nav button:active svg{transform:scale(1.12,.86)}
 @media (max-height:640px){.enorme{height:60px;font-size:28px}.entrada{gap:10px}.mesa{height:56dvh}nav button{height:54px}}
 @media (max-height:460px){.atos{grid-template-columns:repeat(12,1fr)}.ato{height:38px;font-size:15px}.balao{display:none}nav button{height:44px;flex-direction:row;gap:6px}nav button svg{width:22px;height:22px}.palpite{display:flex;align-items:center;gap:14px;padding:6px 10px 10px 12px}.palpite p{flex:0 1 auto;flex-direction:column;gap:0;padding:0;font-size:17px;line-height:1.15}.palpite div{flex:1}.palpite .tecla{height:44px}.palpite svg{width:34px;height:34px}.placar b{font-size:30px}.cubos{--u:calc(34dvh/318)}.entrada{padding-bottom:calc(10px + var(--baixo))}.cartao,.nota{display:none}.mesa{height:50dvh}}
 @media (max-width:350px){nav button{font-size:10.5px}.balao{font-size:14px;padding:8px 12px}}
-@media (max-width:350px){.contador{min-width:0}.contador b{font-size:20px}.larga{font-size:19px}}
+@media (max-width:350px){.contador{min-width:0;padding-right:8px}.contador b{font-size:16.5px}.meta span{font-size:14.5px}.larga{font-size:19px}.obra small{font-size:12.5px}}
 @media (max-height:460px){.potes{grid-template-columns:repeat(10,1fr)}.pote{width:42px;height:42px}.potes .tecla{height:40px;font-size:18px}.atos.muitos{grid-template-columns:repeat(8,1fr)}}
-@media (max-height:460px){.instalar{width:min(100%,560px);max-height:calc(100dvh - 24px);overflow-y:auto;gap:9px}.papel{max-width:430px;right:auto;left:calc(10px + var(--esq));max-height:calc(100dvh - 26px - var(--baixo) - var(--cima))}.de-batizar{top:12px}.duas{width:min(480px,100%);margin:0 auto}.meta,.etiqueta{flex:0 1 230px;margin-right:auto}}
+@media (max-height:460px){.instalar{width:min(100%,560px);max-height:calc(100dvh - 24px);overflow-y:auto;gap:9px}.papel{max-width:430px;right:auto;left:calc(10px + var(--esq));max-height:calc(100dvh - 26px - var(--baixo) - var(--cima))}.de-batizar{top:12px}.duas{width:min(480px,100%);margin:0 auto}.meta,.etiqueta{flex:0 1 230px;margin-right:auto}
+/* deitado, os botões da cidade vão para o canto e a dica fica embaixo da meta */
+.lugar-cidade .duas{grid-template-columns:1fr;width:178px;margin:0 0 0 auto}.lugar-cidade .balao{display:block;left:calc(10px + var(--esq));translate:none;max-width:210px}}
 @media (prefers-reduced-motion:reduce){.enorme,.painel,.balao,.cena,.papel,.recado,.etiqueta li.agora,.meta-nova .meta{animation:none}.topo.cidade{transition:none}}

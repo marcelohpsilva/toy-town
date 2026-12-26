@@ -1,16 +1,16 @@
-// As duas primeiras casas: uma de papelão pintada de giz e uma dentro de um carretel de linha. E a plaquinha dos lotes vazios.
+// As casas: uma de papelão pintada de giz e uma dentro de um carretel de linha, com o que cada nível pendura nelas. E a plaquinha dos lotes vazios.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tela } from '../../nucleo/desenho';
 import { TAU, limitar, sorteio, suave, trilha } from '../../nucleo/matematica';
 import { arco, giz } from '../../nucleo/papelao';
-import { ACO, Cola, PANO, TINTA, encaixe, grupo, malha, material, verniz, type Acabamento } from '../../nucleo/pecas';
+import { ACO, Cola, PANO, TINTA, encaixe, grupo, malha, material, type Acabamento } from '../../nucleo/pecas';
 import type { ModeloDeCasa } from '../../regras/conteudo';
+import { CORES_DE_CASA, Construcao, alcance, guardar, tintaDaCidade, type Jeito } from './construcao';
 import { escritaDeGiz } from './maquete';
+import { MADEIRA, estrela, tampa } from './retalhos';
 
-/** Uma cor por lote: ninguém erra de porta. */
-export const CORES_DE_CASA = ['#d7263d', '#2f62d9', '#2f9a35', '#f0a800', '#8a4be0', '#ee6a1f'];
-const W = 0.74, H = 0.46, D = 0.58, CUME = 0.3, E = 0.032, U = 430, MADEIRA: Acabamento = [0, 0.7];
+const W = 0.74, H = 0.46, D = 0.58, CUME = 0.3, E = 0.032, U = 430, VIDRO: Acabamento = [0, 0.14];
 
 // ---------- casa de papelão ----------
 /** Recortes da folha onde a casa inteira é desenhada: x, y, largura e altura, em unidades da casa. */
@@ -75,7 +75,8 @@ function trecos(cor: string): THREE.BufferGeometry {
 }
 
 // ---------- casa de carretel ----------
-const RT = 0.4;
+/** Raio do telhado e a altura em que ele assenta. */
+const RT = 0.4, TOPO = 0.645;
 function corpoDeCarretel(cor: string): THREE.BufferGeometry {
   const c = new Cola(), pau = '#dfae6e', perfil: THREE.Vector2[] = [new THREE.Vector2(0.3, 0)], voltas = 11;
   for (const y of [0.045, 0.6]) c.por(new THREE.CylinderGeometry(0.385, 0.385, 0.09, 34), pau, [0, y, 0], MADEIRA).por(new THREE.TorusGeometry(0.383, 0.022, 7, 34), '#c98f4e', encaixe(0, y, 0, Math.PI / 2), MADEIRA);
@@ -104,74 +105,97 @@ function forminha(cor: string): THREE.BufferGeometry {
   return new Cola().por(f, (x, _y, z) => (Math.floor(((Math.atan2(z, x) + TAU + 0.01) / TAU) * 11) % 2 ? cor : '#fff4dd'), undefined, PANO).por(new THREE.CylinderGeometry(0.075, 0.085, 0.02, 20), '#fff4dd', [0, 0.336, 0], PANO).por(new THREE.CylinderGeometry(0.007, 0.007, 0.14, 7), '#cfd8e1', [0, 0.4, 0], ACO).por(new THREE.SphereGeometry(0.048, 16, 12), '#e3202c', [0, 0.49, 0], [0, 0.14]).geometria();
 }
 
-// ---------- uma casa no lote ----------
-export class Casinha {
-  readonly raiz = grupo();
-  private corpo = grupo(); private topo: THREE.Mesh | null = null;
-  private idade = 99; private tranco = 99;
-  /** Marcos da montagem que a cena usa para o barulho: chão, pronta e telhado. */
-  static readonly DURACAO = 1.5;
-  constructor(readonly modelo: ModeloDeCasa, lote: number, env: THREE.Texture | null) {
-    const cor = CORES_DE_CASA[lote % 6];
-    vernizDasCasas ??= verniz(env);
-    if (modelo === 'papelao') this.corpo.add(malha(corpoDePapelao(), pele(cor)), malha(guardar(`p${cor}`, () => trecos(cor)), vernizDasCasas));
-    else { this.topo = malha(guardar(`t${cor}`, () => forminha(cor)), vernizDasCasas, 0, 0.645, 0); this.corpo.add(malha(guardar(`c${cor}`, () => corpoDeCarretel(cor)), vernizDasCasas), this.topo); }
-    this.raiz.add(this.corpo);
-    this.raiz.traverse((o) => { o.userData.parte = 'casinha'; });
+// ---------- o que cada nível pendura ----------
+/** Do nível 2 ao 6, uma novidade por vez. Quem chega ao 5 leva também tudo o que veio antes. */
+function enfeites(modelo: ModeloDeCasa, nivel: number, cor: string): THREE.BufferGeometry {
+  const c = new Cola(), papel = modelo === 'papelao', flor = ['#ff6fae', '#ffcb2e', '#fff4dd'], claro = '#fff4dd';
+  // 2: floreira na janela
+  const janela = papel ? encaixe(0.163, 0.118, D / 2 + 0.035) : encaixe(Math.sin(0.86) * 0.375, 0.225, Math.cos(0.86) * 0.375, 0, 0.86, 0), na = (x: number, y: number, z: number) => janela.clone().multiply(encaixe(x, y, z));
+  c.por(new THREE.BoxGeometry(0.23, 0.06, 0.075), '#b5713a', na(0, 0, 0), MADEIRA);
+  for (const [i, x] of [-0.075, 0, 0.075].entries()) { c.por(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 6), '#3f9a35', na(x, 0.055, 0.005), PANO); for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; c.por(new THREE.SphereGeometry(0.02, 8, 6), flor[i], na(x + Math.cos(a) * 0.024, 0.095 + Math.sin(a) * 0.024, 0.012), TINTA); } c.por(new THREE.SphereGeometry(0.016, 8, 6), i === 1 ? '#e3202c' : '#ffcb2e', na(x, 0.095, 0.026), TINTA); }
+  // 3: varal de bandeirinhas na frente do telhado
+  if (nivel >= 3) {
+    const n = 9, l = Array.from({ length: n }, (_, i): [number, number, number] => { const u = (i / (n - 1)) * 2 - 1, cede = 0.03 * Math.sin((i % 2) * Math.PI * 0.5); if (!papel) { const a = u * 1.45; return [Math.sin(a) * 0.45, 0.59 - cede, Math.cos(a) * 0.45]; } return [u * (W / 2 + 0.05), H + CUME + 0.012 - Math.abs(u) * (CUME + 0.045) - cede, D / 2 + 0.09]; });
+    c.por(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((p) => new THREE.Vector3(...p))), 36, 0.006, 5), claro, undefined, PANO);
+    l.forEach(([x, y, z], i) => { c.por(new THREE.CylinderGeometry(0.038, 0.002, 0.08, 3), ['#e3202c', '#ffc629', '#2f7de1', '#43b649'][i % 4], encaixe(x, y - 0.045, z, 0, papel ? 0 : Math.atan2(x, z), 0, 1, 1, 0.22), PANO); });
   }
-  /** Começa a montagem: a caixa cai dobrada e abre; o carretel chega rolando. */
-  montar(): void { this.idade = 0; this.avancar(0); }
-  get montando(): boolean { return this.idade < Casinha.DURACAO; }
-  get quando(): number { return this.idade; }
-  balancar(): void { this.tranco = 0; }
-  /** De onde sai a fumaça, no espaço da cena. */
+  // 4: toldo listrado na porta e dois arbustos de pompom
+  if (nivel >= 4) {
+    const [px, py, pz] = papel ? [-0.14, 0.455, D / 2 + 0.075] : [-0.02, 0.51, 0.42];
+    for (let i = 0; i < 6; i++) c.por(new THREE.BoxGeometry(0.056, 0.014, 0.19), i % 2 ? claro : cor, encaixe(px - 0.14 + i * 0.056, py, pz, 0.52), PANO).por(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 10, 1, false, 0, Math.PI), i % 2 ? claro : cor, encaixe(px - 0.14 + i * 0.056, py - 0.048, pz + 0.084, Math.PI / 2, 0, -Math.PI / 2), PANO);
+    for (const x of papel ? [-0.36, 0.33] : [-0.3, 0.34]) c.por(new THREE.CylinderGeometry(0.045, 0.034, 0.06, 12), '#d98555', [x, 0.03, D / 2 + 0.14], PANO).por(new THREE.IcosahedronGeometry(0.075, 2), (a, b, d) => (Math.sin(a * 190) + Math.sin(b * 170) + Math.sin(d * 180) > 0.4 ? '#7fd05a' : '#4f9f38'), [x, 0.12, D / 2 + 0.14], PANO);
+  }
+  // 5: antena de tampinha
+  if (nivel >= 5) {
+    const [x, y, z] = papel ? [-0.2, 0.63, 0.06] : [-0.27, 0.74, 0.12];
+    c.por(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 7), '#8796a6', [x, y + 0.07, z], ACO); tampa(c, '#cfd8e1', encaixe(x, y + 0.17, z, 1.0, -0.4, 0, 1.15), '#f3f6f9'); c.por(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 6), '#5a6675', encaixe(x - 0.03, y + 0.21, z + 0.07, 1.0, -0.4, 0), ACO).por(new THREE.SphereGeometry(0.02, 9, 7), '#e3202c', [x - 0.045, y + 0.235, z + 0.115], VIDRO);
+  }
+  // 6: estrela no alto
+  if (nivel >= 6) {
+    const y = papel ? H + CUME + 0.02 : 1.16; c.por(new THREE.CylinderGeometry(0.009, 0.009, 0.16, 7), '#c9a24a', [0, y + 0.07, papel ? 0.2 : 0], ACO);
+    for (const s of [0, Math.PI]) c.por(estrela(0.115, 0.022), '#ffcf33', encaixe(0, y + 0.23, papel ? 0.2 : 0, 0, s, 0), [0.2, 0.25]);
+  }
+  return c.geometria();
+}
+
+// ---------- uma casa no lote ----------
+export class Casinha extends Construcao {
+  private topo: THREE.Mesh | null = null; private extras: THREE.Mesh | null = null;
+  constructor(readonly modelo: ModeloDeCasa, nivel: number, lote: number, env: THREE.Texture | null) {
+    super('casa', nivel);
+    const cor = CORES_DE_CASA[lote % 6], v = tintaDaCidade(env);
+    if (modelo === 'papelao') this.corpo.add(malha(corpoDePapelao(), pele(cor)), malha(guardar(`p${cor}`, () => trecos(cor)), v));
+    else { this.topo = malha(guardar(`t${cor}`, () => forminha(cor)), v, 0, TOPO, 0); this.corpo.add(malha(guardar(`c${cor}`, () => corpoDeCarretel(cor)), v), this.topo); }
+    if (nivel > 1) this.corpo.add((this.extras = malha(guardar(`e${modelo}${Math.min(6, nivel)}${cor}`, () => enfeites(modelo, nivel, cor)), v)));
+    this.assinar();
+  }
   chamine(em: THREE.Vector3): THREE.Vector3 { return this.corpo.localToWorld(this.modelo === 'papelao' ? em.set(0.3, H + 0.56, -0.1) : em.set(0, 1.15, 0)); }
-  avancar(dt: number): void {
-    const c = this.corpo, t = (this.idade += dt);
-    this.tranco += dt;
-    let sy = 1, sx = 1, y = 0, x = 0, rz = 0, ry = 0;
-    if (t < Casinha.DURACAO) {
-      if (this.modelo === 'papelao') {
-        const cai = limitar(t / 0.38, 0, 1); y = 3.4 * (1 - cai * cai); sy = trilha(t, 0.38, 0.05, 0.55, 0.05, 0.76, 1.24, 0.92, 0.9, 1.08, 1.05, 1.24, 1); sx = trilha(t, 0.38, 1.05, 0.44, 1.3, 0.55, 1.22, 0.78, 0.88, 0.94, 1.05, 1.2, 1); ry = 1.4 * (1 - cai);
-      } else {
-        // rola de lado, bate no lugar e se endireita
-        const v = suave(t / 0.62), k = suave((t - 0.62) / 0.24); x = 2.4 * (1 - v); rz = (Math.PI / 2) * (1 - k); y = 0.385 * (1 - k) * (t < 0.62 ? 1 : 1); this.corpo.rotation.x = 0; ry = 6 * (1 - v) * (1 - k);
-        sy = trilha(t, 0.84, 1, 0.9, 0.86, 1.02, 1.06, 1.14, 1); const u = limitar((t - 0.9) / 0.26, 0, 1); this.topo!.position.y = 0.645 + 1.6 * (1 - u * u) * (t < 1.16 ? 1 : 0); this.topo!.visible = t > 0.9;
-      }
-    } else if (this.topo) { this.topo.visible = true; this.topo.position.y = 0.645; }
-    if (this.tranco < 1.1) { const u = this.tranco, k = Math.exp(-u * 4.6); sy *= 1 - 0.2 * k * Math.cos(u * 25); sx *= 1 + 0.1 * k * Math.cos(u * 25); rz += 0.1 * k * Math.sin(u * 19); if (this.topo) this.topo.position.y += 0.22 * Math.max(0, Math.sin(Math.min(1, u / 0.34) * Math.PI)); }
-    c.scale.set(sx, sy, sx); c.position.set(x, y, 0); c.rotation.set(0, this.modelo === 'papelao' ? ry : 0, rz);
+  /** A caixa cai dobrada e abre; o carretel chega rolando. */
+  protected montagem(t: number, j: Jeito): void {
+    if (this.extras) this.extras.visible = t > 1.12;
+    if (this.modelo === 'papelao') {
+      const cai = limitar(t / 0.38, 0, 1); j.y = 3.4 * (1 - cai * cai); j.sy *= trilha(t, 0.38, 0.05, 0.55, 0.05, 0.76, 1.24, 0.92, 0.9, 1.08, 1.05, 1.24, 1); j.sx *= trilha(t, 0.38, 1.05, 0.44, 1.3, 0.55, 1.22, 0.78, 0.88, 0.94, 1.05, 1.2, 1); j.ry = 1.4 * (1 - cai);
+    } else {
+      // rola de lado, bate no lugar e se endireita
+      const v = suave(t / 0.62), k = suave((t - 0.62) / 0.24); j.x = 2.4 * (1 - v); j.rz = (Math.PI / 2) * (1 - k); j.y = 0.385 * (1 - k); j.sy *= trilha(t, 0.84, 1, 0.9, 0.86, 1.02, 1.06, 1.14, 1);
+      const u = limitar((t - 0.9) / 0.26, 0, 1); this.topo!.position.y = TOPO + 1.6 * (1 - u * u); this.topo!.visible = t > 0.9;
+    }
+  }
+  protected override viver(): void { if (this.extras) this.extras.visible = true; }
+  protected override soltar(tranco: number): void {
+    if (this.montando) return;
+    const e = suave(this.torta);
+    // o telhado do carretel pula com o tranco e fica pendurado quando a casa quebra
+    if (this.topo) { this.topo.visible = true; this.topo.position.set(0.12 * e, TOPO - 0.05 * e + 0.22 * tranco * Math.max(0, Math.sin(tranco * 6)), 0.05 * e); this.topo.rotation.z = -0.3 * e; }
+    if (this.extras) { this.extras.rotation.z = -0.1 * e; this.extras.position.y = -0.03 * e; }
   }
 }
-let vernizDasCasas: THREE.MeshStandardMaterial | null = null;
-const prontas = new Map<string, THREE.BufferGeometry>();
-const guardar = (k: string, f: () => THREE.BufferGeometry): THREE.BufferGeometry => { let g = prontas.get(k); if (!g) prontas.set(k, (g = f())); return g; };
 
 // ---------- lote vazio ----------
-let cartaz: { x: CanvasRenderingContext2D; t: THREE.CanvasTexture; texto: string } | null = null;
-function desenharCartaz(x: CanvasRenderingContext2D, texto: string): void {
+const cartaz = (): THREE.CanvasTexture => tela(256, 176, (x) => {
   const R = sorteio(6);
   x.fillStyle = '#fff4dd'; x.fillRect(0, 0, 256, 176); x.strokeStyle = 'rgba(160,120,70,.25)'; x.lineWidth = 2; for (let y = 20; y < 176; y += 22) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); }
   giz(x, '#d7263d', 9, [[10, 10], [246, 11], [245, 165], [11, 166], [10, 10]], R);
-  escritaDeGiz(x, 'VAGO', 128, 54, 70, 210, ['#2f62d9'], 2);
-  const g = x.createRadialGradient(68, 112, 3, 76, 121, 27); g.addColorStop(0, '#e2f8ff'); g.addColorStop(0.55, '#2f7de1'); g.addColorStop(1, '#123a86'); x.fillStyle = g; x.beginPath(); x.arc(76, 121, 25, 0, TAU); x.fill(); x.strokeStyle = '#ffd23c'; x.lineWidth = 7; x.beginPath(); x.arc(76, 121, 13, 0.4, 2.6); x.stroke();
-  escritaDeGiz(x, texto, 164, 122, 66, 120, ['#d7263d'], 3);
-}
-/** Plaquinha de palito de sorvete. O preço é o mesmo em toda a caixa, então todas dividem o mesmo desenho. */
+  escritaDeGiz(x, 'VAGO', 128, 50, 66, 210, ['#2f62d9'], 2);
+  // o sinal de mais: aqui dá para construir
+  for (let i = 0; i < 2; i++) { giz(x, '#2f9a35', 26, [[92, 121], [164, 121]], R); giz(x, '#2f9a35', 26, [[128, 88], [128, 154]], R); }
+}, true);
+/** Plaquinha de palito de sorvete, igual em todos os lotes vagos. */
 export class Plaquinha {
-  readonly raiz = grupo();
-  private idade = 99;
-  constructor(preco: string) {
-    if (!cartaz) { let x!: CanvasRenderingContext2D; const t = tela(256, 176, (y) => { x = y; desenharCartaz(y, cartaz?.texto ?? preco); }, true); cartaz = { x, t, texto: preco }; }
-    vernizDasCasas ??= verniz(null);
-    const pau = malha(guardar('palito', () => new Cola().por(new THREE.CapsuleGeometry(0.036, 0.5, 4, 12), '#e9c893', encaixe(0, 0.2, 0, 0, 0, 0, 1, 1, 0.35), MADEIRA).geometria()), vernizDasCasas), chapa = malha(new THREE.BoxGeometry(0.52, 0.357, 0.016), [0, 1, 2, 3].map(() => material('#e2c89a', 1)).concat([material(0xffffff, 0.95, { map: cartaz.t }), material('#e2c89a', 1)]), 0, 0.43, 0.022);
-    this.raiz.add(pau, chapa); this.raiz.rotation.x = -0.16; this.raiz.traverse((o) => { o.userData.parte = 'placa'; });
+  readonly raiz = grupo(); private corpo = grupo();
+  private idade = 99; private nasce = 1;
+  constructor(env: THREE.Texture | null, private readonly tam = 1) {
+    const pau = malha(guardar('palito', () => new Cola().por(new THREE.CapsuleGeometry(0.036, 0.5, 4, 12), '#e9c893', encaixe(0, 0.2, 0, 0, 0, 0, 1, 1, 0.35), MADEIRA).geometria()), tintaDaCidade(env)), chapa = malha(guardar('chapa', () => new THREE.BoxGeometry(0.52, 0.357, 0.016)), guardar('cartaz', () => { const b = material('#e2c89a', 1); return [b, b, b, b, material(0xffffff, 0.95, { map: cartaz() }), b]; }), 0, 0.43, 0.022);
+    this.corpo.add(pau, chapa); this.corpo.rotation.x = -0.16; pau.raycast = chapa.raycast = () => {};
+    // o lote inteiro vale como botão, e não só a chapa
+    this.raiz.add(this.corpo, alcance(0.98, 0.62, 0.8, 'placa'));
   }
-  static escrever(preco: string): void { if (!cartaz || cartaz.texto === preco) return; cartaz.texto = preco; desenharCartaz(cartaz.x, preco); cartaz.t.needsUpdate = true; }
   pular(): void { this.idade = 0; }
+  /** Brota do chão, daqui a `falta` segundos. */
+  brotar(falta = 0): void { this.nasce = -falta / 0.3; }
   avancar(dt: number, chama: number): void {
-    this.idade += dt;
-    const u = this.idade, k = u < 1 ? Math.exp(-u * 5) : 0;
-    this.raiz.rotation.z = 0.24 * k * Math.sin(u * 22) + 0.05 * chama; this.raiz.scale.set(1 + 0.03 * Math.abs(chama), 1 + 0.07 * Math.abs(chama) - 0.2 * k * Math.cos(u * 26), 1);
+    this.idade += dt; if (this.nasce < 1 && (this.nasce += dt / 0.3) >= 1) this.pular();
+    const u = this.idade, k = u < 1 ? Math.exp(-u * 5) : 0, t = this.tam * limitar(this.nasce, 0.001, 1);
+    this.corpo.rotation.z = 0.24 * k * Math.sin(u * 22) + 0.05 * chama; this.raiz.scale.set(t * (1 + 0.03 * Math.abs(chama)), t * (1 + 0.07 * Math.abs(chama) - 0.2 * k * Math.cos(u * 26)), t);
   }
 }

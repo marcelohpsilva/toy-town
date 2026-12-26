@@ -4,9 +4,9 @@ import { acabar, bater, chiado, estalo, filtrar, juntar, oscilar, saturar, silen
 import { apito, mola, placa, rangido, semitons, sorte, varia, type Sorte } from './efeitos';
 import { abaAbre, lata, papelao } from './robo';
 
-const semente = (R: Sorte) => 1 + Math.floor(R() * 9999);
+export const semente = (R: Sorte) => 1 + Math.floor(R() * 9999);
 /** Uma coisinha qualquer do monte: lata, madeira, plástico ou vidro. */
-const coisinha = (R: Sorte): Onda => {
+export const coisinha = (R: Sorte): Onda => {
   const q = R();
   if (q < 0.34) return lata(R, { f: 640 * varia(R, 0.35), t60: 0.06 + 0.07 * R(), treme: 0.1, n: 9 });
   if (q < 0.62) return placa(R, { de: 380 * varia(R, 0.3), ate: 3600, n: 9, t60: 0.05, seca: 0.7 });
@@ -15,7 +15,7 @@ const coisinha = (R: Sorte): Onda => {
   return bater([[f, 0.4, 0.13], [f * 2.76, 0.17, 0.06]]);
 };
 /** Peças soltas caindo num intervalo, mais cheias no começo. */
-const caindo = (y: Onda, R: Sorte, de: number, dur: number, n: number, vol: number): Onda => { for (let i = 0; i < n; i++) somar(y, coisinha(R), de + dur * ((i + 0.8 * R()) / n) ** 1.15, vol * (0.45 + 0.55 * R())); return y; };
+export const caindo = (y: Onda, R: Sorte, de: number, dur: number, n: number, vol: number): Onda => { for (let i = 0; i < n; i++) somar(y, coisinha(R), de + dur * ((i + 0.8 * R()) / n) ** 1.15, vol * (0.45 + 0.55 * R())); return y; };
 
 /** A mão revira o monte: um arrasto de tralha e o que rola depois. */
 export const cavar = (s: number): Onda => {
@@ -36,7 +36,7 @@ export const caixaCai = (s: number): Onda => {
   return acabar(caindo(y, R, 0.42, 0.5, 5, 0.25), 0.001, 0.05);
 };
 /** Fita adesiva puxada do rolo. */
-const fita = (R: Sorte, d: number): Onda => {
+export const fita = (R: Sorte, d: number): Onda => {
   const y = silencio(d); let f = 330 * varia(R, 0.1);
   for (let t = 0.002; t < d; t += varia(R, 0.35) / f) { f *= 1.012; somar(y, estalo(0.0008, 2600 + 2200 * R(), 0.9, semente(R), 0.4 + 0.5 * R()), t, suave(t / 0.02) * suave((d - t) / 0.03)); }
   return acabar(filtrar(y, 'agudo', 900));

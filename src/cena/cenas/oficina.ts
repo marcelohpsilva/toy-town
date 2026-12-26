@@ -1,9 +1,9 @@
 // A oficina do jogo: põe na bancada quem chegou quebrado, com a cor e o estrago dele, e leva o jogador de um conserto ao outro até entregar.
 import * as THREE from 'three';
-import type { Entrega, Servico, Boneco } from '../../regras/cidade';
-import { faltaConsertar } from '../../regras/cidade';
+import type { Servico, Boneco } from '../../regras/cidade';
 import { BRINQUEDOS, ESTRAGOS, FERRAMENTA, type Estrago, type FerramentaId, type Tipo } from '../../regras/conteudo';
-import { CORDA, FERRAMENTAS } from '../../regras/precos';
+import { faltaConsertar, type Entrega } from '../../regras/oficina';
+import { CORDA, FERRAMENTAS, type Moeda } from '../../regras/precos';
 import type { Anim, AnimConserto, Mundo } from '../mundo';
 import { Bancada, semGrama } from '../oficina/bancada';
 import type { Alvo } from './cena';
@@ -29,7 +29,10 @@ export class CenaOficina extends CenaDeGestos {
   fase: 'gesto' | 'passa' | 'festa' = 'gesto';
   /** O Trambolho saiu correndo: a oficina ficou vazia. */
   aoSair: () => void = () => {};
-  private tf = 0; private esperou = 0; private frase = ''; private abriu = false; private entrega: Entrega | null = null; private credito: ((i: number, de: number) => void) | null = null;
+  private tf = 0; private esperou = 0; private frase = ''; private abriu = false; private entrega: Entrega | null = null;
+  /** O que ainda vai estourar do brinquedo pronto e correr para os contadores. */
+  private creditos: { moeda: Moeda; quantas: number; conta: (i: number, de: number) => void }[] = [];
+ 
   private bancada: Bancada | null = null; private paciente: Paciente | null = null;
   /** Pedaços já pintados de quem saiu da oficina no meio da pintura. */
   private pintados = new WeakMap<Servico, Set<string>>();
@@ -133,8 +136,8 @@ export class CenaOficina extends CenaDeGestos {
     this.gesto?.sair(); this.gesto = null; this.atual = null; this.fase = 'festa'; this.tf = 0;
     this.pintados.delete(this.servico!);
     this.vestir([]); this.entrega = r?.entrega ?? null;
-    // o contador só sobe quando as bolinhas chegarem nele
-    this.credito = this.entrega?.bolinhas ? m.creditar(this.entrega.bolinhas) : null;
+    // os contadores só sobem quando as peças chegarem neles
+    this.creditos = (['bolinhas', 'sucata'] as const).flatMap((moeda) => { const quantas = this.entrega?.[moeda] ?? 0; return quantas ? [{ moeda, quantas, conta: m.creditar(moeda, quantas) }] : []; });
     this.paciente = new Paciente(m, this.tipo); this.paciente.por();
     m.som?.musica(m.comMusica);
     m.palco.enquadrar(INTEIRO[this.tipo], false);
@@ -173,7 +176,7 @@ export class CenaOficina extends CenaDeGestos {
     const { m, tf } = this, p = this.paciente!, passou = (x: number) => tf >= x && tf - dt < x, q = (tf - 0.15) % 0.46, anima = tf < 1.55 ? 1 : 0, sobe = anima && q > 0 && q < 0.32 ? Math.sin((q / 0.32) * Math.PI) : 0;
     if (passou(0.2)) for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; m.sopros.soltar('estrela', P.set(0, INTEIRO[this.tipo].y * 1.2, 0.25), D.set(Math.cos(a), 0.55 + 0.5 * Math.sin(a), 0.35), 1.1); }
     for (const x of [0.47, 0.93, 1.39]) if (passou(x)) m.dizer(p.voz.pousa, { vol: 0.6 });
-    if (passou(0.75) && this.credito) m.gudes.estourar(P.set(0, 0.62, 0.2), this.entrega!.bolinhas, m.pontoDoContador, this.credito);
+    if (passou(0.75)) for (const x of this.creditos) m.junta(x.moeda).estourar(P.set(0, 0.62, 0.2), x.quantas, m.pontoDoContador[x.moeda], x.conta);
     if (tf > 1.25 && !this.abriu) { this.abriu = true; if (this.servico && this.entrega) m.abrirFicha({ tipo: 'pronto', servico: this.servico, entrega: this.entrega }); }
     p.avancar(dt, t, { alegre: anima || 0.45, bracos: anima, pula: 0.6 * sobe, pousa: anima && q >= 0.32 ? 0.6 : 0, orgulho: tf > 3 ? 0.5 + 0.5 * Math.sin(tf * 0.8) : 0 });
     m.quintal.animar(dt, t, false);
