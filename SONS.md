@@ -13,6 +13,8 @@ Todos os sons desta versão são gerados por código dentro deste repositório (
 | Sucata, casas, mudança, esponja, martelinho, pincel, giz | Lata, madeira, papelão e vidro batendo, com ruído filtrado e gotas | `cidade.ts` |
 | Barraco, mineradora, torre, quartel, quebra, martelada, paredes da caixa | Os mesmos materiais, uma batida para cada peça que cai em cena | `construcoes.ts` |
 | Corneta dos soldados, assobio do vigia, marcha | Sopro com ar, dois dedos na boca e tampinhas batendo | `construcoes.ts` |
+| Vozes do soldado, mecânico, boneca, carrinho, articulado, massinha e dinossauro | As mesmas sílabas inventadas, com garganta, timbre e ritmo próprios de cada um | `turma.ts` |
+| Festa, briga, pirraça, carta, blocos encaixando, utensílios | Batidas, sopros, atritos e notas curtas, um material de cada vez | `vizinhanca.ts` |
 | Coro dos quarenta, onda, pisada geral | As vozes de cada morador empilhadas com atrasos mínimos | `coro.ts` |
 | Bóing, rangido e mola | Vibração de uma barra presa em uma ponta | `efeitos.ts` |
 | Batidas de madeira, tampa, petisco, ploft | Soma de modos de vibração de cada material | `efeitos.ts` |

@@ -2,15 +2,17 @@
 
 Uma cidade de brinquedos em 3D para jogar no iPhone. Tudo é brinquedo, tudo reage ao toque e nenhuma animação fica sem som.
 
-O jogador cata sucata no quintal, ergue um barraco, acha brinquedos quebrados no monte, conserta cada um com o dedo e dá um teto para ele numa cidade de papelão. Quem mora paga aluguel. A **Snow**, uma poodle toy de plástico, vive ali só brincando com lixo.
+O jogador cata sucata no quintal, fabrica moradores na oficina, dá uma casa para cada um numa cidade de papelão e cobra imposto. São dez brinquedos, cada um com um jeito, um desafeto, um amigo e uma opinião sobre o prefeito. Quem está feliz faz festa em casa; quem está bravo vai para a rua, apronta com o vizinho e manda carta. A **Snow**, uma poodle toy de plástico, passa de vez em quando e bagunça tudo.
 
-O jogo sai por etapas. Esta é a primeira:
-
-- **Cidade:** a caixa de papelão tem seis lotes. Barraco, mineradora, torre de vigia e quartel custam só sucata. Com a caixa cheia, cada parede derrubada abre mais quatro lotes, e 200 de sucata abrem a varanda. Bolinhas de gude vêm do aluguel e servem para reformar barracos e, da varanda em diante, para crescer.
-- **Tutorial:** quatro passos rápidos na primeira cidade, com um botão para pular.
-- **Oficina:** sete estragos e sete gestos (dar banho, encaixar, martelar, costurar, parafusar, dar corda e pintar), além da chave do Trambolho.
-- **Progresso salvo:** guardado no aparelho, com versão, cópia de segurança e até três cidades. Recomeçar nunca apaga nada.
-- **Bastidores:** as cenas de cada morador, 40 bonecos com medidor de quadros por segundo, "Quem falou?" e a mesa de sons, em que se vota em cada som.
+- **Oficina:** cada brinquedo tem uma ficha (o que faz, quanto paga, com quem briga) e o último gesto da montagem é do jogador. São sete gestos: dar banho, encaixar, martelar, costurar, parafusar, dar corda e pintar.
+- **Humor:** cinco luzes explicam o humor de cada morador: imposto, vizinhos, casa, conforto e rua. Imposto baixo dá festa, imposto alto dá briga, e as duas coisas têm graça.
+- **Casas por dentro:** seis cômodos com três níveis cada, utensílios que resolvem um problema e criam outro, e cenas de festa, dia comum, quebra-pau e greve para cada brinquedo.
+- **Rua:** pirraças, bate-bocas, encontros de amigos, passeios, cartas e o mecânico de blocos, que conserta tudo com a cor errada.
+- **Cidade:** seis lotes na caixa, mais quatro a cada parede derrubada, e a varanda. Barraco, mineradora, torre de vigia e quartel custam só sucata.
+- **Minhas cidades:** copiar, abrir, renomear e começar outra. Abrir uma cópia guarda sozinho a cidade que estava na mesa. O progresso fica no aparelho, com versão e cópia de segurança.
+- **Tutorial:** oito passos, com voltar e pular.
+- **Modo de teste:** em "Minhas cidades", para pular horas ou dias, forçar um humor, uma pirraça, um estrago ou a Snow, e desfazer tudo depois.
+- **Bastidores:** cenas de cada morador, 40 bonecos com medidor de quadros por segundo, "Quem falou?" e a mesa de sons.
 
 ## Rodar
 
@@ -33,11 +35,14 @@ Cada envio para `main` roda os testes, constrói o site e publica no GitHub Page
 | `src/bonecos/snow` | Modelo aprovado da Snow: pele, objetos e animações. Não redesenhar: um teste confere a forma ponto a ponto. |
 | `src/bonecos/palhaco` | Palhaço de mola: peças, rosto, física da mola e animações. |
 | `src/bonecos/robo`, `src/bonecos/urso` | Robô de lata e urso de pelúcia. Os tempos de cada animação ficam em `tempos.ts`, e os sons usam os mesmos números. |
+| `src/bonecos/novos` | Os outros sete, num corpo só (`figura.ts`) com as peças e medidas de cada um (`partes.ts`). |
+| `src/bonecos/gesto.ts`, `fantoche.ts` | A língua corporal comum: uma cena é escrita uma vez, e cada corpo a traduz do seu jeito. |
 | `src/regras` | As regras do jogo em TypeScript puro: cidade, obras, quintal, oficina, passagem do tempo, progresso salvo e simulação. Nada aqui desenha nem sabe que existe tela. Preços, prazos e chances ficam só em `precos.ts`; o que o jogo sugere a cada momento, em `guia.ts`. |
 | `src/partida.ts` | Junta as regras ao relógio e avisa a cena e a interface de cada acontecimento. |
 | `src/cena` | Quintal, câmera, vidro da tela e paciência dos brinquedos. |
 | `src/cena/cidade`, `src/cena/oficina` | Peças da caixa de papelão e da bancada: construções, monte, montinhos, bolinhas, moradores andando, soldados de tampinha, ferramentas. `planta.ts` diz onde fica cada lote e cada caminho. |
 | `src/cena/cenas` | Uma classe por tela: quem aparece, onde fica a câmera e o que o toque faz. Os consertos ficam em `consertos/`. |
+| `src/cena/teatro` | As cenas engraçadas: dentro de casa (`robo-urso-palhaco.ts`, `os-sete.ts`) e na rua (`rua.ts`), com os objetos em `coisas.ts`. |
 | `src/cena/multidao.ts` | Desenha muitos bonecos iguais de uma vez. Usa as versões leves de cada boneco. |
 | `src/som` | Sons gerados por código, o tocador e a partitura de cada animação. |
 | `src/telas` | Interface em React: entrada, botões, mesa de sons e medidor de desempenho. |
@@ -51,11 +56,14 @@ O formato tem número de versão (`src/regras/salvo.ts`). Mudou o formato? Aumen
 
 O progresso vai para o IndexedDB, com a cópia anterior ao lado e uma cópia curta no `localStorage` para o caso de o aplicativo ser fechado no meio da gravação.
 
-## Como criar um brinquedo, uma casa ou um estrago
+## Como mudar ou acrescentar conteúdo
 
-1. Ponha o conteúdo em `src/regras/conteudo.ts` e o preço em `src/regras/precos.ts`. As regras não precisam mudar.
-2. Casa nova: desenhe em `src/cena/cidade/casas.ts`. Estrago novo: escreva o gesto em `src/cena/cenas/consertos` e ligue os dois em `src/cena/cenas/oficina.ts`.
-3. Rode `npm run simular` e confira o ritmo: caixa cheia em 12 minutos de jogo, primeira parede em 14, papelão ocupado em 30, varanda em 40 e prefeitura 3 por volta do dia 4. `testes/ritmo.test.ts` cobra esses números.
+- **Frases das cartas:** `src/regras/conteudo/cartas.ts`. Uma linha a mais na lista certa basta.
+- **Jeito, desafeto, amigo e ficha de cada brinquedo:** `src/regras/conteudo/personagens.ts`. O que ele paga e o que cada coisa pesa no humor: `src/regras/precos.ts`.
+- **Cena nova em casa:** uma função do tempo em `src/cena/teatro`, ligada em `index.ts`. **Pirraça nova:** uma entrada em `PIRRACAS`, em `teatro/rua.ts`. `testes/teatro.test.ts` roda todas do começo ao fim.
+- **Utensílio:** texto em `conteudo/utensilios.ts`, efeito em `precos.ts` e desenho em `src/cena/teatro/coisas.ts`.
+- **Casa nova:** desenhe em `src/cena/cidade/casas.ts`. **Estrago novo:** escreva o gesto em `src/cena/cenas/consertos` e ligue em `src/cena/cenas/oficina.ts`.
+- Mudou número? Rode `npm run simular` e confira o ritmo: caixa cheia em 12 minutos de jogo, primeira parede em 14, papelão ocupado em 30, varanda em 40 e prefeitura 3 por volta do dia 4. `testes/ritmo.test.ts` cobra esses números.
 
 ## Como criar uma construção
 
@@ -65,13 +73,12 @@ O progresso vai para o IndexedDB, com a cópia anterior ao lado e uma cópia cur
 
 ## O que já tem lugar e ainda está desligado
 
-- **Perigos:** a lista `catastrofes` da cidade está sempre vazia. A torre e o quartel já olham para ela (`perigosAVista`, em `quintal.ts`).
-- **Plástico e metal:** `SEPARA`, em `precos.ts`, diz que parte da sucata da mineradora vira cada um depois da varanda. Hoje, zero.
-- **Canteiro:** a prefeitura 3 aparece como meta, mas em obras (`PREFEITURA_PRONTA`).
+- **Placa solar:** aparece na lista de utensílios como "em breve" (`DE_UTENSILIO.placaSolar.desde`).
+- **Canteiro:** a prefeitura 3 libera massinha e dinossauro, mas os lotes do canteiro ainda estão em obras (`AREAS_PRONTAS`).
 
 ## Como criar um som
 
-1. Escreva a função em `src/som/efeitos.ts` (batidas, molas, apitos), `robo.ts`, `urso.ts`, `consertos.ts`, `cidade.ts`, `construcoes.ts` ou `coro.ts`, ou o tipo de fala em `src/som/fala.ts` (brinquedês).
+1. Escreva a função em `src/som/efeitos.ts` (batidas, molas, apitos), `robo.ts`, `urso.ts`, `consertos.ts`, `cidade.ts`, `construcoes.ts`, `turma.ts`, `vizinhanca.ts` ou `coro.ts`, ou o tipo de fala em `src/som/fala.ts` (brinquedês).
 2. Registre em `src/som/receitas.ts` com nome, dono, volume e pelo menos cinco variações. Ele aparece sozinho na mesa de sons.
 3. Coloque no tempo certo em `src/som/partituras.ts`, usando as constantes da própria animação, para o som acompanhar se o movimento mudar.
 
@@ -79,10 +86,9 @@ A origem de cada som está em [SONS.md](SONS.md).
 
 ## Como criar um morador
 
-1. Estenda `Boneco` (`src/bonecos/boneco.ts`), que já cuida de lugar, toque, fala e olhar.
-2. Escreva as cinco animações: parado, andando, trabalhando, reclamando e a piada. Ponha os tempos em um arquivo sem Three.js, para a partitura usar os mesmos números.
-3. Faça a versão leve (segundo argumento do construtor) com até 9 mil triângulos, para ele poder entrar na multidão.
-4. Crie a tela em `src/cena/cenas` e registre em `src/cena/mundo.ts`.
+1. Ponha as peças e medidas em `src/bonecos/novos/partes.ts`. O corpo comum (`figura.ts`) já anda, fala, olha, desmonta e entende todas as cenas.
+2. Escreva o personagem em `conteudo/personagens.ts`, as cartas em `conteudo/cartas.ts` e a voz em `src/som/turma.ts`.
+3. Escreva as cenas dele em `src/cena/teatro/os-sete.ts` e as duas pirraças em `teatro/rua.ts`. Os testes acusam o que faltar.
 
 ## Medidor
 

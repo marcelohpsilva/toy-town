@@ -263,7 +263,7 @@ export class Jogo {
   /** Da rua até a porta, e da porta para dentro. */
   entrarNaCasa(onde: Endereco): void {
     if (this.entrando || this.estado.cortina || this.estado.fase !== 'jogo' || !this.partida.cidade) return;
-    const casa = this.casaEmCena, o = { area: onde.area, lote: onde.lote }, dentro = () => { this.entrando = false; this.fecharCortina(() => { casa.preparar(o); if (!casa.vale) { this.voltarParaMesa(); return; } this.partida.marcar('entrou'); this.mudar({ lugar: 'casa' }); this.mundo.escolher('casa', 'parado'); }); };
+    const casa = this.casaEmCena, o = { area: onde.area, lote: onde.lote }, dentro = () => { this.entrando = false; if (this.estado.cortina) { this.cidadeEmCena.irAPorta(null); return; } this.fecharCortina(() => { this.cidadeEmCena.irAPorta(null); casa.preparar(o); if (!casa.vale) { this.voltarParaMesa(); return; } this.partida.marcar('entrou'); this.mudar({ lugar: 'casa' }); this.mundo.escolher('casa', 'parado'); }); };
     casa.preparar(o); casa.aoTocarComodo = (k) => { if (k) this.tocarNoComodo(k); else this.olharComodo(null); };
     if (!casa.vale) { this.abrirFicha({ tipo: 'predio', onde: o }); return; }
     if (this.mundo.tela !== 'cidade') { dentro(); return; }
