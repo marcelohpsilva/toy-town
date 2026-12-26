@@ -35,7 +35,7 @@ export function TopoDaCidade({ jogo }: { jogo: Jogo }) {
     <>
       <Contador jogo={jogo} c={c} />
       <button className="meta" aria-label={`Meta: abrir a varanda, ${numero(n)} de ${numero(META)} bolinhas`} onClick={() => { clique(); jogo.abrirFicha({ tipo: 'portao' }); }}>
-        <span><Figura nome="portao" tam={22} />Varanda</span><small>{n >= META ? 'Já dá!' : `faltam ${numero(META - n)}`}</small><i><u style={{ width: `${Math.max(3, u * 100)}%` }} /></i>
+        <span><Figura nome="portao" tam={20} />Varanda</span><i><u style={{ width: `${Math.max(3, u * 100)}%` }} /><small>{n >= META ? 'já dá!' : `faltam ${numero(META - n)}`}</small></i>
       </button>
       <button className="tecla redonda" aria-label="Menu" onClick={() => { clique(); jogo.abrirFicha(jogo.estado.ficha?.tipo === 'menu' ? null : { tipo: 'menu' }); }}><Figura nome="menu" tam={24} /></button>
     </>

@@ -215,7 +215,7 @@ function Pronto({ jogo, servico: s, entrega: e }: { jogo: Jogo; servico: Servico
       <div className="acoes">
         {proximo && e.que !== 'maquina' && <button className="tecla" onClick={ir(() => jogo.pedirOficina(proximo.id))}>Próximo da fila</button>}
         {e.que === 'maquina' ? <button className="tecla principal" onClick={ir(() => jogo.pedirOficina('corda'))}><Figura nome="corda" />Dar corda</button>
-          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina({ tipo: 'construir', lote: null }))}><Figura nome="casa" />Escolher lote</button>
+          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina({ tipo: 'construir', lote: null }))}>Escolher lote</button>
           : <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina())}>{e.que === 'mora' ? 'Levar para casa' : 'Ver a cidade'}</button>}
       </div>
     </>
@@ -246,9 +246,10 @@ export function PapelAberto({ jogo }: { jogo: Jogo }) {
   useLayoutEffect(() => {
     const el = ref.current, { margem } = jogo.mundo.palco;
     if (!el || presa) return;
-    const antes = margem.base, medir = () => { margem.base = el.offsetHeight + 10; }, o = new ResizeObserver(medir);
-    o.observe(el); medir();
-    return () => { o.disconnect(); margem.base = antes; };
+    // com o aparelho deitado o papel fica ao lado da cena; em pé, embaixo dela
+    const antes = margem.base, deitado = matchMedia('(max-height:460px)'), medir = () => { margem.base = deitado.matches ? 0 : innerHeight - el.offsetTop; margem.esquerda = deitado.matches ? el.offsetLeft + el.offsetWidth : 0; }, o = new ResizeObserver(medir);
+    o.observe(el); addEventListener('resize', medir); medir();
+    return () => { o.disconnect(); removeEventListener('resize', medir); margem.base = antes; margem.esquerda = 0; };
   }, [jogo, tipo, presa]);
   if (!f) return null;
   return (

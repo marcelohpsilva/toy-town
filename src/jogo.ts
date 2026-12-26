@@ -266,7 +266,7 @@ export class Jogo {
     if (!c || m.tela !== 'cidade' || this.cidadeEmCena.estreando) return;
     const { palco } = m, margem = { ...palco.margem }, cv = document.createElement('canvas'), x = cv.getContext('2d');
     if (!x) return;
-    palco.margem.topo = palco.margem.base = 0; this.cidadeEmCena.mostrarFicha(null); palco.moverCamera(0); palco.moverCamera(9); m.desenhar();
+    palco.margem.topo = palco.margem.base = palco.margem.esquerda = 0; this.cidadeEmCena.mostrarFicha(null); palco.moverCamera(0); palco.moverCamera(9); m.desenhar();
     const t = palco.ren.domElement, l = Math.min(t.width, t.height * 1.1), a = l * 0.86;
     cv.width = 220; cv.height = 190; x.drawImage(t, (t.width - l) / 2, (t.height - a) * 0.36, l, a, 0, 0, 220, 190);
     Object.assign(palco.margem, margem);

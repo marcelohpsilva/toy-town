@@ -25,8 +25,8 @@ export class Palco {
   private vLado = 0;
   private dedos = new Map<number, { x: number; y: number }>();
   private pinca = 0; private andou = 0; private desceu = 0;
-  /** Espaço ocupado pelos botões em cima e embaixo, em pixels. */
-  margem = { topo: 0, base: 0 };
+  /** Espaço ocupado por botões e papéis em cima, embaixo e à esquerda, em pixels. */
+  margem = { topo: 0, base: 0, esquerda: 0 };
   girar = false;
   distancia = 6;
   private L = 1; private H = 1; private nitidez: number;
@@ -125,7 +125,7 @@ export class Palco {
   private tremor = 0;
 
   moverCamera(dt: number): void {
-    const e = this.enquadro, util = Math.max(0.3, (this.H - this.margem.topo - this.margem.base) / this.H);
+    const e = this.enquadro, util = Math.max(0.3, (this.H - this.margem.topo - this.margem.base) / this.H), utilL = Math.max(0.3, (this.L - this.margem.esquerda) / this.L);
     if (this.dedos.size) this.voltando = false;
     if (this.voltando) {
       const k = aproximar(6, dt);
@@ -144,7 +144,7 @@ export class Palco {
     }
     if (e.passeia) { const k = limitar((1 - this.zoom) / 0.5, 0, 1); this.desvio.x = limitar(this.desvio.x, -e.passeia.x * k, e.passeia.x * k); this.desvio.z = limitar(this.desvio.z, -e.passeia.z * k, e.passeia.z * k); }
     const tv = Math.tan((this.camera.fov * Math.PI) / 360), th = tv * this.camera.aspect;
-    const d = Math.max(e.meiaLargura / th, e.meiaAltura / (tv * util)) * this.zoom, a = this.atual, k = dt ? aproximar(7, dt) : 1;
+    const d = Math.max(e.meiaLargura / (th * utilL), e.meiaAltura / (tv * util)) * this.zoom, a = this.atual, k = dt ? aproximar(7, dt) : 1;
     a.x = misturar(a.x, e.x + this.passo.x + this.desvio.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, e.z + this.passo.z + this.desvio.z, k); a.d = misturar(a.d, d, k); a.el = misturar(a.el, e.elevacao, k);
     const el = a.el + this.alto, az = lado + (e.lado ?? 0);
     this.distancia = a.d;
@@ -154,7 +154,7 @@ export class Palco {
     this.camera.lookAt(this.alvo.set(a.x, a.y, a.z));
     // centraliza no espaço livre entre os botões
     const desvio = (this.margem.base - this.margem.topo) / 2;
-    this.camera.setViewOffset(this.L, this.H, 0, desvio, this.L, this.H);
+    this.camera.setViewOffset(this.L, this.H, -this.margem.esquerda / 2, desvio, this.L, this.H);
     this.camera.updateMatrixWorld();
   }
 

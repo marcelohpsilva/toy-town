@@ -56,6 +56,8 @@ export class CenaOficina extends CenaDeGestos {
       this.bancada.raiz.visible = true;
       q.esconderCidade(true); q.cortarGrama(semGrama); q.focarSombra(0, 0.05, 1.5);
     }
+    // de um serviço direto para o outro a cena não fecha: quem acabou de ficar pronto precisa descer da bancada
+    this.paciente?.tirar(); this.paciente = null;
     this.fase = 'gesto'; this.tf = this.esperou = 0; this.abriu = false; this.entrega = null; this.atual = null; this.servico = null; this.frase = '';
     if (!c || !t) return;
     this.bancada!.equipar(c.ferramentas);
