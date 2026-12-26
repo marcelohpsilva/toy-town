@@ -40,7 +40,10 @@ export class Palco {
   aoSoltar: (x: number, y: number) => void = () => {};
   /** Quanto o dedo girou a câmera agora, em radianos. */
   aoGirar: (radianos: number) => void = () => {};
-  private preso = -1;
+  /** O dedo que a cena pegou. Vazio é `null`, nunca um número: o iPhone numera os dedos com qualquer inteiro, até negativo. */
+  private preso: number | null = null;
+  /** Onde estava esse dedo pela última vez. */
+  private presoEm = { x: 0, y: 0 };
 
   constructor(readonly caixa: HTMLElement) {
     this.ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -67,8 +70,10 @@ export class Palco {
   private ouvirDedos(cv: HTMLCanvasElement): void {
     const meio = () => { const [a, b] = [...this.dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     cv.addEventListener('pointerdown', (e) => {
-      if (this.preso < 0 && !this.dedos.size && this.aoPegar(e.clientX, e.clientY)) this.preso = e.pointerId;
-      if (this.preso >= 0) { try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ } this.vLado = 0; this.andou = 0; this.desceu = performance.now(); return; }
+      // o primeiro dedo de um toque novo: se ainda há outro anotado, o aparelho não avisou que ele saiu
+      if (e.isPrimary) this.largarDedos();
+      if (this.preso === null && !this.dedos.size && this.aoPegar(e.clientX, e.clientY)) { this.preso = e.pointerId; this.presoEm = { x: e.clientX, y: e.clientY }; }
+      if (this.preso !== null) { try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ } this.vLado = 0; this.andou = 0; this.desceu = performance.now(); return; }
       this.dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ }
       if (this.dedos.size === 1) { this.andou = 0; this.desceu = performance.now(); }
@@ -76,7 +81,7 @@ export class Palco {
       this.vLado = 0;
     });
     cv.addEventListener('pointermove', (e) => {
-      if (e.pointerId === this.preso) { this.andou += Math.abs(e.movementX) + Math.abs(e.movementY); this.aoArrastar(e.clientX, e.clientY); return; }
+      if (e.pointerId === this.preso) { this.presoEm = { x: e.clientX, y: e.clientY }; this.aoArrastar(e.clientX, e.clientY); return; }
       const d = this.dedos.get(e.pointerId);
       if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -94,15 +99,24 @@ export class Palco {
       }
     });
     const solta = (e: PointerEvent) => {
-      if (e.pointerId === this.preso) { this.preso = -1; this.aoSoltar(e.clientX, e.clientY); return; }
-      if (!this.dedos.delete(e.pointerId)) return;
+      const solto = this.dedos.delete(e.pointerId);
+      // um toque cancelado pode chegar sem lugar: vale o último
+      if (e.pointerId === this.preso) { const { x, y } = e.type === 'pointerup' ? { x: e.clientX, y: e.clientY } : this.presoEm; this.preso = null; this.aoSoltar(x, y); return; }
+      if (!solto) return;
       if (e.type === 'pointerup' && this.andou < 8 && performance.now() - this.desceu < 450) this.aoTocar(e.clientX, e.clientY);
     };
     cv.addEventListener('pointerup', solta);
     cv.addEventListener('pointercancel', solta);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.largarDedos(); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = limitar(this.zoom * Math.exp(e.deltaY * 0.001), 0.5, this.enquadro.folga ? 1.15 : 1.7); }, { passive: false });
   }
 
+  /** Esquece todos os dedos anotados e solta o que a cena estiver segurando. */
+  private largarDedos(): void {
+    this.dedos.clear();
+    if (this.preso === null) return;
+    this.preso = null; this.aoSoltar(this.presoEm.x, this.presoEm.y);
+  }
   /** Arrasta a cena com o dedo: o ponto que ele tocou fica embaixo dele. */
   private passear(dx: number, dy: number): void {
     const u = (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.atual.d) / this.H, az = this.lado + (this.enquadro.lado ?? 0), c = Math.cos(az), s = Math.sin(az), fundo = (dy * u) / Math.max(0.35, Math.sin(this.atual.el + this.alto));

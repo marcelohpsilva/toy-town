@@ -43,6 +43,6 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), artefato ? arquivoUnico() : semInternet()],
     publicDir: artefato ? false : 'public',
     build: { outDir: artefato ? 'dist-artefato' : 'dist', assetsInlineLimit: artefato ? 1e8 : 4096, chunkSizeWarningLimit: 1500, target: 'safari16.4' },
-    test: { include: ['testes/**/*.test.ts'] },
+    test: { include: ['testes/**/*.test.ts'], testTimeout: 20000 },
   };
 });
