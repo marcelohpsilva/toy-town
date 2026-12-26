@@ -8,11 +8,14 @@ import { ENCONTRO as E, LUGAR } from '../../cena/encontro';
 import { SEQUESTRO as S, naBoca, rotaDaBolinhas } from '../../cena/sequestro';
 import { balao, casinha, coco, petisco, robozinho } from './objetos';
 
-export type AnimBolinhas = 'parado' | 'correr' | 'latir' | 'coco' | 'petisco' | 'roubo' | 'encontro' | 'caixa' | 'resgate';
+export type AnimBolinhas = 'parado' | 'correr' | 'latir' | 'coco' | 'petisco' | 'roubo' | 'encontro' | 'caixa' | 'resgate' | 'desfeita';
+
+/** Quando ela se cansa do jogador: encara, vira de costas e chuta grama no vidro. Só usa poses já aprovadas. */
+export const DESFEITA = { encara: 0.12, vira: 1.05, espia: 1.75, desiste: 2.35, chuta: 2.62, para: 4.02, confere: 4.25, volta: 5.0, fim: 7, bate: [2.86, 3.08, 3.3, 3.56, 3.86] };
 
 /** Duração de uma volta completa de cada animação, em segundos. */
 export const DURACAO_BOLINHAS: Record<AnimBolinhas, number> = {
-  parado: 7, correr: TAU / 16.5, latir: 4.6, coco: 8.2, petisco: 6.6, roubo: 7.4, encontro: E.fim, caixa: S.acaba, resgate: 4.6,
+  parado: 7, correr: TAU / 16.5, latir: 4.6, coco: 8.2, petisco: 6.6, roubo: 7.4, encontro: E.fim, caixa: S.acaba, resgate: 4.6, desfeita: DESFEITA.fim,
 };
 /** Passada da corrida, em radianos por segundo. Os sons de passinho usam o mesmo número. */
 export const PASSADA = 16.5;
@@ -310,6 +313,24 @@ export class Bolinhas {
         if (foge > 0) { this.corrida(p, t, 1); p.cabP += 0.14; this.jato(foge % 0.5, -0.5, 0.05, 0, -2.4, 1.1, 1.8, GRAMA_TERRA, 0.5); }
       }
       if (c > 8.5 && c < 9.2) p.cabY = olhar * trilha(c, 8.5, 0, 8.65, 1, 9.0, 1, 9.2, 0);
+    },
+    // cansou de ser apertada: a grama vai parar do lado de cá do vidro
+    desfeita: (p, t, olhar) => {
+      const c = t, D = DESFEITA, encara = janela(c, D.encara, D.vira, 0.12), costas = trilha(c, D.vira, 0, D.vira + 0.5, 1, D.volta, 1, D.volta + 0.55, 0), chuta = c > D.chuta && c < D.para;
+      p.gira = 1.85 * costas; p.lingua = 0; p.boca = 0.05;
+      p.cabY = olhar * encara; p.olho = 1 - 0.42 * encara; p.cabP = 0.16 * encara;
+      // patinhas curtas na hora de virar
+      const gira = janela(c, D.vira, D.vira + 0.45, 0.06) + janela(c, D.volta, D.volta + 0.5, 0.06);
+      if (gira) this.corrida(p, t, 0.32 * gira);
+      const fica = suave((c - D.vira - 0.35) / 0.15) * (1 - suave((c - D.volta) / 0.2)), espia = janela(c, D.espia, D.desiste, 0.12) + janela(c, D.confere, D.volta - 0.05, 0.12);
+      p.cabP = misturar(p.cabP, 0.24 - 0.14 * espia, fica); p.raboL -= 0.25 * fica; p.cabY = misturar(p.cabY, olhar * espia, fica); p.olho = misturar(p.olho, 1 - 0.45 * espia, fica);
+      if (chuta) {
+        p.t1 = -0.9 * Math.max(0, Math.sin(t * 20)); p.t2 = -0.9 * Math.max(0, -Math.sin(t * 20)); p.inclina = -0.1; p.rola = 0.08 * Math.sin(t * 20); p.cabP = 0.3; p.boca = 0.2;
+        this.jato((c - D.chuta) % 0.62, -0.55, 0.05, 0, -3.6, 3.1, 1.7, GRAMA_TERRA, 0.6);
+      }
+      // resolvida a questão, volta a ser um amor
+      const bem = suave((c - D.volta - 0.45) / 0.2);
+      p.cabY = misturar(p.cabY, olhar * 0.95, bem); p.cabT = 0.36 * trilha(c, D.volta + 0.6, 0, D.volta + 0.8, 1, D.fim - 0.4, 1, D.fim - 0.1, 0); p.raboW = 0.7 * Math.sin(t * 17) * bem; p.boca = misturar(p.boca, 0.28, bem); p.lingua = bem; p.olho = misturar(p.olho, 1.08, bem); p.aperta *= 1 + 0.03 * Math.sin(t * 9) * bem;
     },
     // na caixa: espia por trás, vem na ponta das patas e leva o vigia dormindo
     caixa: (p, t, olhar) => {

@@ -23,16 +23,16 @@ export function bronca(x: Contexto): void {
     // no vidro: `ir` leva o nariz até lá
     const u = c - B.vidro, ir = suave((c - B.vidro + 0.19) / 0.19), grita = janela(c, B.fala, B.toques[0] - 0.15, 0.1), perto = suave((c - B.perto) / 0.3) * (1 - suave((c - B.percebe) / 0.12)), viu = suave((c - B.percebe) / 0.12);
     const treme = Math.exp(-Math.max(0, u) * 7), nx = 0.05 * Math.sin(c * 9) * grita - 0.03 * viu, ny = 0.02 + 0.03 * Math.sin(c * 14) * grita - 0.06 * perto;
-    b.encostar(nx, ny, misturar(1.24, 1.08, perto) + 0.05 * viu, ir);
+    let toque = 0; for (const q of B.toques) toque = Math.max(toque, janela(c, q - 0.03, q + 0.03, 0.05));
+    b.encostar(nx, ny - 0.02 * toque, misturar(1.24, 1.08, perto) + 0.05 * viu, ir);
     p.vidro = ir; p.alt = 2.6; p.narizP = suave(u / 0.05) * (0.75 + 0.25 * Math.sin(c * 14) * grita) * (1 - 0.6 * viu);
-    fazerCara(p, CARAS.bravo); p.boca = 0.12; p.pupila = 0.85; p.olhoX = 0.12 * Math.sin(c * 9) * grita; p.olhoY = 0.08; p.vesgo = 0.55 * (1 - perto) * (1 - viu);
+    fazerCara(p, CARAS.bravo); p.boca = 0.12 + 0.5 * grita * Math.abs(Math.sin(c * 13)) + 0.5 * toque * (1 - perto); p.pupila = 0.85; p.olhoX = 0.12 * Math.sin(c * 9) * grita; p.olhoY = 0.08; p.vesgo = 0.55 * (1 - perto) * (1 - viu);
     p.cabT = 0.12 * Math.sin(c * 8.3) * grita + 0.1 * treme * Math.sin(u * 40); p.cabAperta = 1 + 0.1 * treme;
     p.palpE = misturar(0.95, 0.5, perto); p.palpD = misturar(0.95, 0.38, perto); p.torta = 0.6 * perto; p.vib = 0.35;
     // a mão espalmada segura o vidro; a outra bate com o dedo, uma vez por sílaba
-    let toque = 0; for (const q of B.toques) toque = Math.max(toque, janela(c, q - 0.03, q + 0.03, 0.05));
     const bate = janela(c, B.toques[0] - 0.25, B.toques[3] + 0.15, 0.1);
     m[1] = mao({ esp: 'cabeca', x: 0.4, y: -0.36, z: -0.4, rx: 0, rz: 0, abre: 1, dobra: 0, polegar: 0 });
-    m[0] = levar(mao({ esp: 'cabeca', x: 0.1, y: -0.5, z: 0.45, rz: -0.5, dobra: 0.9 }), mao({ esp: 'cabeca', x: 0.2 + 0.2 * toque, y: -0.4, z: 0.36, rz: -0.75 - 0.35 * toque, dobra: 1, aponta: 1, polegar: 1 }), Math.max(bate, 0.35 * grita));
+    m[0] = levar(mao({ esp: 'cabeca', x: 0.1, y: -0.5, z: 0.45, rz: -0.5, dobra: 0.9 }), mao({ esp: 'cabeca', x: 0.22 + 0.2 * toque, y: -0.37 - 0.05 * toque, z: 0.46, rx: 0.12, rz: -0.35 - 0.85 * toque, dobra: 1, aponta: 1, polegar: 0.55 }), Math.max(bate, 0.35 * grita));
     if (viu > 0) {
       // a mola range. Ele olha para trás sem virar a cabeça
       const v = c - B.percebe; fazerCara(p, CARAS.susto, viu); p.olhoX = trilha(v, 0, 0, 0.12, -1, 0.42, -1, 0.5, 1, 0.68, 1, 0.76, 0); p.olhoY = trilha(v, 0, 0, 0.12, -0.35, 0.68, -0.35, 0.76, 0); p.boca = 0.05; p.riso = -0.3; p.vib = 0.4 + 1.2 * v; p.cabAperta = 1 + 0.12 * suave(v / 0.9);
@@ -42,7 +42,8 @@ export function bronca(x: Contexto): void {
   }
   // a mola puxa de volta, com tudo, e a tampa fecha em cima
   const u = c - B.solta;
-  if (x.passou(B.solta)) b.empurrar(-30, -2, 3);
+  if (x.passou(B.solta)) b.empurrar(-14, 0, 2);
+  p.freio = 0.3 + 0.5 * suave(u / 0.3);
   fazerCara(p, CARAS.panico); p.vib = 2 * Math.exp(-u * 3); p.chY = 0.9 * Math.max(0, Math.sin(Math.min(1, u / 0.5) * Math.PI));
   for (const i of [0, 1]) { const s = i ? -1 : 1; m[i] = mao({ x: 0.5, y: 0.35 + 0.2 * Math.sin(c * 23 + i), z: s * 0.5, rx: s * 0.3, abre: 1, dobra: 0 }); }
   if (c < B.volta) {

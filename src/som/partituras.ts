@@ -1,9 +1,10 @@
 // Partituras: que som toca em que instante de cada animação. Os tempos vêm das próprias animações.
 import { ENCONTRO as E } from '../cena/encontro';
-import { PASSADA } from '../bonecos/bolinhas/modelo';
+import { DESFEITA, PASSADA } from '../bonecos/bolinhas/modelo';
 import { ANDA, CARIMBADAS, CARIMBO, CHAMA, MULTA, PARA_DE_DANCAR, PILHA, RADIO, RAIVA, REV, carimbaVidro } from '../bonecos/robo/tempos';
 import { ABRACO, BOCEJO, COCHILO, PENA, QUEIXA, RONCO, SONAMBULO, TONTO_URSO, VARRE } from '../bonecos/urso/tempos';
 import { AGARRA, BATE1, BATE2, BATIDA, BOING, CORDA, ESPIA, LANCES, PARADA, PASSOS, QUEDAS, RECOLHE, SAI, SAIDA, SOLTA, VOLTA1, VOLTA2, voltasDaCorda } from '../bonecos/palhaco/animacoes';
+import { BRONCA, PLACA, TONTO_PALHACO } from '../bonecos/palhaco/tempos';
 import type { Anim, Tela } from '../cena/mundo';
 import { RONCOS_DA_CAIXA, SEQUESTRO as Q } from '../cena/sequestro';
 import { LINHAS_DA_MULTA, linhaImpressa } from '../bonecos/robo/cenas';
@@ -116,6 +117,38 @@ const palhaco: Partial<Record<Anim, Partitura>> = {
   },
 };
 
+Object.assign(palhaco, {
+  // silêncio, uma respirada, e o rosto dele está no vidro
+  bronca: () => {
+    const Q = BRONCA;
+    return [
+      { t: 0.05, musica: false }, s(Q.hunf, 'hunf', 1.1), s(Q.agacha, 'rangido', 1.2, { tom: 2 }), s(Q.vidro - 0.16, 'boing', 1.2, { tom: 3 }),
+      s(Q.vidro, 'vidroToc', 1.3), s(Q.vidro + 0.01, 'buzina', 0.8, { tom: -4 }), s(Q.fala, 'bronca', 1.15), { t: Q.toques[0] - 0.08, cala: ['bronca'] },
+      // cada batida do dedo é uma sílaba
+      s(Q.toques[0] - 0.01, 'nanao', 1.15), ...Q.toques.map((q, i) => s(q, 'vidroToc', 0.85, { tom: 4 + i })),
+      ...Q.range.map((q, i) => s(q, 'rangido', 1 + 0.25 * i, { tom: 4 * i, treme: 0.1 })), s(Q.percebe + 0.12, 'ue', 0.9, { tom: -2 }),
+      s(Q.solta, 'boingGrande', 1.15, { treme: 1.8 }), s(Q.solta + 0.02, 'grito', 0.6), s(Q.solta, 'esfrega', 0.7), { t: Q.fecha, cala: ['grito', 'boingGrande'] }, s(Q.fecha, 'tampaFecha', 1.2, { treme: 0.8 }), s(Q.fecha + 0.12, 'ai', 0.9, { abafado: true }),
+      s(Q.dedo, 'tampaAbre', 0.4), s(Q.dedo + 0.22, 'nanao', 0.6, { abafado: true, tom: 2 }), s(Q.some + 0.08, 'tampaFecha', 0.5, { tom: 3 }),
+      s(Q.volta, 'tampaAbre', 0.7), s(Q.volta + 0.06, 'boing', 0.8), s(Q.volta + 0.55, 'hunf', 1), { t: Q.fim - 0.3, musica: true },
+    ];
+  },
+  placa: () => {
+    const Q = PLACA;
+    return [
+      s(Q.suspira, 'suspiro', 1, { musica: false }), s(Q.desce + 0.05, 'rangido', 0.9, { tom: -3 }), s(Q.fecha - 0.02, 'tampaFecha', 0.9),
+      s(Q.mao, 'tampaAbre', 0.45), s(Q.mao + 0.1, 'luva', 1.2), s(Q.pendura, 'toco', 0.9), s(Q.pendura + 0.35, 'toco', 0.35, { tom: 3 }), s(Q.solta + 0.1, 'tampaFecha', 0.5, { tom: 2 }),
+      // fechado. Ninguém
+      s(Q.espia, 'tampaAbre', 0.4), s(Q.confere + 0.02, 'clique', 1.3, { tom: 6 }), s(Q.confere + 0.36, 'clique', 1.3, { tom: 3 }), s(Q.confere + 0.55, 'dica', 0.75, { abafado: true }), s(Q.some, 'tampaFecha', 0.35),
+      s(Q.volta, 'tampaAbre', 0.4), s(Q.vira + 0.05, 'gude', 0.9), s(Q.vira + 0.3, 'toco', 0.8, { tom: 5 }),
+      s(Q.abre, 'boingGrande', 0.9, { treme: 1.1 }), s(Q.abre, 'tampaAbre', 0.8), s(Q.abre + 0.06, 'tada', 1.15), s(Q.abre + 0.95, 'risadinha', 0.9), { t: Q.abre + 1, musica: true },
+    ];
+  },
+  tonto: () => [
+    s(0.02, 'tontura', 1), s(0.35, 'boingFundo', 0.6), s(1.2, 'boingFundo', 0.5, { tom: -2 }), ...TONTO_PALHACO.soluco.map((q, i) => s(q, 'soluco', 1.1, { tom: 3 * i })), s(2.75, 'ue', 0.8, { tom: -4 }),
+    { t: TONTO_PALHACO.sacode, cala: ['tontura'] }, s(TONTO_PALHACO.sacode, 'tremelique', 0.7, { tom: 5 }), s(TONTO_PALHACO.sacode + 0.65, 'hunf', 1),
+  ],
+} satisfies Partial<Record<Anim, Partitura>>);
+
 const bolinhas: Partial<Record<Anim, Partitura>> = {
   parado: (volta) => [s(0.5, 'arfar', 0.9), s(volta % 2 ? 3.85 : 2.28, 'ganido', 0.8), s(5.4, 'arfar', 0.8)],
   correr: (volta) => [...galope(0, TAU / PASSADA, () => 1), ...(volta % 6 === 1 ? [s(0.05, 'panico', 0.75)] : [])],
@@ -127,6 +160,16 @@ const bolinhas: Partial<Record<Anim, Partitura>> = {
     s(3.74, 'ploft', 1.1), s(4.35, 'ganido', 0.8, { tom: -3 }), { t: 4.75, musica: true },
     ...repetir(8, (i) => s(4.84 + i * 0.157, 'chuteDeGrama', 0.7 + 0.3 * (i % 2))), s(6.45, 'latido', 0.7, { tom: 2 }), s(7.0, 'arfar', 1),
   ],
+  desfeita: () => {
+    const D = DESFEITA;
+    return [
+      { t: 0.02, musica: false }, s(D.encara + 0.35, 'bufo', 1), ...galope(D.vira, D.vira + 0.5, () => 0.7),
+      // de costas, uma olhada por cima do ombro: ela está medindo a distância
+      s(D.espia + 0.12, 'ganido', 0.5, { tom: -5 }),
+      ...repetir(9, (i) => s(D.chuta + 0.04 + i * 0.157, 'chuteDeGrama', 0.9 + 0.3 * (i % 2))), ...D.bate.map((q, i) => s(q, 'torrao', i === 4 ? 1.3 : 0.8 + 0.08 * i, { tom: i === 4 ? -4 : i % 2 ? 2 : 0 })),
+      s(D.confere + 0.2, 'bufo', 0.8, { tom: 2 }), ...galope(D.volta, D.volta + 0.5, () => 0.6), s(D.volta + 0.75, 'latido', 0.6, { tom: 3 }), s(D.volta + 1.15, 'arfar', 1), { t: D.volta + 0.9, musica: true },
+    ];
+  },
   petisco: () => [
     s(0.12, 'ganido', 0.9, { tom: 2 }), s(0.55, 'petiscoCai', 1), s(0.9, 'petiscoCai', 0.6, { tom: 2 }), s(1.25, 'petiscoCai', 0.35, { tom: 4 }), s(1.4, 'patinha', 0.8),
     s(1.84, 'nhac', 0.9), ...[2.05, 2.4, 2.77, 3.14, 3.51].map((t, i) => s(t, 'croc', 0.95 - 0.1 * i, { tom: -i * 0.7 })), s(3.8, 'glup', 1.1), s(4.6, 'ganido', 1),

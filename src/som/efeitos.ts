@@ -207,6 +207,22 @@ export const chuteDeGrama = (s: number, { dur = 0.15, ataque = 0.012, tau = 0.03
   for (let i = 0; i < folhas; i++) somar(y, estalo(0.0016, 1300 + R() * 4600, 1.4, s * 9 + i, 0.6 * R()), 0.008 + R() * dur * 0.6);
   return acabar(juntar([y], [bater([[290 * varia(R, 0.1), terra, 0.04]])]));
 };
+/** Torrão de grama no vidro: o baque do vidro, o tapa molhado e a terra que escorre. */
+export const torrao = (s: number): Onda => {
+  const R = sorte(s, 36), k = varia(R, 0.1), y = silencio(0.34);
+  somar(y, bater([[196 * k, 0.8, 0.05], [420 * k, 0.6, 0.035], [980 * k, 0.18, 0.02]]));
+  somar(y, filtrar(chiado(0.16, (t) => suave(t / 0.003) * Math.exp(-t / 0.03), s), 'faixa', (t) => k * (2100 * Math.exp(-t / 0.04) + 480), 1.1), 0.002, 1.1);
+  somar(y, oscilar(0.1, (t) => k * (520 - 2600 * t), (t) => 0.4 * suave(t / 0.006) * Math.exp(-t / 0.024), 'triangulo'), 0.012);
+  for (let i = 0; i < 9; i++) somar(y, estalo(0.0018, 900 + R() * 3200, 1.3, s * 17 + i, 0.35 * R()), 0.05 + R() * 0.24);
+  return acabar(saturar(y, 1.5), 0.001, 0.03);
+};
+/** Pff! O ar sai pelo nariz, com desdém. */
+export const bufo = (s: number): Onda => {
+  const R = sorte(s, 37), k = varia(R, 0.1), d = 0.2 * varia(R, 0.15);
+  const ar = filtrar(chiado(d + 0.12, (t) => suave(t / 0.012) * Math.exp(-Math.max(0, t - 0.03) / 0.07) * (0.7 + 0.3 * Math.sin(TAU * 38 * t)), s), 'faixa', (t) => k * (2300 - 4200 * t), 1.5);
+  const voz = apito(d, pontos(0, 690 * k, 0.04, 760 * k, d, 430 * k), (t) => 0.5 * suave(t / 0.012) * (1 - suave((t - d * 0.4) / (d * 0.6))), s, { largura: 0.3, ar: 0.6 });
+  return acabar(juntar([ar, 0, 1.2], [voz, 0.004, 0.7]), 0.002, 0.03);
+};
 export const farejar = (s: number): Onda => {
   const R = sorte(s, 27), y = silencio(0.62);
   for (let i = 0, t = 0; i < 3; i++) { const d = 0.075 * varia(R, 0.15); somar(y, filtrar(chiado(d + 0.02, (u) => suave(u / 0.02) * (1 - suave((u - d * 0.6) / (d * 0.4))), s * 3 + i), 'faixa', (u) => (1500 + 260 * i) * varia(R, 0) + 9000 * u, 2.4), t, 0.7 + 0.15 * i); t += 0.13 * varia(R, 0.12); }

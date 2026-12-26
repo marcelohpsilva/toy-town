@@ -46,7 +46,7 @@ export const REACOES: Record<string, Reacao> = {
     const agora = performance.now();
     apertos = [...apertos.filter((x) => agora - x < 2500), agora];
     // muito aperto seguido: ela responde
-    if (apertos.length >= 4 && m.tela === 'bolinhas' && m.anim === 'parado') { apertos = []; m.escolher('bolinhas', 'latir'); }
+    if (apertos.length >= 4 && m.tela === 'bolinhas' && m.anim === 'parado') { apertos = []; m.reclamar('toques'); }
   },
   casa(m, { objeto, ponto }) {
     if (!objeto || !ponto) return;

@@ -23,7 +23,7 @@ export interface Silaba {
 export type FalaDoRobo = 'bipOi' | 'bipDuvida' | 'bipSusto' | 'bipDesculpa' | 'bipDiscurso' | 'bipDerrete' | 'bipReclama' | 'bipRapido' | 'bipContente' | 'bipBravo' | 'bipMomento' | 'bipSuspiro';
 /** O urso fala devagar, com metade da boca, e às vezes não termina. */
 export type FalaDoUrso = 'urOi' | 'urHum' | 'urAcordou' | 'urBocejo' | 'urQueixa' | 'urTudoBem' | 'urAh' | 'urNhom' | 'urContente' | 'urUe' | 'urForca' | 'urSonho' | 'urRisada';
-export type TipoFala = FalaDoRobo | FalaDoUrso | 'risada' | 'risadinha' | 'resmungo' | 'hunf' | 'suspiro' | 'grito' | 'ue' | 'cantarola' | 'tada' | 'opa' | 'ai' | 'dica' | 'panico' | 'soluco';
+export type TipoFala = FalaDoRobo | FalaDoUrso | 'risada' | 'risadinha' | 'resmungo' | 'hunf' | 'suspiro' | 'grito' | 'ue' | 'cantarola' | 'tada' | 'opa' | 'ai' | 'dica' | 'panico' | 'soluco' | 'bronca' | 'nanao';
 export interface Fala { tipo: TipoFala; dur: number; silabas: Silaba[] }
 
 const ABERTURA: Record<Vogal, [number, number]> = {
@@ -171,6 +171,21 @@ export function planejarFala(tipo: TipoFala, semente: number): Fala {
       }
       break;
     }
+    case 'bronca': {
+      // sermão: três frases, cada uma mais alta, que terminam numa palavra comprida e bem mastigada
+      const cons: Consoante[] = ['b', 'n', 'g', 'd', 'p', 'l', 't', 'm', 'v'], vog: Vogal[] = ['a', 'ã', 'é', 'ó', 'ê', 'ô'];
+      for (let fr = 0; fr < 3; fr++) {
+        const n = [4, 5, 6][fr] + Math.floor(R() * 2), base = [262, 305, 362][fr] * v(0.05);
+        for (let i = 0; i < n; i++) {
+          const ult = i === n - 1, d = ult ? 0.23 : 0.088 * v(0.14), f = base * (1 + 0.16 * (i % 2) + 0.1 * (i / n));
+          s.push({ t, d: d * 0.92, c: escolher(R, cons), v: ult ? 'ã' : escolher(R, vog), v2: ult ? 'ó' : undefined, f0: f * (ult ? 1.3 : 1.05), f1: f * (ult ? 0.82 : 0.96), forca: ult ? 1 : 0.75 + 0.2 * (i % 2), raspa: 0.3 + 0.12 * fr + (ult ? 0.2 : 0), tremor: ult ? 0.04 : 0, vel: 12 });
+          t += d;
+        }
+        t += 0.09;
+      }
+      break;
+    }
+    case 'nanao': [0, 0.18, 0.36, 0.54].forEach((q, i) => { const ult = i === 3, f = [430, 395, 430, 470][i] * v(0.03); s.push({ t: 0.01 + q, d: ult ? 0.38 : 0.13, c: 'n', v: 'ã', v2: ult ? 'ô' : undefined, f0: f * 1.06, f1: ult ? f * 0.6 : f * 0.95, forca: ult ? 1 : 0.85, raspa: 0.35 }); }); t = 0.95; break;
     case 'hunf': s.push({ t, d: 0.1, c: 'h', v: 'm', f0: 300 * v(0.08), f1: 250, forca: 0.8, raspa: 0.3 }, { t: t + 0.1, d: 0.17, c: 'f', v: 'u', f0: 220, f1: 150, forca: 0.75, sopro: 0.85 }); t += 0.3; break;
     case 'suspiro': s.push({ t, d: 0.2, c: 'h', v: 'a', f0: 330 * v(0.08), f1: 370, forca: 0.45, sopro: 0.7 }, { t: t + 0.21, d: 0.95, c: 'h', v: 'a', v2: 'u', f0: 360 * v(0.06), f1: 120, forca: 0.65, sopro: 0.6 }); t += 1.2; break;
     case 'grito': {

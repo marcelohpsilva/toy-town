@@ -11,19 +11,14 @@ function face(aberta: boolean): THREE.CanvasTexture {
     x.strokeStyle = aberta ? '#1f9e64' : '#fff3e0'; x.lineWidth = 16; x.beginPath(); x.roundRect(22, 22, 548, 324, 34); x.stroke();
     x.fillStyle = aberta ? '#1f9e64' : '#fff7ea'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `104px 'Lilita One', 'Arial Rounded MT Bold', sans-serif`; x.fillText(aberta ? 'ABERTO' : 'FECHADO', 296, 112);
     x.save(); x.translate(296, 252);
-    if (aberta) {
-      // nariz vermelho e sorriso: pode chegar
-      x.fillStyle = '#e3202c'; x.beginPath(); x.arc(0, -14, 40, 0, TAU); x.fill(); x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.ellipse(-14, -30, 11, 8, -0.6, 0, TAU); x.fill();
-      x.strokeStyle = '#22304f'; x.lineWidth = 15; x.lineCap = 'round'; x.beginPath(); x.arc(0, -42, 104, 0.28 * Math.PI, 0.72 * Math.PI); x.stroke();
-      x.fillStyle = '#22304f'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 86, -34, 13, 20, 0, 0, TAU); x.fill(); }
-    } else {
-      // mão apontando, riscada
-      x.fillStyle = '#ffd9b8'; x.strokeStyle = '#22304f'; x.lineWidth = 9; x.lineJoin = 'round';
-      x.save(); x.rotate(-0.12); x.beginPath(); x.moveTo(-92, -20); x.lineTo(-6, -20); x.lineTo(68, -22); x.quadraticCurveTo(86, -20, 86, -6); x.quadraticCurveTo(86, 10, 68, 10); x.lineTo(16, 10); x.quadraticCurveTo(30, 28, 12, 34); x.quadraticCurveTo(20, 52, -4, 54); x.lineTo(-92, 48); x.closePath(); x.fill(); x.stroke(); x.restore();
-      x.strokeStyle = '#22304f'; x.lineWidth = 17; x.lineCap = 'round'; x.beginPath(); x.moveTo(-74, -56); x.lineTo(74, 60); x.moveTo(74, -56); x.lineTo(-74, 60); x.stroke();
-    }
+    // a mesma cara nos dois lados: de olho fechado não atende, de olho aberto pode chegar
+    const tinta = aberta ? '#22304f' : '#fff7ea';
+    x.fillStyle = aberta ? '#e3202c' : '#fff7ea'; x.beginPath(); x.arc(0, -14, 38, 0, TAU); x.fill(); x.fillStyle = aberta ? 'rgba(255,255,255,.85)' : 'rgba(226,59,59,.35)'; x.beginPath(); x.ellipse(-13, -29, 11, 8, -0.6, 0, TAU); x.fill();
+    x.strokeStyle = x.fillStyle = tinta; x.lineWidth = 15; x.lineCap = 'round';
+    x.beginPath(); if (aberta) x.arc(0, -42, 104, 0.28 * Math.PI, 0.72 * Math.PI); else x.arc(0, 134, 88, 1.3 * Math.PI, 1.7 * Math.PI); x.stroke();
+    for (const s of [-1, 1]) { x.beginPath(); if (aberta) { x.ellipse(s * 86, -34, 13, 20, 0, 0, TAU); x.fill(); } else { x.arc(s * 92, -44, 26, 0.12 * Math.PI, 0.88 * Math.PI); x.stroke(); } }
     x.restore();
-  });
+  }, true);
 }
 /** O prego fica na origem; a placa pende dele e gira em volta do eixo vertical. */
 export function aviso(): THREE.Group {
