@@ -163,22 +163,29 @@ export class Corda extends Gesto {
   }
   private escondido(x: Contexto, t: number): void {
     const { p, m } = x, k = limitar(this.v / FIM, 0, 1), g = this.mexe;
-    m[0] = { ...m[0], x: 0.15, y: 0.55, z: 0.14, rz: 0, dobra: 1 }; m[1] = { ...m[0], z: -0.14 };
-    p.alt = 0.02; p.tampa = 0; p.freio = 0.8;
+    p.alt = 0.02; p.freio = 0.8;
+    // de fora só se veem as luvas: ele segura a tampa por dentro, com os dedos na borda. Quem não tem mãos não segura nada
+    const FRESTA = 0.055;
+    m[0] = { ...maoNaBorda(1), x: 0.24, z: 0.47, rx: 1.6, rz: 0, dobra: 0.3 }; m[1] = { ...maoNaBorda(-1), z: -0.2, dobra: 0.3 };
     // cada nota aperta mais a mola: a caixa incha e treme
     const bate = Math.exp(-(this.agora - this.tNota) * 9);
     p.bRola = 0.016 * Math.sin(this.angulo * 2) * g + 0.03 * k * k * g * Math.sin(t * 52); p.bAperta = 1 + (0.03 + 0.05 * k) * bate; p.s1r = 0.42 * bate * (this.notas % 2); p.s2r = 0.42 * bate * (1 - (this.notas % 2));
-    p.tampa = 0.035 * k * k * g * Math.abs(Math.sin(t * 40));
+    p.tampa = FRESTA + 0.035 * k * k * g * Math.abs(Math.sin(t * 40));
+    // tamborila junto com a caixinha, uma luva por nota; perto do fim, aperta a tábua
+    const aperta = k * k * g; for (const i of [0, 1]) { const toca = bate * (this.notas % 2 === i ? 1 : 0); m[i].dobra = misturar(0.3 - 0.3 * toca, 0.75, aperta); m[i].abre = 0.25 + 0.3 * toca; m[i].y += 0.02 * toca; }
     if (this.espera >= 0) {
       const e = this.espera, olha = trilha(e, 1.5, 0, 1.6, -0.9, 2.0, -0.9, 2.1, 1); this.espiar(x, trilha(e, 1.25, 0, 1.42, 1), Math.max(0, olha)); if (olha < 0) p.olhoX = -olha * -1;
       // desistiu de entender: sobe para olhar o jogador de perto
       const s = suave((e - 2.6) / 0.4); p.alt += 0.42 * s; p.tampa = misturar(p.tampa, 0.8, s); fazerCara(p, CARAS.desconfiado, s); p.cabY = x.olhoY * misturar(0.3, 0.75, s); p.cabP = x.olhoP * 0.5 * s;
       return;
     }
-    if (this.escapa >= 0) { const f = this.escapa > 0 ? 1 : limitar(this.forca / 4, 0, 1); p.bAperta = 1 - 0.12 * f; p.bRola = 0.04 * f * Math.sin(t * 60); p.by = 0.03 * f * Math.abs(Math.sin(t * 33)); if (this.escapa > 0.72) { p.bAperta = 0.8; p.bRola = 0; p.by = 0; } return; }
+    if (this.escapa >= 0) { const f = this.escapa > 0 ? 1 : limitar(this.forca / 4, 0, 1); p.bAperta = 1 - 0.12 * f; p.bRola = 0.04 * f * Math.sin(t * 60); p.by = 0.03 * f * Math.abs(Math.sin(t * 33)); if (this.escapa > 0.72) { p.bAperta = 0.8; p.bRola = 0; p.by = 0; } for (const i of [0, 1]) m[i].dobra = misturar(m[i].dobra, 0.85, f); return; }
     if (this.espiando) this.espiar(x, suave((this.quieto - 1.5) / 0.16), suave((this.quieto - 1.8) / 0.12));
     // ninguém deu corda ainda: a manivela se oferece
-    if (this.v < 0.5 && this.quieto > 2.2) { const u = (this.quieto - 2.2) % 2.4; p.manivela += 0.42 * janela(u, 0.05, 0.5, 0.18) * (0.8 + 0.2 * Math.sin(u * 26)); p.s1r = 0.35 * (janela(u, 0.9, 0.95, 0.07) + janela(u, 1.2, 1.25, 0.07)); }
+    if (this.v < 0.5 && this.quieto > 2.2) { const u = (this.quieto - 2.2) % 2.4; p.manivela += 0.42 * janela(u, 0.05, 0.5, 0.18) * (0.8 + 0.2 * Math.sin(u * 26));
+      // a luva de cima da manivela aponta para ela
+      const mostra = janela(u, 0, 1.5, 0.2); m[0] = { ...m[0], y: m[0].y + 0.02 * mostra, z: 0.47 + 0.07 * mostra, rx: 1.6 + 0.75 * mostra, dobra: misturar(m[0].dobra, 1, mostra), aponta: mostra };
+      p.s1r = 0.35 * (janela(u, 0.9, 0.95, 0.07) + janela(u, 1.2, 1.25, 0.07)); }
   }
   private noSusto(x: Contexto): void {
     const { p } = x, u = this.tf;

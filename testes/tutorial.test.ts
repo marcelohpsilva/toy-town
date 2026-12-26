@@ -121,7 +121,8 @@ describe('tutorial', () => {
     const { cena, partida, abrir, roda } = montar(), solto = () => cena.elenco.trambolho.grupo.children.filter((o) => o.visible).length;
     emAndamento(partida); cena.entrar('parado', true);
     let n = 0; while (!cena.elenco.trambolho.grupo.children.every((o) => o.visible) && n++ < 200) roda(0.1);
-    expect(solto()).toBe(2);
+    // a chave, o saco e a lata em que ele mora
+    expect(solto()).toBe(3);
     abrir(0); roda(0.2);
     expect(solto()).toBe(0);
   });

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fazer } from '../../bonecos/boneco';
 import { aberto, encarar, levar, mao } from '../../bonecos/palhaco/gestos';
-import { DURACAO_PALHACO, Palhaco, type AnimPalhaco, type Contexto } from '../../bonecos/palhaco/modelo';
+import { DURACAO_PALHACO, Palhaco, maoNaBorda, type AnimPalhaco, type Contexto } from '../../bonecos/palhaco/modelo';
 import { CARAS, fazerCara } from '../../bonecos/palhaco/rosto';
 import { DURACAO_ROBO, Robo, type AnimRobo, type CtxRobo } from '../../bonecos/robo/modelo';
 import { CARAS_ROBO } from '../../bonecos/robo/rosto';
@@ -265,7 +265,7 @@ export class Elenco {
 
   // ---------- quadro a quadro ----------
   avancar(dt: number, t: number, anim: Anim): void {
-    const livre = anim === 'parado';
+    const livre = anim === 'parado'; this.trambolho.cuidarDaCasa(dt);
     if (livre) {
       this.passear(dt);
       if ((this.proximaFala -= dt) < 0) { this.proximaFala = 3.5 + 5 * Math.random(); const l = this.gente.filter((a) => this.noLar(a)); if (l.length) { const a = sorte(l); this.dizer(a, sorte(SOZINHO[a.tipo]), 0.3); } }
@@ -310,7 +310,9 @@ export class Elenco {
     if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
     else if (b instanceof Urso) b.atualizar(dt, { ...e, anim: atual as AnimUrso, vez: a.vez, ajuste: (x) => this.poseUrso(a, x, q, t) });
     else b.atualizar(dt, { ...e, anim: atual as AnimPalhaco, ajuste: (x) => this.posePalhaco(a, x, q, t) });
-    b.raiz.position.y += y + chao; if (tomba) b.raiz.rotation.z -= tomba;
+    b.raiz.position.y += y + chao;
+    // a cambalhota é deste quadro só: quem põe o boneco em pé é esta linha, em todos os outros
+    b.raiz.rotation.x = 0; b.raiz.rotation.z = -tomba;
     if (quebrado === 'descosturado' && !a.voo) b instanceof Urso && b.vazar(dt, 0.5, (r) => { b.raiz.localToWorld(P.set(0.5, 0.75, 0.1 * (r - 0.5))); this.m.sopros.soltar('algodao', P, D.set(0.2 * (r - 0.5), 0.6, 1), 0.7); });
     this.levarMala(a, passo ? Math.abs(Math.sin((passo.n + passo.u) * Math.PI)) : 0, !!passo);
     this.mostrarBalao(a, dt);
@@ -381,7 +383,8 @@ export class Elenco {
       if (fala) m[0] = levar(m[0], mao({ x: 0.36, y: 0.5 + 0.16 * Math.sin(c * 8), z: 0.72, rx: 1, rz: -0.3, abre: 0.9 }), 1);
     } else if (e === 'frouxo') { fazerCara(p, CARAS.semgraca, 0.9); p.cabY = 0.45 * Math.sin(c * 2.9); p.cabT = 0.36 * Math.sin(c * 2.2 + 0.5); p.cabP = 0.12 * Math.sin(c * 4.1); p.olhoX = Math.sin(c * 5.2); p.olhoY = Math.cos(c * 5.2); }
     else if (e === 'sujo') { fazerCara(p, CARAS.bravo, 0.7); encarar(x, 0.8); }
-    else if (e && e !== 'emperrado') { fazerCara(p, CARAS.cansado, 0.9); p.cabP = -0.2; p.alt -= 0.12; }
+    else if (e === 'emperrado') { p.tampa = Math.max(p.tampa, 0.055); for (const i of [0, 1]) m[i] = { ...maoNaBorda(i ? -1 : 1), dobra: 0.3, y: maoNaBorda(1).y + 0.03 * Math.max(0, Math.sin(c * 9 + i * 1.6)) * janela(c % 3.5, 2, 2.8, 0.1) }; }
+    else if (e) { fazerCara(p, CARAS.cansado, 0.9); p.cabP = -0.2; p.alt -= 0.12; }
     if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazerCara(p, q.voa ? CARAS.panico : CARAS.feliz, k); for (const i of [0, 1]) m[i] = levar(m[i], aberto(i ? -1 : 1, 0.95, 0.62), k); }
     if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazerCara(p, CARAS.susto, q.olha * 0.8); }
     p.bAperta *= q.amassa;

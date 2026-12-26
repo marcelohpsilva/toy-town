@@ -174,7 +174,7 @@ export function sapato(lado: number, brilho: Brilho): THREE.Group {
   // a sola de baixo fica reta no chão
   const p = couro.getAttribute('position');
   for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.045) p.setY(i, 0.045);
-  const c = new Cola().por(couro, (x) => (x > 0.4 ? '#ffffff' : CORES.verde));
+  const c = new Cola().por(couro, (x) => (x > 0.47 ? '#ffffff' : x < 0.4 ? CORES.verde : `#${new THREE.Color(CORES.verde).lerp(new THREE.Color('#ffffff'), (x - 0.4) / 0.07).getHexString()}`));
   const contorno = new THREE.Shape(), pts: THREE.Vector2[] = [];
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * TAU, x = Math.cos(a), z = Math.sin(a), larg = 0.118 + 0.05 * Math.max(0, x);

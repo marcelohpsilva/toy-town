@@ -1,5 +1,6 @@
 // Parafusar: o palhaço tem um parafuso frouxo na testa. Cada volta do dedo põe um pouco de juízo no lugar; voltas demais tiram tudo.
 import * as THREE from 'three';
+import { aberto, levar, mao } from '../../../bonecos/palhaco/gestos';
 import type { Contexto } from '../../../bonecos/palhaco/modelo';
 import { CARAS, fazerCara } from '../../../bonecos/palhaco/rosto';
 import { TAU, aproximar, limitar, misturar, suave, trilha } from '../../../nucleo/matematica';
@@ -163,6 +164,11 @@ export class Parafusar extends Gesto {
     // com o dedo no parafuso, ele acompanha a própria testa
     const m = suave(this.mexe * 1.6) * (this.fase === 'voou' ? 0 : 1);
     p.vesgo = misturar(p.vesgo, 0.62, m); p.olhoX = misturar(p.olhoX, 0.2 * Math.cos(this.angulo), m); p.olhoY = misturar(p.olhoY, 0.95, m); p.sobE = misturar(p.sobE, 0.6, m); p.sobD = misturar(p.sobD, 0.6, m); p.cabT += 0.06 * m * Math.sin(this.angulo);
+    // as luvas ficam no quadro: zonzas quando falta juízo, na cara enquanto o parafuso entra, abertas quando ele está justo
+    for (const i of [0, 1]) {
+      const l = i ? -1 : 1, solta = aberto(l, 0.34 + 0.09 * L * Math.sin(t * 2.6 + i * 2.1), 0.5 + 0.04 * L * Math.sin(t * 1.9 + i));
+      x.m[i] = levar(solta, mao({ esp: 'cabeca', x: 0.24, y: -0.24, z: l * 0.43, rx: -l * 0.3, rz: -0.2, dobra: 0.25, abre: 0.6 }), Math.max(m, A));
+    }
     if (this.fase === 'justo' && A < 0.05) {
       const ok = 1 - m;
       fazerCara(p, CARAS.susto, (1 - suave((tf - 0.22) / 0.15)) * ok); fazerCara(p, tf < 2.4 ? CARAS.feliz : CARAS.orgulhoso, suave((tf - 0.3) / 0.2) * ok);
