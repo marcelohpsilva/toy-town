@@ -10,7 +10,10 @@ import { Roupa, type Corpo } from '../bonecos/roupas';
 import { Figura } from '../bonecos/novos/figura';
 import { ehNovo, type TipoNovo } from '../bonecos/novos/partes';
 import type { Tipo } from '../regras/conteudo';
+import type { Endereco } from '../regras/cidade';
 import type { Moeda } from '../regras/precos';
+import { RETRATO } from '../nucleo/retratos';
+import { RETRATOS } from './teatro/coisas';
 import { TAU } from '../nucleo/matematica';
 import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha, Partida } from '../partida';
@@ -77,6 +80,7 @@ export class Mundo {
   abrirFicha: (f: Ficha | null) => void = () => {};
   recado: (texto: string, figura?: NomeDaFigura) => void = () => {};
   pedirOficina: (servico: number | 'corda') => void = () => {};
+  entrarNaCasa: (onde: Endereco) => void = () => {};
   /** Onde fica cada contador na tela, em pixels, e quanto ainda voa até ele. */
   readonly contadores: Record<Moeda, { x: number; y: number }> = { sucata: { x: 30, y: 60 }, bolinhas: { x: 30, y: 85 } };
   readonly aCaminho: Record<Moeda, number> = { sucata: 0, bolinhas: 0 };
@@ -118,6 +122,7 @@ export class Mundo {
     palco.aoArrastar = (x, y) => this.atual?.arrastar(x, y);
     palco.aoSoltar = (x, y) => this.atual?.soltar(x, y);
     palco.aoGirar = (r) => { const m = this.paciencia.girou(r / TAU); if (m) this.reclamar(m); };
+    for (const t of Object.keys(RETRATO) as Tipo[]) { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')?.drawImage(i, 0, 0); RETRATOS[t] = c; }; i.src = RETRATO[t]; }
     this.escolher('palhaco', 'parado');
   }
 

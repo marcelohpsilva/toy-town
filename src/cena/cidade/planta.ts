@@ -43,7 +43,9 @@ export const LOTE = { tras: 0.6, frente: 0.62, perto: 0.32, longe: 1.8 } as cons
 export const TRAVESSAS = [0.66, -0.84] as const;
 
 /** Aba da frente, dobrada para fora: é onde quem veio quebrado espera a vez. */
-export const FILA: readonly Ponto[] = [{ x: 0.6, z: 2.5 }, { x: 1.12, z: 2.54 }, { x: 1.64, z: 2.5 }];
+export const FILA: readonly Ponto[] = [{ x: 0.72, z: 2.8 }, { x: 1.18, z: 2.84 }, { x: 1.64, z: 2.8 }];
+/** A oficina fica atrás da fila, encostada na parede da caixa. */
+export const OFICINA_EM = { x: 1.18, y: 0.05, z: 2.46 };
 /** Quem espera casa e não acha lote vago fica na calçada com um cartaz, longe o bastante da fila para não tapar quem espera conserto. */
 export const CALCADA_DE_ESPERA: readonly Ponto[] = [{ x: 0.62, z: 3.38 }, { x: 1.14, z: 3.42 }, { x: 1.66, z: 3.38 }];
 export const RAMPA = { z: 2.92 };

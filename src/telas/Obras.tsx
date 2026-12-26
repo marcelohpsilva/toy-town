@@ -1,7 +1,7 @@
 // As fichas da cidade que cresce: construir, melhorar, reformar, abrir uma aba do papelão, abrir o portão e o que há no cofre.
 import { useEffect } from 'react';
 import type { Jogo } from '../jogo';
-import { cacamba, doNivel, escavaPorHora, lotesLivres, marteladas, moradorDe, nivelMaximo, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, predios, rendaDoNivel, rendaPorHora, terraDeSucata, type Cidade, type Endereco, type Preco, type Predio } from '../regras/cidade';
+import { cacamba, doNivel, escavaPorHora, lotesLivres, marteladas, moradorDe, nivelMaximo, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, predios, rendaDoNivel, rendaPorHora, saldo, terraDeSucata, type Cidade, type Endereco, type Preco, type Predio } from '../regras/cidade';
 import { CASAS, NOME_DA_AREA, PREDIOS, type ModeloDeCasa } from '../regras/conteudo';
 import { sugestao } from '../regras/guia';
 import { noLimite, podeAbrirAba, precoDaMelhoria, prefeituraPronta } from '../regras/obras';
@@ -13,8 +13,8 @@ type Props = { jogo: Jogo; c: Cidade };
 const mesmo = (a: Endereco, b: Endereco | null) => a.area === b?.area && a.lote === b.lote;
 /** "Lote 3" na caixa; fora dela, o lugar vem junto. */
 export const nomeDoLote = ({ area, lote }: Endereco): string => (area === 'caixa' ? `Lote ${lote + 1}` : `${NOME_DA_AREA[area]}, lote ${lote + 1}`);
-const falta = (c: Cidade, p: Preco): number => Math.max(0, Math.ceil(p.quanto - c[p.moeda]));
-const DE_ONDE = { sucata: 'Cate na grama, cave o monte ou esvazie as mineradoras.', bolinhas: 'Elas vêm do aluguel. Toque nas casas para recolher.' };
+const falta = (c: Cidade, p: Preco): number => Math.max(0, Math.ceil(p.quanto - saldo(c, p.moeda)));
+const DE_ONDE = { sucata: 'Cate na grama, cave o monte ou esvazie as mineradoras.', bolinhas: 'Elas vêm do imposto. Toque nas casas para recolher.' };
 const Falta = ({ c, preco }: { c: Cidade; preco: Preco }) => { const n = falta(c, preco); return n > 0 ? <p className="falta">{n === 1 ? 'Falta' : 'Faltam'} {quantia(n, preco.moeda)}. <span>{DE_ONDE[preco.moeda]}</span></p> : null; };
 
 /** Título com setas para passear entre lugares parecidos. */
@@ -34,7 +34,7 @@ export function Construir({ jogo, c, onde }: Props & { onde: Endereco | null }) 
   // a câmera mostra o lote que está em discussão
   useEffect(() => { if (em && !mesmo(em, onde)) jogo.abrirFicha({ tipo: 'construir', onde: em }); }, [em, onde, jogo]);
   if (!em) return <><h2>Não cabe mais nada</h2><p>Os lotes acabaram. A cidade cresce quando você abre terreno novo.</p></>;
-  const setas = <ComSetas jogo={jogo} lista={livres} atual={livres.indexOf(em)} titulo={`Lote ${em.lote + 1}`} abaixo={NOME_DA_AREA[em.area]} ir={(x) => jogo.abrirFicha({ tipo: 'construir', onde: x })} />, espera = quem && <p>{quem.nome} está na calçada, de mala pronta.</p>;
+  const setas = <ComSetas jogo={jogo} lista={livres} atual={livres.indexOf(em)} titulo={`Lote ${em.lote + 1}`} abaixo={NOME_DA_AREA[em.area]} ir={(x) => jogo.abrirFicha({ tipo: 'construir', onde: x })} />, espera = quem && <p>{quem.nome} está no banco, de mala pronta.</p>;
   if (!terraDeSucata(em.area)) {
     const preco = precoDeConstruir('casa', em.area);
     return (
@@ -88,7 +88,7 @@ export function DoPredio({ jogo, c, onde }: Props & { onde: Endereco }) {
       <div className="quem"><span className="cara"><Figura nome={p.tipo === 'casa' ? p.modelo : p.tipo} tam={42} /></span><span><h2>{titulo}</h2><small>{nomeDoLote(onde)}, nível {p.nivel}{p.nivel < maximo && ` de ${maximo}`}</small></span></div>
       {p.quebrado ? <p><b>Em pedaços, trabalha pela metade.</b> Toque na construção: {marteladas(p)} marteladas e {numero(remendo.quanto)} de sucata resolvem.</p> : <p className="mania">{frase}</p>}
       <dl>
-        {(p.tipo === 'barraco' || p.tipo === 'casa') && <><dt>Morador</dt><dd>{dono ? <button className="elo" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'morador', id: dono.id }); }}>{dono.nome}</button> : 'vazio'}</dd><dt>Aluguel</dt><dd>{dono ? rende(onde.area, p, p.nivel) : 'só com morador'}</dd></>}
+        {(p.tipo === 'barraco' || p.tipo === 'casa') && <><dt>Morador</dt><dd>{dono ? <button className="elo" onClick={() => jogo.entrarNaCasa(onde)}>{dono.nome}</button> : 'vazio'}</dd><dt>Imposto recomendado</dt><dd>{dono ? rende(onde.area, p, p.nivel) : 'só com morador'}</dd></>}
         {p.tipo === 'mineradora' && <><dt>Cava</dt><dd>{rende(onde.area, p, p.nivel)}</dd><dt>Com o jogo fechado</dt><dd>{ritmo(escavaPorHora(p.nivel, false))} por hora, até {numero(cacamba(p.nivel))}</dd></>}
         {p.tipo === 'torre' && <><dt>Sucata que avista</dt><dd>{rende(onde.area, p, p.nivel)}</dd><dt>Perigos</dt><dd>nenhum por enquanto</dd></>}
         {p.tipo === 'quartel' && <><dt>Tropa</dt><dd>{rende(onde.area, p, p.nivel)}</dd><dt>Trazem, com o jogo aberto</dt><dd>{ritmo((soldados({ ...p, quebrado: false }) * QUARTEL.traz * MINUTO) / QUARTEL.volta)} por minuto</dd></>}
@@ -121,7 +121,7 @@ export function DaAba({ jogo, c, area }: Props & { area: AreaId }) {
 export function DoPortao({ jogo, c }: Props) {
   const nivel = c.prefeitura + 1, preco = precoDaPrefeitura(nivel), alvo = PREFEITURA[c.prefeitura];
   if (!preco || !alvo) return <><h2>Prefeitura no topo</h2><p>Não há mais para onde subir.</p></>;
-  const pronta = prefeituraPronta(c), n = c[preco.moeda], area = alvo.abre, nome = area ? NOME_DA_AREA[area] : `Prefeitura ${nivel}`;
+  const pronta = prefeituraPronta(c), n = saldo(c, preco.moeda), area = alvo.abre, nome = area ? NOME_DA_AREA[area] : `Prefeitura ${nivel}`;
   return (
     <>
       <div className="quem"><span className="cara"><Figura nome="portao" tam={40} /></span><span><h2>{nome}</h2><small>Prefeitura {nivel}{area && `, mais ${AREAS[area].lotes} lotes`}</small></span></div>
@@ -142,9 +142,9 @@ export function Cofre({ jogo, c }: Props) {
       <h2>No cofre</h2>
       <ul className="fila">
         <li><span className="cara"><Figura nome="sucata" tam={36} /></span><span><b>{numero(jogo.sucata)} de sucata</b><small>Constrói, melhora e conserta. {cava ? `As mineradoras cavam ${ritmo(cava)} por hora; o resto é com o seu dedo.` : 'Está na grama, no monte e nos brinquedos que você conserta.'}</small></span></li>
-        <li><span className="cara"><Figura nome="gude" tam={36} /></span><span><b>{quantia(jogo.bolinhas, 'bolinhas')}</b><small>{renda ? `O aluguel rende ${ritmo(renda)} por hora. ` : 'Vêm do aluguel dos moradores. '}Reforma barraco, compra ferramenta e sustenta a varanda.</small></span></li>
+        <li><span className="cara"><Figura nome="gude" tam={36} /></span><span><b>{quantia(jogo.bolinhas, 'bolinhas')}</b><small>{renda ? `O imposto rende ${ritmo(renda)} por hora. ` : 'Vêm do imposto dos moradores. '}Reforma barraco, compra ferramenta e sustenta a varanda.</small></span></li>
       </ul>
-      <p className="miudo">Uma não vira a outra: sucata é trabalho, bolinha é aluguel.</p>
+      <p className="miudo">Uma não vira a outra: sucata é trabalho, bolinha é imposto.</p>
     </>
   );
 }

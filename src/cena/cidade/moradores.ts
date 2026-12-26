@@ -15,7 +15,7 @@ import { DURACAO_URSO, Urso, type AnimUrso, type CtxUrso } from '../../bonecos/u
 import { CARAS_URSO } from '../../bonecos/urso/rosto';
 import { TAU, aproximar, janela, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
 import { grupo } from '../../nucleo/pecas';
-import { lotesLivres, moradias, moradorDe, type Boneco, type Cidade } from '../../regras/cidade';
+import { moradias, moradorDe, type Boneco, type Cidade } from '../../regras/cidade';
 import { ESTRAGOS, TIPOS, type Estrago, type Tipo } from '../../regras/conteudo';
 import { faltaConsertar } from '../../regras/oficina';
 import { planejarFala } from '../../som/fala';
@@ -29,6 +29,7 @@ import { Caminhada, Rota, andarNovo, andarPalhaco, andarRobo, andarUrso, type Po
 import { Balao } from './baloes';
 import { VOLTA, jeito, proseia } from './jeitos';
 import { cartazDeCasa, mala } from './mala';
+import { BANCO_ALTO } from './oficina';
 import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, VAGA, caminho, chaoEm, indice, noLote } from './planta';
 import { Trambolho } from './trambolho';
 
@@ -42,7 +43,7 @@ const DURA = deTodos<Record<string, number>>((t) => (ehNovo(t) ? { jeito: VOLTA[
 const TOQUE = deTodos<[NomeSom, readonly NomeSom[]]>((t) => so<[NomeSom, readonly NomeSom[]]>(t, { robo: ['lata', ['bipSusto', 'bipDuvida', 'bipOi', 'bipDesculpa']], urso: ['fuic', ['urRisada', 'urHum', 'urUe', 'urAcordou']], palhaco: ['boing', ['opa', 'ai', 'risadinha', 'ue', 'risada']] }, [ENCOSTA[t], [...VOZES[t].susto, ...VOZES[t].oi, ...VOZES[t].feliz]]));
 
 export type Papel = 'mora' | 'fila' | 'espera' | 'maquina' | 'sai';
-/** `vaga` é o número do lote para quem mora ou espera casa, e o da fila para os outros. Negativa: espera na calçada, por falta de lote. */
+/** `vaga` é o número do lote para quem mora e o da fila para os outros. Negativa: o lugar no banco da oficina. */
 interface Destino { papel: Papel; vaga: number; quem: Boneco; estragos: Estrago[]; servico: number | null }
 export interface Ator {
   tipo: Tipo; b: Corpo; roupa: Roupa; quem: Boneco; papel: Papel; vaga: number; estragos: Estrago[]; servico: number | null;
@@ -105,11 +106,14 @@ export class Elenco {
   }
 
   // ---------- quem deve estar onde ----------
+  /** Há casa vazia na cidade? Sem nenhuma, quem espera ergue um cartaz. */
+  private haCasa = false;
   /** Compara a cidade das regras com quem está em cena. `ja` põe todos no lugar sem caminhada; `de` é de onde os novos saltam. */
   sincronizar(c: Cidade, ja = false, de?: THREE.Vector3): void {
-    const querem = new Map<number, Destino>(), vagos = lotesLivres(c).map(indice);
+    const querem = new Map<number, Destino>();
+    this.haCasa = moradias(c).some((x) => x.predio.morador === null);
     c.oficina.filter((s) => s.origem !== 'maquina').forEach((s, i) => querem.set(s.quem.id, { papel: 'fila', vaga: i, quem: s.quem, estragos: faltaConsertar(s), servico: s.id }));
-    c.esperando.forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: vagos[i] ?? -1 - i, quem: b, estragos: [], servico: null }));
+    c.esperando.forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: -1 - i, quem: b, estragos: [], servico: null }));
     for (const x of moradias(c)) { const m = moradorDe(c, x.predio); if (m && !querem.has(m.id)) querem.set(m.id, { papel: 'mora', vaga: indice(x), quem: m, estragos: [], servico: null }); }
     const mq = c.maquina, sm = mq && c.oficina.find((s) => s.origem === 'maquina');
     if (mq) querem.set(mq.quem.id, { papel: 'maquina', vaga: 0, quem: mq.quem, estragos: sm ? faltaConsertar(sm) : [], servico: sm?.id ?? null });
@@ -149,6 +153,7 @@ export class Elenco {
   private mudar(a: Ator, d: Destino, ja: boolean): void {
     const andou = a.papel !== d.papel || a.vaga !== d.vaga, antes = a.estragos.join();
     Object.assign(a, d);
+    if (a.papel === 'espera') this.arrumar(a);
     if (antes !== d.estragos.join() || ja) this.vestir(a);
     if (!andou && !ja) return;
     const l = this.lugar(a.papel, a.vaga);
@@ -163,7 +168,7 @@ export class Elenco {
     const leva = a.papel === 'espera' || (a.papel === 'mora' && !!a.mala);
     if (leva && !a.mala) { a.mala = mala(a.quem.id); this.grupo.add(a.mala); }
     // sem lote vago, o pedido vai no cartaz, que brota da mala quando ele chega
-    const pede = a.papel === 'espera' && a.vaga < 0;
+    const pede = a.papel === 'espera' && !this.haCasa;
     if (a.mala && pede !== a.mala.children.length > 0) { if (pede) { const x = cartazDeCasa(); x.scale.setScalar(0.001); a.mala.add(x); } else a.mala.clear(); }
     if (!leva) this.largarMala(a);
   }
@@ -281,7 +286,7 @@ export class Elenco {
   private mover(a: Ator, dt: number, t: number, anim: Anim): void {
     const { b, tipo } = a, camera = this.m.palco.camera.position, coro = anim === 'coro', tonto = anim === 'tonto';
     let y = 0, chao = chaoEm(a), tomba = 0, passo: Caminhada['passo'] | null = null;
-    a.estreia += dt; a.roupa.avancar(dt);
+    a.estreia += dt; a.roupa.avancar(dt); if (a.papel === 'espera' && !a.anda && !a.voo) chao += BANCO_ALTO;
     if (a.papel === 'maquina' && !a.voo) { this.trambolho.mover(a, dt, anim); this.mostrarBalao(a, dt); return; }
     // no ar, saindo do monte
     if (a.voo) {
@@ -338,7 +343,7 @@ export class Elenco {
   /** Quando um balão deve pular para chamar o dedo: a cena decide. */
   chama: (a: Ator) => number = () => 0;
   private mostrarBalao(a: Ator, dt: number): void {
-    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' && a.vaga >= 0 ? 'casa' : null;
+    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' && this.haCasa ? 'casa' : null;
     a.balao.mostrar(this.m.anim === 'coro' ? null : qual, this.chama(a) > 0 ? '#ffd23c' : '#fff8e7');
     a.balao.avancar(dt, a.x, chaoEm(a) + 0.05 + ALTURA[a.tipo] * a.b.escala * (e === 'desmontado' ? 0.62 : e === 'emperrado' ? 0.55 : 1), a.z, this.chama(a));
   }

@@ -5,6 +5,7 @@ import type { Anim, Tela } from '../cena/mundo';
 import type { Aba, Estado, Jogo, Morador } from '../jogo';
 import { semComeco } from '../regras/cidade';
 import { Motor } from '../som/motor';
+import { BaseDaCasa, CofreDaCasa, TopoDaCasa } from './Casa';
 import { BaseDaCidade, Recado, TopoDaCidade } from './Cidade';
 import { PapelAberto } from './Fichas';
 import { Figura } from './Figura';
@@ -12,7 +13,6 @@ import { IconeSnow, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons
 import { MesaDeSons } from './MesaDeSons';
 import { BaseDaOficina, Potes, TopoDaOficina } from './Oficina';
 import { Chave, Fps, PainelDeDesempenho, PainelDeSom, Placar } from './Paineis';
-import { falaDaMeta } from './Tutorial';
 
 const ABAS: [Aba, string, () => React.JSX.Element][] = [
   ['snow', 'Snow', IconeSnow], ['palhaco', 'Palhaço', IconePalhaco], ['robo', 'Robô', IconeRobo], ['urso', 'Urso', IconeUrso],
@@ -130,11 +130,11 @@ function Dica({ jogo }: { jogo: Jogo }) {
 
 function NaCidade({ jogo }: { jogo: Jogo }) {
   const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0, true), { ficha } = jogo.estado, c = jogo.partida.cidade;
-  // o tutorial apresenta o topo aos poucos: nada, depois os contadores, e a meta só no fim
-  const aula = ficha?.tipo === 'tutorial', meta = aula && falaDaMeta(ficha.passo), conta = aula && !meta && ficha.passo > 0, guardado = !meta && !conta && (aula || (!!c && semComeco(c)));
+  // no tutorial os contadores só chegam junto com a sucata
+  const aula = ficha?.tipo === 'tutorial', conta = aula && ficha.passo > 0, guardado = !conta && (aula || (!!c && semComeco(c)));
   return (
     <>
-      <div className={`topo cidade${guardado ? ' guardado' : meta ? ' meta-nova' : conta ? ' so-contador' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} /></div>
+      <div className={`topo cidade${guardado ? ' guardado' : conta ? ' so-contador' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} /></div>
       <div className="base cidade lugar-cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
       <PapelAberto jogo={jogo} />
     </>
@@ -152,13 +152,24 @@ function NaOficina({ jogo }: { jogo: Jogo }) {
   );
 }
 
+function NaCasa({ jogo }: { jogo: Jogo }) {
+  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado;
+  return (
+    <>
+      <div className="topo cidade casa" ref={topo}><TopoDaCasa jogo={jogo} /><CofreDaCasa jogo={jogo} /></div>
+      <div className="base cidade casa" ref={base} hidden={!!ficha}><BaseDaCasa jogo={jogo} /></div>
+      <PapelAberto jogo={jogo} />
+    </>
+  );
+}
+
 export function App({ jogo }: { jogo: Jogo }) {
   const e = useSyncExternalStore(jogo.ouvir, () => jogo.estado), jogando = e.fase === 'jogo';
   useEffect(() => { document.body.classList.toggle('jogando', jogando); }, [jogando]);
   if (!jogando) return <Entrada jogo={jogo} />;
   return (
     <>
-      {e.lugar === 'bastidores' ? <Bastidores jogo={jogo} /> : e.tela === 'cidade' ? <NaCidade jogo={jogo} /> : e.tela === 'oficina' ? <NaOficina jogo={jogo} /> : null}
+      {e.lugar === 'bastidores' ? <Bastidores jogo={jogo} /> : e.tela === 'cidade' ? <NaCidade jogo={jogo} /> : e.tela === 'oficina' ? <NaOficina jogo={jogo} /> : e.tela === 'casa' ? <NaCasa jogo={jogo} /> : null}
       <Recado jogo={jogo} />
       <div className={e.cortina ? 'cortina fechada' : 'cortina'} aria-hidden="true"><i /><i /></div>
     </>

@@ -1,5 +1,6 @@
 // Liga tudo: partida, cena, sons, oficina de fabricação e gravação. A interface em React só conversa com esta classe.
 import { CenaAdivinha } from './cena/cenas/adivinha';
+import type { CenaCasa } from './cena/cenas/casa';
 import type { CenaCidade } from './cena/cenas/cidade';
 import { CenaDeGestos } from './cena/cenas/consertos/base';
 import type { CenaMultidao } from './cena/cenas/multidao';
@@ -10,9 +11,10 @@ import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
 import { Partida, type Acontecimento, type Ficha } from './partida';
-import { saldo, type Cidade, type Endereco } from './regras/cidade';
-import type { FerramentaId, ModeloDeCasa } from './regras/conteudo';
+import { lotesLivres, saldo, type Cidade, type Endereco } from './regras/cidade';
+import { MISSOES, type ComodoId, type FerramentaId, type Material, type ModeloDeCasa, type Tipo } from './regras/conteudo';
 import { proximoPasso, type Passo } from './regras/guia';
+import type { Passagem } from './regras/tempo';
 import { MINUTO, type AreaId, type Moeda, type PredioId } from './regras/precos';
 import { escreverBackup, lerBackup, type Copia, type Salvo } from './regras/salvo';
 import { Encomendas } from './som/encomendas';
@@ -83,11 +85,13 @@ export class Jogo {
     this.mundo.abrirFicha = (f) => this.abrirFicha(f);
     this.mundo.recado = (texto, figura) => this.recado(texto, figura);
     this.mundo.pedirOficina = (s) => this.pedirOficina(s);
+    this.mundo.entrarNaCasa = (o) => this.entrarNaCasa(o);
     this.mundo.aoNotar = () => this.avisar();
     this.partida.aoMudar = () => this.guarda.gravar(this.partida.salvo);
     this.partida.ouvir((a) => {
       if (a.que === 'recolheu') this.partida.marcar(a.veio.moeda === 'sucata' ? 'esvaziou' : 'recolheu'); else if (a.que === 'corda' || a.que === 'catou' || a.que === 'remendou') this.partida.marcar(a.que);
-      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length) this.avisar();
+      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length || a.passagem.cartas.length || a.passagem.missoes.length) this.avisar();
+      if (a.que === 'passou') this.noticiar(a.passagem);
     });
     this.partida.ouvir((a) => this.naOficina(a));
     this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
@@ -230,6 +234,11 @@ export class Jogo {
     if (this.segundos % 120 === 0) this.guarda.gravar(this.partida.salvo);
   }
   private sair(): void { if (!this.partida.cidade) return; this.partida.passar(); this.guarda.gravar(this.partida.salvo); this.guarda.gravarJa(true); }
+  /** O que passou e merece uma palavra, esteja o jogador onde estiver. */
+  private noticiar(p: Passagem): void {
+    const id = p.missoes[0];
+    if (id && this.estado?.fase === 'jogo') { this.motor.tocar('tada', { vol: 0.7 }); this.recado(`Missão cumprida: ${MISSOES[id].nome}. Ganhou figurinha.`, 'missoes'); }
+  }
   /** Longe da cidade, os avisos dela também chegam. Se o serviço sumiu, não há o que fazer na bancada. */
   private naOficina(a: Acontecimento): void {
     if (this.estado?.lugar !== 'oficina') return;
@@ -243,9 +252,47 @@ export class Jogo {
   }
   abrirFicha(f: Ficha | null): void {
     if (f === this.estado.ficha) return;
+    if (f?.tipo === 'carta') this.partida.ler(f.id);
     if (f?.tipo === 'cidades') this.fotografar();
     this.mudar({ ficha: f });
     if (this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade') this.cidadeEmCena.mostrarFicha(f);
+  }
+  // ---------- a casa por dentro ----------
+  get casaEmCena(): CenaCasa { return this.mundo.cena('casa') as CenaCasa; }
+  private entrando = false;
+  /** Da rua até a porta, e da porta para dentro. */
+  entrarNaCasa(onde: Endereco): void {
+    if (this.entrando || this.estado.cortina || this.estado.fase !== 'jogo' || !this.partida.cidade) return;
+    const casa = this.casaEmCena, o = { area: onde.area, lote: onde.lote }, dentro = () => { this.entrando = false; this.fecharCortina(() => { casa.preparar(o); if (!casa.vale) { this.voltarParaMesa(); return; } this.partida.marcar('entrou'); this.mudar({ lugar: 'casa' }); this.mundo.escolher('casa', 'parado'); }); };
+    casa.preparar(o); casa.aoTocarComodo = (k) => { if (k) this.tocarNoComodo(k); else this.olharComodo(null); };
+    if (!casa.vale) { this.abrirFicha({ tipo: 'predio', onde: o }); return; }
+    if (this.mundo.tela !== 'cidade') { dentro(); return; }
+    this.entrando = true; this.abrirFicha(null); this.cidadeEmCena.irAPorta(o); this.motor.tocar('portinha', { vol: 0.8 });
+    setTimeout(dentro, 420);
+  }
+  /** O caminho de volta: a câmera começa na porta e recua até a cidade. */
+  sairDaCasa(ficha: Ficha | null = null): void {
+    const o = this.casaEmCena.onde;
+    this.fecharCortina(() => { const c = this.cidadeEmCena; c.irAPorta(o); this.voltarParaMesa(); this.motor.tocar('portinha', { vol: 0.6 }); this.motor.musica(this.mundo.comMusica); setTimeout(() => { c.irAPorta(null); if (ficha) this.abrirFicha(ficha); }, 260); });
+  }
+  olharComodo(k: ComodoId | null): void { this.casaEmCena.olhar(k); this.avisar(); }
+  /** Cômodo quebrado se conserta com um toque. Inteiro, o toque mostra o que dá para fazer nele. */
+  tocarNoComodo(k: ComodoId): void {
+    const casa = this.casaEmCena, o = casa.onde, q = casa.predio?.comodos[k];
+    if (!o || !q) return;
+    if (q.quebrou === null) { this.motor.tocar('clique'); this.olharComodo(casa.foco === k ? null : k); return; }
+    casa.olhar(k);
+    if (this.partida.consertarComodo(o, k)) this.partida.marcar('comodo'); else this.motor.tocar('semBolinhas');
+    this.avisar();
+  }
+  reformarComodo(k: ComodoId): void { const o = this.casaEmCena.onde; if (o && this.partida.reformarComodo(o, k)) this.partida.marcar('reformou'); }
+  /** O imposto muda, e a cara do morador muda junto. Devolve o valor que ficou. */
+  mudarImposto(id: number, quanto: number): number | null {
+    const antes = this.casaEmCena.morador?.imposto ?? 1, n = this.partida.cobrar(id, quanto);
+    if (n === null) return null;
+    this.motor.tocar(Math.abs(n - antes) < 1e-6 ? 'semBolinhas' : 'gude', { vol: 0.6, tom: Math.round(10 * n) - 8 });
+    if (Math.abs(n - antes) > 1e-6) { this.casaEmCena.sentir(antes - n); this.partida.marcar('imposto'); }
+    return n;
   }
   // ---------- oficina ----------
   get oficinaEmCena(): CenaOficina { return this.mundo.cena('oficina') as CenaOficina; }
@@ -326,6 +373,12 @@ export class Jogo {
   reformar(onde: Endereco, modelo: ModeloDeCasa): boolean { return this.obra(this.partida.reformar(onde, modelo)); }
   abrirAbaDaCaixa(area: AreaId): boolean { return this.obra(this.partida.abrirAba(area)); }
   subirPrefeitura(): boolean { return this.obra(this.partida.subirPrefeitura() !== null); }
+  construirOficina(): boolean { return this.obra(this.partida.construirOficina()); }
+  /** Fabricado, o brinquedo já está na bancada: falta só o último gesto, e ele é do jogador. */
+  fabricar(t: Tipo): void { const s = this.partida.fabricar(t); if (s) this.pedirOficina(s.id); }
+  morar(id: number, onde: Endereco): void { if (this.obra(this.partida.morar(id, onde))) this.motor.tocar('mudanca', { vol: 0.6 }); }
+  /** Falta casa: abre os lotes vagos ou, sem nenhum, o que dá mais terreno. */
+  irConstruir(): void { const c = this.partida.cidade; if (c) this.abrirFicha(lotesLivres(c).length ? { tipo: 'construir', onde: null } : { tipo: 'missoes' }); }
   /** Aqui o papel fica: quem melhora uma vez costuma querer outra. */
   melhorar(onde: Endereco): boolean { return this.partida.melhorar(onde); }
   comprar(f: FerramentaId): boolean { return this.partida.comprar(f); }
@@ -336,6 +389,12 @@ export class Jogo {
   private naMao(moeda: Moeda): number { const c = this.cidadeNaTela; return Math.max(0, Math.floor((c ? saldo(c, moeda) : 0) + 1e-6) - this.mundo.aCaminho[moeda]); }
   get bolinhas(): number { return this.naMao('bolinhas'); }
   get sucata(): number { return this.naMao('sucata'); }
+  private visto: Partial<Record<Material, number>> = {};
+  /** Um tipo de sucata no contador. Do que ainda voa não se sabe o tipo: o número espera, e nunca passa do que já há. */
+  material(m: Material): number {
+    const c = this.cidadeNaTela, tem = Math.floor((c?.recursos[m] ?? 0) + 1e-6), voa = this.mundo.aCaminho.sucata, antes = this.visto[m] ?? tem;
+    return (this.visto[m] = voa > 0 ? Math.max(tem - voa, Math.min(antes, tem)) : tem);
+  }
   /** Modo de teste: o jogador some por este tempo. Dá para desfazer. */
   private antesDeFaltar: string | null = null;
   faltar(tempo: number): void {
@@ -344,6 +403,9 @@ export class Jogo {
     const p = this.partida.faltar(tempo);
     if (p) this.abrirFicha({ tipo: 'volta', passagem: p });
   }
+  /** Modo de teste: força um humor, uma quebra ou uma cena da rua. A cidade de antes fica guardada para desfazer. */
+  forcar(que: Parameters<Partida['forcar']>[0]): void { this.antesDeFaltar ??= JSON.stringify(this.partida.salvo); this.partida.forcar(que); this.motor.tocar('clique'); this.abrirFicha(null); }
+  chamarSnow(): void { const c = this.partida.cidade; if (!c) return; this.antesDeFaltar ??= JSON.stringify(this.partida.salvo); c.snow.espera = 0; this.abrirFicha(null); }
   get faltou(): boolean { return this.antesDeFaltar !== null; }
   desfazerFalta(): void { if (!this.antesDeFaltar) return; const s = JSON.parse(this.antesDeFaltar) as Salvo; if (s.cidade) s.cidade.visto = Date.now(); this.antesDeFaltar = null; this.partida.carregar(s); this.partida.aoMudar(); }
 
