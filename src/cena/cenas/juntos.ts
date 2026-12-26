@@ -22,7 +22,7 @@ export class CenaJuntos extends Cena {
   private boca = new THREE.Vector3();
   private cabeca = new THREE.Vector3();
   entrar(anim: Anim, trocou: boolean): void {
-    const { palhaco: p, bolinhas: b, quintal: q, palco } = this.m, cena = anim === 'encontro';
+    const { palhaco: p, snow: b, quintal: q, palco } = this.m, cena = anim === 'encontro';
     b.raiz.visible = b.pronta && cena;
     p.raiz.visible = true;
     p.prender(null);
@@ -36,10 +36,10 @@ export class CenaJuntos extends Cena {
     if (cena || trocou) p.reiniciar();
     this.corte = 0;
   }
-  override sair(): void { const { palhaco: p, bolinhas: b } = this.m; p.prender(null); p.raiz.visible = b.raiz.visible = false; }
+  override sair(): void { const { palhaco: p, snow: b } = this.m; p.prender(null); p.raiz.visible = b.raiz.visible = false; }
   duracao(anim: Anim): number { return anim === 'encontro' ? E.fim : DURACAO_PALHACO.parado; }
   avancar(dt: number, t: number, anim: Anim): void {
-    const { palhaco: p, bolinhas: b, quintal: q, palco } = this.m, cena = anim === 'encontro', camera = palco.camera.position;
+    const { palhaco: p, snow: b, quintal: q, palco } = this.m, cena = anim === 'encontro', camera = palco.camera.position;
     if (cena && this.corte < CORTES.length && t >= CORTES[this.corte][0]) palco.enquadrar(CORTES[this.corte++][1], false);
     if (cena) { b.atualizar(dt, { anim: 'encontro', t, camera }); b.raiz.updateMatrixWorld(true); b.mordida.localToWorld(this.boca.set(0.045, 0, 0)); b.mordida.localToWorld(this.cabeca.set(-0.45, 0.2, 0)); p.prender(t >= E.morde && t < E.solta ? this.boca : null); }
     p.atualizar(dt, { anim: cena ? 'encontro' : 'parado', t, camera, outro: cena ? this.cabeca : null });

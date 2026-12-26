@@ -1,4 +1,4 @@
-// Objetos que aparecem com a Bolinhas: robô de brinquedo, casinha, petisco, cocô e o balão "AU!".
+// Objetos que aparecem com a Snow: robô de brinquedo, casinha, petisco, cocô e o balão "AU!".
 // Mesmas formas e cores da arte aprovada. As peças fixas foram coladas para pesar menos.
 import * as THREE from 'three';
 import { Cola, encaixe, grupo, malha, material } from '../../nucleo/pecas';

@@ -1,4 +1,4 @@
-// Pele de caracóis da Bolinhas: bolas unidas suavemente, com caracóis esculpidos na malha.
+// Pele de caracóis da Snow: bolas unidas suavemente, com caracóis esculpidos na malha.
 // A forma foi aprovada: as medidas, sementes e quantidades abaixo não mudam. Só o nível de detalhe muda.
 // Este arquivo não usa Three.js, para rodar também fora da tela (Web Worker e testes).
 import { sorteio, suave } from '../../nucleo/matematica';
@@ -181,8 +181,8 @@ export function normais(P: Float32Array, idx: ArrayLike<number>, N: Float32Array
   }
 }
 
-// ---------- as partes da Bolinhas ----------
-/** Olho da Bolinhas: posição usada também para abrir espaço no pelo. */
+// ---------- as partes da Snow ----------
+/** Olho da Snow: posição usada também para abrir espaço no pelo. */
 export const OLHO = [0.315, 0.035, 0.165];
 const vaoDosOlhos = (x: number, y: number, z: number) => {
   const d = Math.sqrt((x - OLHO[0]) ** 2 + (y - OLHO[1]) ** 2 + (Math.abs(z) - OLHO[2]) ** 2);
@@ -212,12 +212,12 @@ export const PARTES = {
 } satisfies Record<string, Parte>;
 
 export type NomeDaParte = keyof typeof PARTES;
-export type MalhasBolinhas = Record<NomeDaParte, Malha>;
+export type MalhasSnow = Record<NomeDaParte, Malha>;
 /** 0 = completa (aprovada), 1 = leve, 2 = distante. */
 export type Nivel = 0 | 1 | 2;
 
-export function gerarBolinhas(nivel: Nivel): MalhasBolinhas {
-  const saida = {} as MalhasBolinhas;
+export function gerarSnow(nivel: Nivel): MalhasSnow {
+  const saida = {} as MalhasSnow;
   let semente = 3;
   for (const nome of Object.keys(PARTES) as NomeDaParte[]) {
     const p: Parte = PARTES[nome];

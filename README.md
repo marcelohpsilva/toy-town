@@ -2,7 +2,7 @@
 
 Uma cidade de brinquedos em 3D para jogar no iPhone. Tudo é brinquedo, tudo reage ao toque e nenhuma animação fica sem som.
 
-Moram aqui a **Bolinhas**, uma poodle toy de plástico, o **palhaço de mola**, o **robô de lata** e o **urso de pelúcia**. Ainda não há economia nem contas: a ideia é descobrir cedo se os personagens têm graça.
+Moram aqui a **Snow**, uma poodle toy de plástico, o **palhaço de mola**, o **robô de lata** e o **urso de pelúcia**. Ainda não há economia nem contas: a ideia é descobrir cedo se os personagens têm graça.
 
 - **Moradores:** cada um anda, trabalha, reclama da vida e tem uma piada só dele. Quando o jogador cutuca, gira a câmera ou some demais, eles reclamam com ele.
 - **Cenas:** o susto, a caixa de papelão, 40 bonecos com medidor de quadros por segundo e "Quem falou?", em que a voz sai da caixa e o jogador adivinha de quem é.
@@ -26,7 +26,7 @@ Cada envio para `main` roda os testes, constrói o site e publica no GitHub Page
 
 | Pasta | O que tem |
 | --- | --- |
-| `src/bonecos/bolinhas` | Modelo aprovado da Bolinhas: pele, objetos e animações. Não redesenhar: um teste confere a forma ponto a ponto. |
+| `src/bonecos/snow` | Modelo aprovado da Snow: pele, objetos e animações. Não redesenhar: um teste confere a forma ponto a ponto. |
 | `src/bonecos/palhaco` | Palhaço de mola: peças, rosto, física da mola e animações. |
 | `src/bonecos/robo`, `src/bonecos/urso` | Robô de lata e urso de pelúcia. Os tempos de cada animação ficam em `tempos.ts`, e os sons usam os mesmos números. |
 | `src/cena` | Quintal, câmera, vidro da tela e paciência dos brinquedos. |

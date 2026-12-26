@@ -43,7 +43,7 @@ export const caixa: Quadro = (x) => {
   for (const q of RONCOS_DA_CAIXA) { const u = (c - q) / RONCO; if (u >= 0 && u < 1 && !(q < S.solta && c > S.solta)) ronco(x, u); }
   if (c > S.dorme + 0.1) ronco(x, (c - S.dorme - 0.1) / RONCO);
 };
-/** Caiu da boca da Bolinhas e continuou dormindo. */
+/** Caiu da boca da Snow e continuou dormindo. */
 export const solto: Quadro = (x) => {
   const { p, m, c } = x, chao = 0.34, v = c - chao;
   fazer(p, CARA.dormindo); p.riso = 0.8;

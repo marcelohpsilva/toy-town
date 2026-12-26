@@ -10,7 +10,7 @@ import * as U from './urso';
 import { TIMBRES, biparCom, falarCom, naFita } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Bolinhas' | 'Consertos' | 'Todo mundo' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Snow' | 'Consertos' | 'Todo mundo' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -40,7 +40,7 @@ const bipe = (nome: string, fala: FalaDoRobo, volume: number, variacoes = 5): Re
 
 const urro = (nome: string, fala: FalaDoUrso, volume: number, variacoes = 5): Receita => ({ nome, dono: Z, canal: 'vozes', volume, variacoes, fala, faz: (s) => U.falarUrso(planejarFala(fala, s), s) });
 
-const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Bolinhas', Q: Dono = 'Quintal', N: Dono = 'Consertos', G: Dono = 'Todo mundo';
+const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Snow', Q: Dono = 'Quintal', N: Dono = 'Consertos', G: Dono = 'Todo mundo';
 
 export const RECEITAS = {
   // palhaço
@@ -148,7 +148,7 @@ export const RECEITAS = {
   vassouraCai: efeito(Z, 'Vassoura caindo', -17, 5, U.vassouraCai),
   abracaVidro: efeito(Z, 'Abraço no vidro', -14.5, 5, U.abracaVidro),
   escorrega: efeito(Z, 'Focinho no vidro', -18.5, 5, U.escorrega),
-  // Bolinhas
+  // Snow
   latido: efeito(B, 'Latido de apertar', -15, 6, E.latido),
   aperto: efeito(B, 'Fic! (toque nela)', -17, 6, E.aperto),
   ganido: efeito(B, 'Hm? de cachorro', -22, 5, E.ganido),

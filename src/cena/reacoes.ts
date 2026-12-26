@@ -40,13 +40,13 @@ export const REACOES: Record<string, Reacao> = {
     else if (parte === 'coisa') m.dizer('varrida');
     else { m.dizer('fumf', { vol: 0.5, tom: 3 }); m.dizer(m.sortear(['urHum', 'urTudoBem', 'urUe', 'urSonho', 'urOi']), {}, 0.12); }
   },
-  bolinhas(m, { parte }) {
-    m.bolinhas.cutucar();
+  snow(m, { parte }) {
+    m.snow.cutucar();
     m.dizer('aperto', { tom: parte === 'nariz' ? 4 : 0 });
     const agora = performance.now();
     apertos = [...apertos.filter((x) => agora - x < 2500), agora];
     // muito aperto seguido: ela responde
-    if (apertos.length >= 4 && m.tela === 'bolinhas' && m.anim === 'parado') { apertos = []; m.reclamar('toques'); }
+    if (apertos.length >= 4 && m.tela === 'snow' && m.anim === 'parado') { apertos = []; m.reclamar('toques'); }
   },
   casa(m, { objeto, ponto }) {
     if (!objeto || !ponto) return;

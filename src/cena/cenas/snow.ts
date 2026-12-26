@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DESFEITA, DURACAO_BOLINHAS, PASSADA, type AnimBolinhas } from '../../bonecos/bolinhas/modelo';
+import { DESFEITA, DURACAO_SNOW, PASSADA, type AnimSnow } from '../../bonecos/snow/modelo';
 import { TAU } from '../../nucleo/matematica';
 import type { Anim } from '../mundo';
 import { VOO } from '../vidro';
@@ -16,9 +16,9 @@ const ONDE_GRUDA: [number, number, number, number][] = [[-0.62, 0.02, 0.85, 4.6]
 const BASE: Enquadro = { x: 0, y: 0.92, z: 0, meiaLargura: 1.62, meiaAltura: 1.35, elevacao: 0.16 };
 const DE_COSTAS: Enquadro = { x: 0.05, y: 0.78, z: 0, meiaLargura: 1.02, meiaAltura: 1.05, elevacao: 0.13 };
 
-export class CenaBolinhas extends Cena {
+export class CenaSnow extends Cena {
   entrar(anim: Anim): void {
-    const { bolinhas: b, quintal: q, palco } = this.m, alta = palco.camera.aspect < 1.15, roubo = anim === 'roubo';
+    const { snow: b, quintal: q, palco } = this.m, alta = palco.camera.aspect < 1.15, roubo = anim === 'roubo';
     b.raiz.visible = b.pronta;
     b.raiz.position.set(0, 0, 0);
     b.raiz.rotation.y = 0;
@@ -29,16 +29,16 @@ export class CenaBolinhas extends Cena {
     q.focarSombra(0, 0, 6);
     q.robos.forEach((r, i) => (r.visible = roubo || (anim !== 'correr' && i < 4)));
   }
-  override sair(): void { const { bolinhas: b, quintal: q } = this.m; b.raiz.visible = false; q.vitima.visible = false; q.robos.forEach((r) => (r.visible = false)); }
-  duracao(anim: Anim): number { return DURACAO_BOLINHAS[anim as AnimBolinhas] ?? DURACAO_BOLINHAS.parado; }
+  override sair(): void { const { snow: b, quintal: q } = this.m; b.raiz.visible = false; q.vitima.visible = false; q.robos.forEach((r) => (r.visible = false)); }
+  duracao(anim: Anim): number { return DURACAO_SNOW[anim as AnimSnow] ?? DURACAO_SNOW.parado; }
   override voltas(anim: Anim): number { return anim === 'parado' ? Infinity : anim === 'correr' ? VOLTAS_DA_CORRIDA : 1; }
   private zangas = 0;
   private pe = new THREE.Vector3();
   /** Um latido na primeira vez; na segunda, ela vira de costas e joga grama em quem está olhando. */
   override queixa(motivo: Motivo): Anim | null { return motivo === 'toques' || motivo === 'volta' ? (this.zangas++ % 2 ? 'desfeita' : 'latir') : null; }
   avancar(dt: number, t: number, anim: Anim): void {
-    const { bolinhas: b, quintal: q, palco } = this.m, roubo = anim === 'roubo';
-    b.atualizar(dt, { anim: anim as AnimBolinhas, t, camera: palco.camera.position });
+    const { snow: b, quintal: q, palco } = this.m, roubo = anim === 'roubo';
+    b.atualizar(dt, { anim: anim as AnimSnow, t, camera: palco.camera.position });
     if (anim === 'desfeita') {
       const passou = (k: number) => t >= k && t - dt < k;
       if (passou(DESFEITA.vira)) palco.enquadrar(DE_COSTAS, false);

@@ -1,20 +1,20 @@
-// Bolinhas, a poodle do Toy Town: filhote fêmea de poodle toy, branca e gordinha, coleira rosa.
+// Snow, a poodle do Toy Town: filhote fêmea de poodle toy, branca e gordinha, coleira rosa.
 // Modelo e animações APROVADOS. Não redesenhar. Ela olha para +X, com o chão em y = 0.
 import * as THREE from 'three';
 import { TAU, janela, limitar, misturar, pulso, sorteio, suave, trilha } from '../../nucleo/matematica';
 import { grupo, malha, material, paraGeometria } from '../../nucleo/pecas';
-import { OLHO, gerarBolinhas, type MalhasBolinhas, type Nivel, type NomeDaParte } from './gerador';
+import { OLHO, gerarSnow, type MalhasSnow, type Nivel, type NomeDaParte } from './gerador';
 import { ENCONTRO as E, LUGAR } from '../../cena/encontro';
-import { SEQUESTRO as S, naBoca, rotaDaBolinhas } from '../../cena/sequestro';
+import { SEQUESTRO as S, naBoca, rotaDaSnow } from '../../cena/sequestro';
 import { balao, casinha, coco, petisco, robozinho } from './objetos';
 
-export type AnimBolinhas = 'parado' | 'correr' | 'latir' | 'coco' | 'petisco' | 'roubo' | 'encontro' | 'caixa' | 'resgate' | 'desfeita';
+export type AnimSnow = 'parado' | 'correr' | 'latir' | 'coco' | 'petisco' | 'roubo' | 'encontro' | 'caixa' | 'resgate' | 'desfeita';
 
 /** Quando ela se cansa do jogador: encara, vira de costas e chuta grama no vidro. Só usa poses já aprovadas. */
 export const DESFEITA = { encara: 0.12, vira: 1.05, espia: 1.75, desiste: 2.35, chuta: 2.62, para: 4.02, confere: 4.25, volta: 5.0, fim: 7, bate: [2.86, 3.08, 3.3, 3.56, 3.86] };
 
 /** Duração de uma volta completa de cada animação, em segundos. */
-export const DURACAO_BOLINHAS: Record<AnimBolinhas, number> = {
+export const DURACAO_SNOW: Record<AnimSnow, number> = {
   parado: 7, correr: TAU / 16.5, latir: 4.6, coco: 8.2, petisco: 6.6, roubo: 7.4, encontro: E.fim, caixa: S.acaba, resgate: 4.6, desfeita: DESFEITA.fim,
 };
 /** Passada da corrida, em radianos por segundo. Os sons de passinho usam o mesmo número. */
@@ -26,13 +26,13 @@ const POSE = {
 };
 type Pose = typeof POSE;
 
-export interface EntradaBolinhas { anim?: AnimBolinhas; t?: number; camera?: THREE.Vector3 | null }
+export interface EntradaSnow { anim?: AnimSnow; t?: number; camera?: THREE.Vector3 | null }
 
 const PELE = material(0xffffff, 0.92, { vertexColors: true });
 const GRAMA_TERRA = ['#6fbf3f', '#8a5a2c', '#4e9a2c'];
 const HY = 0.62, CAB = [0.6, 0.56], ESCALA_CAB = 1.04, ORELHA = [-0.03, 0.13, 0.31];
 
-export class Bolinhas {
+export class Snow {
   readonly raiz = grupo();
   private tronco = grupo();
   private cabeca = grupo(CAB[0], CAB[1], 0);
@@ -66,7 +66,7 @@ export class Bolinhas {
   private vp = new THREE.Vector3(); private ve = new THREE.Vector3(); private cor = new THREE.Color();
 
   /** Sem malhas, a pele é feita na hora. Com null, ela espera a oficina entregar por `receber`. */
-  constructor(malhas: MalhasBolinhas | null = gerarBolinhas(0)) {
+  constructor(malhas: MalhasSnow | null = gerarSnow(0)) {
     const parte = (n: NomeDaParte) => {
       const m = malha(new THREE.BufferGeometry(), PELE);
       m.name = n;
@@ -154,7 +154,7 @@ export class Bolinhas {
   }
 
   // ---------- detalhe ----------
-  receber(nivel: Nivel, malhas: MalhasBolinhas): void {
+  receber(nivel: Nivel, malhas: MalhasSnow): void {
     const g = {} as Record<NomeDaParte, THREE.BufferGeometry>;
     for (const n of Object.keys(malhas) as NomeDaParte[]) g[n] = paraGeometria(malhas[n]);
     this.niveis[nivel] = g;
@@ -205,7 +205,7 @@ export class Bolinhas {
     p.raboL = -0.3 * k;
   }
 
-  private anims: Record<AnimBolinhas, (p: Pose, t: number, olhar: number) => void> = {
+  private anims: Record<AnimSnow, (p: Pose, t: number, olhar: number) => void> = {
     parado: (p, t, olhar) => {
       const c = t % 7;
       p.aperta = 1 + 0.018 * Math.sin(t * 5.5); p.boca = 0.2 + 0.05 * Math.sin(t * 11); p.raboW = 0.55 * Math.sin(t * 13); p.rola = 0.025 * Math.sin(t * 13);
@@ -334,7 +334,7 @@ export class Bolinhas {
     },
     // na caixa: espia por trás, vem na ponta das patas e leva o vigia dormindo
     caixa: (p, t, olhar) => {
-      const c = t % S.acaba, r = rotaDaBolinhas(c), tem = naBoca(c);
+      const c = t % S.acaba, r = rotaDaSnow(c), tem = naBoca(c);
       this.raiz.position.set(r.x, r.y, r.z); this.raiz.visible = r.visivel; p.gira = r.giro; p.lingua = 0; p.boca = 0.05;
       if (c < S.entra - 0.1) { const v = c - S.espia, k = trilha(v, 0.8, 0, 0.92, 1, 1.2, 1, 1.3, 0); p.cabY = -0.5 * (1 - k); p.cabP = -0.32 * (1 - k) - 0.06; p.olho = 1 + 0.2 * k; p.cabT = -0.12 * (1 - k); return; }
       if (r.corre) { this.corrida(p, t, r.corre); p.cabP += 0.2; if (c < S.foge) p.cabP += 0.06; this.jato((t * 1.9) % 0.6, -0.5, 0.05, 0, -2.4, 1, 1.4, GRAMA_TERRA, 0.5); }
@@ -381,7 +381,7 @@ export class Bolinhas {
     if (c > 1.8) this.jato(c - 1.85, -0.75, 0.05, 0, -0.5, 1.1, 1.8, ['#6fbf3f', '#4e9a2c'], 0.6);
   }
 
-  atualizar(dt: number, { anim = 'parado', t = 0, camera = null }: EntradaBolinhas = {}): void {
+  atualizar(dt: number, { anim = 'parado', t = 0, camera = null }: EntradaSnow = {}): void {
     const { raiz, tronco, tmp } = this;
     this.brinquedo.visible = this.casa.visible = this.biscoito.visible = this.coco.visible = this.balao.visible = this.nariz.visible = false;
     const p: Pose = { ...POSE };

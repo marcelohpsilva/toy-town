@@ -4,7 +4,7 @@ import type { Voto } from '../nucleo/caderno';
 const T = '#1b2747';
 const base = { viewBox: '0 0 32 32', width: 30, height: 30, 'aria-hidden': true } as const;
 
-export const IconeBolinhas = () => (
+export const IconeSnow = () => (
   <svg {...base}>
     <g fill="#fff" stroke={T} strokeWidth="2">
       <circle cx="6.5" cy="17" r="4.6" /><circle cx="25.5" cy="17" r="4.6" />

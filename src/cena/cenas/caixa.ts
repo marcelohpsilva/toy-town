@@ -6,7 +6,7 @@ import type { NomeSom } from '../../som/receitas';
 import { Caixa } from '../caixa';
 import type { Anim, Mundo } from '../mundo';
 import type { Enquadro } from '../palco';
-import { ESCALA_NA_CAIXA, MULTA_NO_VIDRO, NA_CAIXA, SEQUESTRO as S, carregando, naBoca, rotaDaBolinhas, rotaDoRobo } from '../sequestro';
+import { ESCALA_NA_CAIXA, MULTA_NO_VIDRO, NA_CAIXA, SEQUESTRO as S, carregando, naBoca, rotaDaSnow, rotaDoRobo } from '../sequestro';
 import { Cena, type Alvo } from './cena';
 
 const PAR: Enquadro = { x: -0.19, y: 0.54, z: 0.15, meiaLargura: 0.7, meiaAltura: 0.62, elevacao: 0.12 }, LARGO: Enquadro = { x: 0.2, y: 0.84, z: -0.4, meiaLargura: 1.1, meiaAltura: 1, elevacao: 0.13 };
@@ -33,7 +33,7 @@ export class CenaCaixa extends Cena {
 
   constructor(m: Mundo) { super(m); this.bolha.castShadow = this.bolha.visible = this.caixa.raiz.visible = false; this.caixa.raiz.position.set(NA_CAIXA.caixa[0], 0, NA_CAIXA.caixa[1]); this.caixa.raiz.rotation.y = -0.1; m.quintal.cena.add(this.caixa.raiz, this.bolha); }
   entrar(anim: Anim, trocou: boolean): void {
-    const { urso: u, robo: r, bolinhas: b, quintal: q, palco } = this.m;
+    const { urso: u, robo: r, snow: b, quintal: q, palco } = this.m;
     this.caixa.raiz.visible = u.raiz.visible = r.raiz.visible = r.cenario.visible = true;
     b.raiz.visible = anim !== 'parado' && b.pronta; b.raiz.userData.giro = 0;
     u.escala = r.escala = ESCALA_NA_CAIXA;
@@ -44,7 +44,7 @@ export class CenaCaixa extends Cena {
     if (anim !== 'resgate') { u.pendurar(null); if (trocou || anim === 'caixa') this.colocar(anim === 'caixa' ? 0 : S.olha + 0.3); }
   }
   override sair(): void {
-    const { urso: u, robo: r, bolinhas: b } = this.m;
+    const { urso: u, robo: r, snow: b } = this.m;
     u.pendurar(null); this.caixa.raiz.visible = this.bolha.visible = u.raiz.visible = r.raiz.visible = r.cenario.visible = b.raiz.visible = false;
   }
   duracao(anim: Anim): number { return anim === 'caixa' ? S.acaba : anim === 'resgate' ? 4.6 : 11.4; }
@@ -65,23 +65,23 @@ export class CenaCaixa extends Cena {
       return true;
     }
     // tocar nela a tempo faz com que solte
-    if (m.anim === 'caixa' && (a.quem === 'bolinhas' || a.quem === 'urso') && carregando(m.t)) { this.resgatar(); return true; }
+    if (m.anim === 'caixa' && (a.quem === 'snow' || a.quem === 'urso') && carregando(m.t)) { this.resgatar(); return true; }
     return false;
   }
   private resgatar(): void {
-    const { m } = this, k = rotaDaBolinhas(m.t), s = this.solta;
+    const { m } = this, k = rotaDaSnow(m.t), s = this.solta;
     s.x = k.x; s.y = k.z; s.giro = Math.abs(k.giro) > 1 ? Math.PI : 0; s.robo = rotaDoRobo(m.t); s.urso.copy(m.urso.raiz.position); this.queda = 0;
     // cai ao lado do robô, com a cabeça para longe dos pés dele
     s.lado = s.urso.x < s.robo.x ? -1 : 1; s.cai = s.robo.x + 0.34 * s.lado;
     // foge para o lado que estiver mais perto
     s.sai = k.x > 0.3 ? 1 : -1;
     m.som?.calar(0.05);
-    m.bolinhas.cutucar();
+    m.snow.cutucar();
     m.escolher('caixa', 'resgate');
   }
 
   avancar(dt: number, t: number, anim: Anim): void {
-    const { robo: r, urso: u, bolinhas: b, quintal: q, palco, sopros } = this.m, camera = palco.camera.position;
+    const { robo: r, urso: u, snow: b, quintal: q, palco, sopros } = this.m, camera = palco.camera.position;
     if (anim === 'caixa') {
       const c = t % S.acaba;
       if (this.corte < CORTES.length && c >= CORTES[this.corte][0]) palco.enquadrar(CORTES[this.corte++][1], false);

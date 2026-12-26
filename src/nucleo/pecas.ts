@@ -1,6 +1,6 @@
 // Peças básicas para montar brinquedos: malhas simples, grupos e peças coladas numa malha só.
 import * as THREE from 'three';
-import type { Malha } from '../bonecos/bolinhas/gerador';
+import type { Malha } from '../bonecos/snow/gerador';
 
 export const material = (cor: THREE.ColorRepresentation, aspereza = 0.5, mais?: THREE.MeshStandardMaterialParameters) =>
   new THREE.MeshStandardMaterial({ color: cor, roughness: aspereza, ...mais });

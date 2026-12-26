@@ -9,14 +9,14 @@ import { Encomendas } from './som/encomendas';
 import { ABERTURA, Motor, ordemDeFabricacao } from './som/motor';
 import { receita, type Dono, type NomeSom } from './som/receitas';
 
-export type Morador = 'bolinhas' | 'palhaco' | 'robo' | 'urso';
+export type Morador = 'snow' | 'palhaco' | 'robo' | 'urso';
 export type Aba = Morador | 'cenas' | 'oficina' | 'sons';
 const abaDa = (t: Tela): Aba => (t === 'consertos' ? 'oficina' : t === 'juntos' || t === 'caixa' || t === 'multidao' || t === 'adivinha' ? 'cenas' : t);
 /** O que cada tela mostra ao abrir. */
 const COMECO: Partial<Record<Tela, Anim>> = { juntos: 'encontro', caixa: 'caixa', consertos: 'encaixar' };
 /** Reclamações com o jogador que o botão "Dar bronca" percorre. Sozinhas, elas aparecem quando ele cutuca, gira ou some demais. */
-const BRONCAS: Record<Morador, Anim[]> = { bolinhas: ['desfeita'], palhaco: ['bronca', 'placa', 'tonto'], robo: ['multa', 'chamando', 'tonto'], urso: ['abraco', 'tonto'] };
-const CASA_DO_SOM: Partial<Record<Dono, Morador>> = { Bolinhas: 'bolinhas', 'Palhaço de mola': 'palhaco', 'Robô de lata': 'robo', 'Urso de pelúcia': 'urso' };
+const BRONCAS: Record<Morador, Anim[]> = { snow: ['desfeita'], palhaco: ['bronca', 'placa', 'tonto'], robo: ['multa', 'chamando', 'tonto'], urso: ['abraco', 'tonto'] };
+const CASA_DO_SOM: Partial<Record<Dono, Morador>> = { Snow: 'snow', 'Palhaço de mola': 'palhaco', 'Robô de lata': 'robo', 'Urso de pelúcia': 'urso' };
 export interface MedidaDaCena { qps: number; pior: number; triangulos: number; pecas: number; nitidez: number }
 export interface Estado {
   fase: 'carregando' | 'entrada' | 'jogo';
@@ -30,8 +30,8 @@ export interface Estado {
   girar: boolean;
   detalhe: Mundo['detalhe'];
   sonsProntos: number; sonsTotal: number;
-  /** Milissegundos desde o toque no link: primeiro quadro, Bolinhas pronta e todos os sons prontos. */
-  abriuEm: number; bolinhasEm: number; sonsEm: number;
+  /** Milissegundos desde o toque no link: primeiro quadro, Snow pronta e todos os sons prontos. */
+  abriuEm: number; snowEm: number; sonsEm: number;
 }
 
 export class Jogo {
@@ -52,7 +52,7 @@ export class Jogo {
     this.mundo.som = this.motor;
     this.mundo.escolher('palhaco', 'guardado');
     const ordem = ordemDeFabricacao();
-    this.estado = { fase: 'carregando', aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, bolinhasEm: 0, sonsEm: 0 };
+    this.estado = { fase: 'carregando', aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, snowEm: 0, sonsEm: 0 };
     this.mundo.antesDeMudar = () => this.medir();
     this.mundo.aoMudar = (tela, anim) => { const d = this.mundo.duracaoTotal; this.mudar({ tela, anim, vez: this.estado.vez + 1, duracao: d < 600 ? d : 0, dica: this.dica() }); };
     this.mundo.palco.aoTocar = (x, y) => { if (this.estado.fase === 'jogo') this.mundo.cutucar(x, y); else this.entrar(); };
@@ -61,7 +61,7 @@ export class Jogo {
     void this.caderno.ligarBanco();
 
     this.oficina = new Encomendas((e) => {
-      if (e.tipo === 'malha') { this.mundo.receberNivel(e.nivel, e.malhas); if (e.nivel === 0) this.mudar({ bolinhasEm: performance.now() }); return; }
+      if (e.tipo === 'malha') { this.mundo.receberNivel(e.nivel, e.malhas); if (e.nivel === 0) this.mudar({ snowEm: performance.now() }); return; }
       this.motor.guardar(e.nome, e.variacao, e.onda);
       this.faltaParaAbrir.delete(e.nome);
       const n = ++this.estado.sonsProntos;
@@ -206,7 +206,7 @@ export class Jogo {
   }
   relatorio(): Record<string, unknown> {
     const ios = navigator.userAgent.match(/OS (\d+[_\d]*) like Mac/)?.[1]?.replaceAll('_', '.');
-    return { quando: new Date().toISOString(), aparelho: ios ? `iOS ${ios}` : navigator.platform, tela: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, primeiroQuadroEmMs: Math.round(this.primeiroQuadro), abriuEmMs: Math.round(this.estado.abriuEm), bolinhasEmMs: Math.round(this.estado.bolinhasEm), sonsEmMs: Math.round(this.estado.sonsEm), oficinaMs: Math.round(this.oficina.gasto), detalhe: this.estado.detalhe, adivinha: (this.mundo.visitada('adivinha') as CenaAdivinha | null)?.placar ?? null, cenas: this.medidas };
+    return { quando: new Date().toISOString(), aparelho: ios ? `iOS ${ios}` : navigator.platform, tela: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, primeiroQuadroEmMs: Math.round(this.primeiroQuadro), abriuEmMs: Math.round(this.estado.abriuEm), snowEmMs: Math.round(this.estado.snowEm), sonsEmMs: Math.round(this.estado.sonsEm), oficinaMs: Math.round(this.oficina.gasto), detalhe: this.estado.detalhe, adivinha: (this.mundo.visitada('adivinha') as CenaAdivinha | null)?.placar ?? null, cenas: this.medidas };
   }
 
   // ---------- avisos para o React ----------

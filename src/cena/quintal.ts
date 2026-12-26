@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { TAU, sorteio } from '../nucleo/matematica';
 import { Cola, encaixe, malha, material, paraGeometria } from '../nucleo/pecas';
-import { tufo } from '../bonecos/bolinhas/gerador';
-import { casinha, geometriaDaCasa, robozinho, type Robozinho } from '../bonecos/bolinhas/objetos';
+import { tufo } from '../bonecos/snow/gerador';
+import { casinha, geometriaDaCasa, robozinho, type Robozinho } from '../bonecos/snow/objetos';
 
 const PAREDES = ['#ffc21a', '#3fa7e0', '#f08a24', '#e9e2d0', '#59b86a'];
 const TELHADOS = ['#d7263d', '#2a4f9e', '#8a4fbf', '#d7263d', '#f0b41c'];
@@ -13,7 +13,7 @@ export class Quintal {
   readonly sol = new THREE.DirectionalLight('#fff6e8', 2.3);
   /** Casinhas em volta, na ordem em que aparecem na cena do roubo. */
   readonly robos: Robozinho[] = [];
-  /** A casa que a Bolinhas rouba. */
+  /** A casa que a Snow rouba. */
   readonly vitima = casinha();
   private cidade = new THREE.Group();
   private nevoa = new THREE.Fog('#a9def5', 14, 42);
@@ -135,7 +135,7 @@ export class Quintal {
   }
 
   private nuvens(): THREE.Group {
-    // nuvens de algodão, da mesma família da Bolinhas
+    // nuvens de algodão, da mesma família da Snow
     const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, vertexColors: true, emissive: '#dff1fb', emissiveIntensity: 0.35, fog: false });
     const geo = paraGeometria(tufo([[0, 0, 0, 1], [1.15, -0.2, 0, 0.78], [-1.15, -0.22, 0.1, 0.72], [0.45, 0.45, 0, 0.7]], 90, 0.42, 11, 3));
     ([[-7, 8.6, -21, 1.5], [6.5, 10.6, -24, 1.9], [16, 7.6, -16, 1.4], [-18, 9.4, -12, 1.7], [-14, 9, 16, 1.6], [13, 10, 17, 1.8], [0, 9, 25, 1.7]] as const).forEach(([x, y, z, s]) => {

@@ -39,7 +39,7 @@ export const passoFofo = (s: number): Onda => {
 };
 /** Tapinha de pata acolchoada. */
 export const tapinha = (s: number): Onda => { const R = sorte(s, 94), k = varia(R, 0.12); return acabar(juntar([filtrar(chiado(0.1, (t) => suave(t / 0.003) * Math.exp(-t / 0.018), s), 'faixa', 620 * k, 0.8), 0, 1.6], [bater([[245 * k, 0.6, 0.055], [430 * k, 0.4, 0.04]])])); };
-/** O apito da barriga: aperta, some um instante e volta com o ar. Mais lento e rouco que o da Bolinhas, porque tem um urso inteiro em volta. */
+/** O apito da barriga: aperta, some um instante e volta com o ar. Mais lento e rouco que o da Snow, porque tem um urso inteiro em volta. */
 export const fuic = (s: number): Onda => {
   const R = sorte(s, 95), k = varia(R, 0.09), d = 0.145 * varia(R, 0.15), d2 = 0.23 * varia(R, 0.12), f = 1480 * k, op = { largura: 0.11, ar: 0.07, corpo: [1090, 2290, 3700], raspa: 0.64 };
   const entra = apito(d, pontos(0, f * 0.6, d * 0.4, f, d, f * 0.9), (t) => suave(t / 0.008) * (1 - suave((t - d + 0.025) / 0.025)), s, op), sai = apito(d2, pontos(0, f, d2, f * 0.6), (t) => 0.6 * suave(t / 0.03) * (1 - suave((t - d2 * 0.5) / (d2 * 0.5))), s + 40, { ...op, ar: 0.14 });

@@ -1,7 +1,7 @@
 // Junta quintal, bonecos, câmera e sons. Cada tela é uma cena; aqui ficam o relógio, o toque e a paciência dos brinquedos.
 import * as THREE from 'three';
-import { Bolinhas, type AnimBolinhas } from '../bonecos/bolinhas/modelo';
-import type { MalhasBolinhas, Nivel } from '../bonecos/bolinhas/gerador';
+import { Snow, type AnimSnow } from '../bonecos/snow/modelo';
+import type { MalhasSnow, Nivel } from '../bonecos/snow/gerador';
 import { Palhaco, type AnimPalhaco } from '../bonecos/palhaco/modelo';
 import { Robo, type AnimRobo } from '../bonecos/robo/modelo';
 import { Urso, type AnimUrso } from '../bonecos/urso/modelo';
@@ -12,7 +12,7 @@ import type { Motor, Toque } from '../som/motor';
 import { partitura, type Evento } from '../som/partituras';
 import { receita, type Dono, type NomeSom } from '../som/receitas';
 import { CenaAdivinha } from './cenas/adivinha';
-import { CenaBolinhas } from './cenas/bolinhas';
+import { CenaSnow } from './cenas/snow';
 import { CenaCaixa } from './cenas/caixa';
 import { CenaConsertos } from './cenas/consertos';
 import type { Alvo, Cena } from './cenas/cena';
@@ -28,18 +28,18 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
+export type Tela = 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
 /** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
 export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda';
-export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
+export type Anim = AnimSnow | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
 
 export class Mundo {
   readonly palco: Palco;
   readonly quintal = new Quintal();
-  readonly bolinhas: Bolinhas;
+  readonly snow: Snow;
   readonly palhaco: Palhaco;
   readonly sopros = new Particulas();
   readonly vidro: Vidro;
@@ -69,20 +69,20 @@ export class Mundo {
   get reflexo(): THREE.Texture | null { return this.brilho; }
   private nariz = new THREE.Vector3();
 
-  constructor(caixa: HTMLElement, malhas?: MalhasBolinhas | null) {
+  constructor(caixa: HTMLElement, malhas?: MalhasSnow | null) {
     this.palco = new Palco(caixa);
     const { palco, quintal } = this, tela = palco.ren.domElement;
     this.brilho = reflexo(palco.ren);
     this.palhaco = new Palhaco(this.brilho);
-    this.bolinhas = new Bolinhas(malhas);
+    this.snow = new Snow(malhas);
     this.vidro = new Vidro(palco.camera);
     this.vidro.aoSair = (tipo, arrancado) => { if (tipo === 'bilhete') this.dizer(arrancado ? 'rasga' : 'papelCai'); else if (arrancado) this.dizer('esfrega'); };
     this.palhaco.pontoDoVidro = (x, y, longe, em) => this.vidro.noMundo(x, y, longe, em);
     this.palhaco.raiz.userData.quem = 'palhaco';
-    this.bolinhas.raiz.userData.quem = 'bolinhas';
-    this.palhaco.raiz.visible = this.bolinhas.raiz.visible = quintal.vitima.visible = false;
+    this.snow.raiz.userData.quem = 'snow';
+    this.palhaco.raiz.visible = this.snow.raiz.visible = quintal.vitima.visible = false;
     for (const r of quintal.robos) r.visible = false;
-    quintal.cena.add(this.bolinhas.raiz, this.palhaco.raiz, this.sopros.grupo, palco.camera);
+    quintal.cena.add(this.snow.raiz, this.palhaco.raiz, this.sopros.grupo, palco.camera);
     // o iPhone às vezes descarta a cena em segundo plano; na volta, só o reflexo precisa ser refeito
     tela.addEventListener('webglcontextrestored', () => {
       const novo = (this.brilho = reflexo(palco.ren));
@@ -111,15 +111,15 @@ export class Mundo {
     return b;
   }
 
-  receberNivel(n: Nivel, m: MalhasBolinhas): void {
-    this.bolinhas.receber(n, m);
+  receberNivel(n: Nivel, m: MalhasSnow): void {
+    this.snow.receber(n, m);
     this.acertarDetalhe();
     if (n !== 0) return;
     // prepara os materiais dela agora, para a primeira troca de tela não engasgar
-    const v = this.bolinhas.raiz.visible;
-    this.bolinhas.raiz.visible = true;
+    const v = this.snow.raiz.visible;
+    this.snow.raiz.visible = true;
     this.palco.ren.compile(this.quintal.cena, this.palco.camera);
-    this.bolinhas.raiz.visible = v || this.tela === 'bolinhas' || this.anim === 'encontro';
+    this.snow.raiz.visible = v || this.tela === 'snow' || this.anim === 'encontro';
   }
 
   // ---------- cenas ----------
@@ -148,8 +148,8 @@ export class Mundo {
   /** 0 escolhe sozinho: malha completa de perto, leve quando a câmera se afasta. */
   detalhe: 'auto' | 'completa' | 'leve' = 'auto';
   acertarDetalhe(): void {
-    const longe = this.tela === 'bolinhas' && this.anim === 'roubo';
-    this.bolinhas.trocarNivel(this.detalhe === 'leve' || (this.detalhe === 'auto' && longe) ? 1 : 0);
+    const longe = this.tela === 'snow' && this.anim === 'roubo';
+    this.snow.trocarNivel(this.detalhe === 'leve' || (this.detalhe === 'auto' && longe) ? 1 : 0);
   }
   duracao(): number { return this.cena(this.tela).duracao(this.anim); }
   /** Tempo total em cena, contando as repetições de quem repete. */
@@ -241,7 +241,7 @@ export class Mundo {
           const n = this.nariz.project(palco.camera), dx = ((n.x + 1) / 2) * r.width + r.left - px, dy = ((1 - n.y) / 2) * r.height + r.top - py;
           if (Math.hypot(dx, dy) < 21) parte = 'nariz';
         }
-        return { quem, parte: parte || (quem === 'bolinhas' ? 'pelo' : 'corpo'), ponto: a.point, objeto: a.object };
+        return { quem, parte: parte || (quem === 'snow' ? 'pelo' : 'corpo'), ponto: a.point, objeto: a.object };
       }
       if (parte === 'casa' || parte === 'grama') return { quem: parte, parte, ponto: a.point, objeto: a.object };
     }
@@ -258,7 +258,7 @@ export class Mundo {
     const alvo = this.atual!.alvo(px, py) ?? this.tocarEm(px, py), { quem, parte } = alvo;
     if (!quem) return '';
     if (!this.atual!.tocar(alvo)) REACOES[quem]?.(this, alvo);
-    if (quem !== 'casa' && quem !== 'grama' && quem !== 'bolinhas') { const m = this.paciencia.tocou(); if (m) this.reclamar(m); }
+    if (quem !== 'casa' && quem !== 'grama' && quem !== 'snow') { const m = this.paciencia.tocou(); if (m) this.reclamar(m); }
     return parte;
   }
 

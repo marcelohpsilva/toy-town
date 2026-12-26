@@ -59,12 +59,12 @@ export function PainelDeDesempenho({ jogo }: { jogo: Jogo }) {
         <dt>Quadros por segundo</dt><dd>{Math.round(m.qps) || '…'}</dd>
         <dt>Pior momento</dt><dd>{Math.round(m.pior) || '…'}</dd>
         <dt>Tempo para abrir</dt><dd>{seg(e.abriuEm)}</dd>
-        <dt>Bolinhas pronta em</dt><dd>{e.bolinhasEm ? seg(e.bolinhasEm) : '…'}</dd>
+        <dt>Snow pronta em</dt><dd>{e.snowEm ? seg(e.snowEm) : '…'}</dd>
         <dt>Sons prontos em</dt><dd>{e.sonsEm ? seg(e.sonsEm) : `${Math.round((100 * e.sonsProntos) / e.sonsTotal)}%`}</dd>
         <dt>Triângulos na cena</dt><dd>{Math.round(m.triangulos / 1000)} mil</dd>
         <dt>Nitidez</dt><dd>{m.nitidez.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x</dd>
       </dl>
-      <fieldset><legend>Pelo da Bolinhas</legend>{MALHAS.map(([k, nome]) => <button key={k} aria-pressed={e.detalhe === k} onClick={() => jogo.detalhar(k)}>{nome}</button>)}</fieldset>
+      <fieldset><legend>Pelo da Snow</legend>{MALHAS.map(([k, nome]) => <button key={k} aria-pressed={e.detalhe === k} onClick={() => jogo.detalhar(k)}>{nome}</button>)}</fieldset>
       <Chave ligada={e.girar} aoMudar={(v) => jogo.girar(v)}>Girar sozinho</Chave>
       <p>Com a bateria em modo de pouca energia, o iPhone limita tudo a 30.{jogo.caderno.onde === 'nuvem' && ' Estes números ficam guardados nesta página para o Claude comparar.'}</p>
     </div>

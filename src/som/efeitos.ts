@@ -163,7 +163,7 @@ export const chapeuCai = (s: number): Onda => {
   return acabar(juntar([oscilar(dur, f, (t) => 0.8 * v(t))], [oscilar(dur, (t) => 2 * f(t), (t) => 0.13 * v(t))], [oscilar(dur, (t) => 3 * f(t), (t) => 0.06 * v(t))], [ar, 0, 2.2], [luva(s + 3), dur + 0.03, 0.9]));
 };
 
-// ---------- Bolinhas ----------
+// ---------- Snow ----------
 /** Latido de brinquedo de apertar: um "au" bem pequeno e rouco. Em metade das vezes o ar volta apitando para dentro da borracha. */
 export const latido = (s: number, { sai = 576, pico = 1045, chega = 760, d1 = 0.06, d2 = 0.117, raspa = 1, sopro = 0.57, volta = s % 2 ? 0 : 0.22, sujo = 3 } = {}): Onda => {
   const R = sorte(s, 20), k = varia(R, 0.07), comum = { c: '' as const, v: 'a' as const, forca: 1, raspa, sopro }, d = d1 + d2;

@@ -3,12 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { Anim, Tela } from '../cena/mundo';
 import type { Aba, Estado, Jogo, Morador } from '../jogo';
 import { Motor } from '../som/motor';
-import { IconeBolinhas, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons, IconeUrso, IconeVolume } from './icones';
+import { IconeSnow, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons, IconeUrso, IconeVolume } from './icones';
 import { MesaDeSons } from './MesaDeSons';
 import { Chave, Fps, PainelDeDesempenho, PainelDeSom, Placar } from './Paineis';
 
 const ABAS: [Aba, string, () => React.JSX.Element][] = [
-  ['bolinhas', 'Bolinhas', IconeBolinhas], ['palhaco', 'Palhaço', IconePalhaco], ['robo', 'Robô', IconeRobo], ['urso', 'Urso', IconeUrso],
+  ['snow', 'Snow', IconeSnow], ['palhaco', 'Palhaço', IconePalhaco], ['robo', 'Robô', IconeRobo], ['urso', 'Urso', IconeUrso],
   ['cenas', 'Cenas', IconeCenas], ['oficina', 'Oficina', IconeOficina], ['sons', 'Sons', IconeSons],
 ];
 interface Ato { nome: string; faz: (j: Jogo) => void; sim: (e: Estado, j: Jogo) => boolean }
@@ -17,9 +17,9 @@ const cena = (tela: Tela, nome: string): Ato => ({ nome, faz: (j) => j.atuar(tel
 const BRONCA: Ato = { nome: 'Dar bronca', faz: (j) => j.darBronca(), sim: (_, j) => j.ehBronca() };
 const deTodos = (t: Tela): Ato[] => [ato(t, 'andando', 'Andar'), ato(t, 'trabalhando', 'Trabalhar'), ato(t, 'reclamando', 'Reclamar'), ato(t, 'piada', 'A piada'), BRONCA];
 const ATOS: Record<Exclude<Aba, 'sons'>, Ato[]> = {
-  bolinhas: [
-    { nome: 'Correr', faz: (j) => j.atuar('bolinhas', j.estado.anim === 'correr' ? 'parado' : 'correr'), sim: (e) => e.anim === 'correr' },
-    ato('bolinhas', 'latir', 'Latir'), ato('bolinhas', 'coco', 'Cocô'), ato('bolinhas', 'petisco', 'Petisco'), ato('bolinhas', 'roubo', 'Roubar'), BRONCA,
+  snow: [
+    { nome: 'Correr', faz: (j) => j.atuar('snow', j.estado.anim === 'correr' ? 'parado' : 'correr'), sim: (e) => e.anim === 'correr' },
+    ato('snow', 'latir', 'Latir'), ato('snow', 'coco', 'Cocô'), ato('snow', 'petisco', 'Petisco'), ato('snow', 'roubo', 'Roubar'), BRONCA,
   ],
   palhaco: deTodos('palhaco'), robo: deTodos('robo'), urso: deTodos('urso'),
   cenas: [cena('juntos', 'O susto'), cena('caixa', 'A caixa'), cena('multidao', '40 bonecos'), cena('adivinha', 'Quem falou?')],
@@ -74,7 +74,7 @@ function Atos({ jogo }: { jogo: Jogo }) {
   );
 }
 
-const NOMES: Record<Morador, string> = { bolinhas: 'a Bolinhas', palhaco: 'o palhaço', robo: 'o robô', urso: 'o urso' };
+const NOMES: Record<Morador, string> = { snow: 'a Snow', palhaco: 'o palhaço', robo: 'o robô', urso: 'o urso' };
 /** Quatro caras e uma voz: quem está dentro da caixa? */
 function Palpite({ jogo }: { jogo: Jogo }) {
   const c = jogo.adivinha, { anim } = jogo.estado, [certas, total] = c.total;
@@ -82,7 +82,7 @@ function Palpite({ jogo }: { jogo: Jogo }) {
     <div className="palpite">
       <p role="status">{anim === 'acertou' ? `Isso, era ${NOMES[c.quem]}!` : anim === 'errou' ? `Era ${NOMES[c.quem]}. E não gostou.` : 'De quem é essa voz?'}{total > 0 && <small>{certas} de {total}</small>}</p>
       <div>
-        {(['bolinhas', 'palhaco', 'robo', 'urso'] as const).map((q) => {
+        {(['snow', 'palhaco', 'robo', 'urso'] as const).map((q) => {
           const Icone = ABAS.find(([a]) => a === q)![2], sinal = anim === 'parado' ? '' : q === c.quem ? ' certo' : q === c.palpite ? ' errado' : ' fora';
           return <button key={q} className={`tecla${sinal}`} disabled={anim !== 'parado'} aria-label={NOMES[q]} onClick={() => jogo.palpitar(q)}><Icone /></button>;
         })}

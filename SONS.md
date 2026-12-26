@@ -13,7 +13,7 @@ Todos os sons desta versão são gerados por código dentro deste repositório (
 | Coro dos quarenta, onda, pisada geral | As vozes de cada morador empilhadas com atrasos mínimos | `coro.ts` |
 | Bóing, rangido e mola | Vibração de uma barra presa em uma ponta | `efeitos.ts` |
 | Batidas de madeira, tampa, petisco, ploft | Soma de modos de vibração de cada material | `efeitos.ts` |
-| Latido e apertos da Bolinhas | Apito de brinquedo de apertar, com ar | `efeitos.ts` |
+| Latido e apertos da Snow | Apito de brinquedo de apertar, com ar | `efeitos.ts` |
 | Bandinha e caixinha de música | Melodias originais, escritas para o jogo | `musica.ts` |
 
 ## Regra para arquivos de áudio

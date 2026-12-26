@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DURACAO_BOLINHAS } from '../src/bonecos/bolinhas/modelo';
+import { DURACAO_SNOW } from '../src/bonecos/snow/modelo';
 import { DURACAO_PALHACO } from '../src/bonecos/palhaco/animacoes';
 import { DURACAO_ROBO } from '../src/bonecos/robo/tempos';
 import { DURACAO_URSO } from '../src/bonecos/urso/tempos';
@@ -13,7 +13,7 @@ import { NOMES, fazer, receita, type NomeSom } from '../src/som/receitas';
 const duracoes = new Map<string, number>();
 const dura = (n: NomeSom) => { if (!duracoes.has(n)) duracoes.set(n, fazer(n, 1).length / TAXA); return duracoes.get(n)!; };
 const cenas = [
-  ...(['parado', 'correr', 'latir', 'coco', 'petisco', 'roubo', 'desfeita'] as const).map((a) => ['bolinhas', a, DURACAO_BOLINHAS[a]] as const),
+  ...(['parado', 'correr', 'latir', 'coco', 'petisco', 'roubo', 'desfeita'] as const).map((a) => ['snow', a, DURACAO_SNOW[a]] as const),
   ...(['parado', 'andando', 'trabalhando', 'reclamando', 'piada', 'surpresa', 'bronca', 'placa', 'tonto'] as const).map((a) => ['palhaco', a, DURACAO_PALHACO[a]] as const),
   ...(['parado', 'andando', 'trabalhando', 'reclamando', 'piada', 'multa', 'chamando', 'tonto'] as const).map((a) => ['robo', a, DURACAO_ROBO[a]] as const),
   ...(['parado', 'andando', 'trabalhando', 'reclamando', 'piada', 'abraco', 'tonto'] as const).map((a) => ['urso', a, DURACAO_URSO[a]] as const),

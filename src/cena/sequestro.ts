@@ -1,4 +1,4 @@
-// Tempos da cena da caixa, em segundos. O urso dorme de sentinela, o robô vai multá-lo, e a Bolinhas aproveita que ninguém está olhando.
+// Tempos da cena da caixa, em segundos. O urso dorme de sentinela, o robô vai multá-lo, e a Snow aproveita que ninguém está olhando.
 // Animações, câmera e sons usam os mesmos números.
 import { limitar, suave, trilha } from '../nucleo/matematica';
 
@@ -18,12 +18,12 @@ export const MULTA_NO_VIDRO: [number, number] = [0.46, 0.5];
 /** Lugares no quintal, em x e z. */
 export const NA_CAIXA = { urso: [-0.5, 0.1], robo: [0.12, 0.26], porta: [0.92, -0.9], caixa: [0.62, -1.5] } as const;
 export const ESCALA_NA_CAIXA = 0.42;
-/** Distância entre o meio da Bolinhas e a boca dela, quando ela abaixa para pegar. */
+/** Distância entre o meio da Snow e a boca dela, quando ela abaixa para pegar. */
 const BOCA = 1.25;
 export const LARGURA_DA_CORRIDA = 5.2;
 
 /** Onde ela está e para onde olha. `giro` 0 é para a direita da tela. */
-export function rotaDaBolinhas(c: number): { x: number; y: number; z: number; giro: number; visivel: boolean; corre: number; anda: number } {
+export function rotaDaSnow(c: number): { x: number; y: number; z: number; giro: number; visivel: boolean; corre: number; anda: number } {
   const parada = NA_CAIXA.urso[0] - BOCA, z = NA_CAIXA.urso[1] - 0.04, o = { x: parada, y: 0, z, giro: 0, visivel: true, corre: 0, anda: 0 };
   if (c < S.entra - 0.1) { // uma cabeça enorme aparece devagar atrás da caixa
     const sobe = trilha(c, S.espia, 0, S.espia + 0.7, 1, S.abaixa, 1, S.abaixa + 0.22, 0);
@@ -39,7 +39,7 @@ export function rotaDaBolinhas(c: number): { x: number; y: number; z: number; gi
 }
 /** O urso está na boca dela? */
 export const naBoca = (c: number): boolean => c >= S.morde && c < S.solta;
-export const carregando = (c: number): boolean => naBoca(c) && (c < S.some || c >= S.passa1) && rotaDaBolinhas(c).visivel;
+export const carregando = (c: number): boolean => naBoca(c) && (c < S.some || c >= S.passa1) && rotaDaSnow(c).visivel;
 
 /** Caminho do robô: sai pela porta, para ao lado do urso e nunca vê nada. Ângulo 0 olha para a direita da tela. */
 export function rotaDoRobo(c: number): { x: number; z: number; giro: number } {

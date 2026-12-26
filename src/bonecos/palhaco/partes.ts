@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { TAU, sorteio } from '../../nucleo/matematica';
 import { Cola, encaixe, grupo, malha, material, paraGeometria } from '../../nucleo/pecas';
-import { bolota, tufo } from '../bolinhas/gerador';
+import { bolota, tufo } from '../snow/gerador';
 
 export type Brilho = THREE.MeshStandardMaterialParameters;
 

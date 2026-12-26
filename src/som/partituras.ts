@@ -1,7 +1,7 @@
 // Partituras: que som toca em que instante de cada animação. Os tempos vêm das próprias animações.
 import { CORO } from '../cena/coro';
 import { ENCONTRO as E } from '../cena/encontro';
-import { DESFEITA, PASSADA } from '../bonecos/bolinhas/modelo';
+import { DESFEITA, PASSADA } from '../bonecos/snow/modelo';
 import { ANDA, CARIMBADAS, CARIMBO, CHAMA, MULTA, PARA_DE_DANCAR, PILHA, RADIO, RAIVA, REV, carimbaVidro } from '../bonecos/robo/tempos';
 import { ABRACO, BOCEJO, COCHILO, PENA, QUEIXA, RONCO, SONAMBULO, TONTO_URSO, VARRE } from '../bonecos/urso/tempos';
 import { AGARRA, BATE1, BATE2, BATIDA, BOING, CORDA, ESPIA, LANCES, PARADA, PASSOS, QUEDAS, RECOLHE, SAI, SAIDA, SOLTA, VOLTA1, VOLTA2, voltasDaCorda } from '../bonecos/palhaco/animacoes';
@@ -150,7 +150,7 @@ Object.assign(palhaco, {
   ],
 } satisfies Partial<Record<Anim, Partitura>>);
 
-const bolinhas: Partial<Record<Anim, Partitura>> = {
+const snow: Partial<Record<Anim, Partitura>> = {
   parado: (volta) => [s(0.5, 'arfar', 0.9), s(volta % 2 ? 3.85 : 2.28, 'ganido', 0.8), s(5.4, 'arfar', 0.8)],
   correr: (volta) => [...galope(0, TAU / PASSADA, () => 1), ...(volta % 6 === 1 ? [s(0.05, 'panico', 0.75)] : [])],
   latir: () => [s(0.555, 'latido', 0.85), s(1.105, 'latido', 0.95), s(1.655, 'latido', 1.15), s(1.97, 'aperto', 0.75, { tom: -5 }), s(2.42, 'ganido', 1)],
@@ -411,7 +411,7 @@ const multidao: Partial<Record<Anim, Partitura>> = {
   tonto: () => [s(0, 'tontura', 0.9), s(0.35, 'ue', 0.8), s(0.8, 'bipDuvida', 0.7), s(1.5, 'urHum', 0.9), s(2.3, 'deCostas', 0.5), s(3.1, 'bipMomento', 0.7), s(3.6, 'ai', 0.8)],
 };
 
-const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, bolinhas, robo, urso, juntos, caixa, consertos: {}, multidao, adivinha: {} };
+const TODAS: Record<Tela, Partial<Record<Anim, Partitura>>> = { palhaco, snow, robo, urso, juntos, caixa, consertos: {}, multidao, adivinha: {} };
 
 /** Eventos de uma volta da animação, em ordem. */
 export const partitura = (tela: Tela, anim: Anim, volta = 0, vez = volta): Evento[] => (TODAS[tela][anim]?.(volta, vez) ?? []).sort((a, b) => a.t - b.t);

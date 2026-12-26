@@ -17,15 +17,15 @@ import type { Anim, Mundo } from '../mundo';
 import type { Enquadro } from '../palco';
 import { Cena, type Alvo } from './cena';
 
-export type Quem = 'bolinhas' | 'palhaco' | 'robo' | 'urso';
-const TODOS: Quem[] = ['bolinhas', 'palhaco', 'robo', 'urso'];
+export type Quem = 'snow' | 'palhaco' | 'robo' | 'urso';
+const TODOS: Quem[] = ['snow', 'palhaco', 'robo', 'urso'];
 /** Só vozes: nenhum destes sons entrega o dono pelo barulho do corpo. */
 const VOZES: Record<Quem, NomeSom[]> = {
-  bolinhas: ['latido', 'ganido', 'latido', 'bufo'], palhaco: ['risadinha', 'resmungo', 'cantarola', 'ue', 'opa'],
+  snow: ['latido', 'ganido', 'latido', 'bufo'], palhaco: ['risadinha', 'resmungo', 'cantarola', 'ue', 'opa'],
   robo: ['bipOi', 'bipDuvida', 'bipReclama', 'bipDesculpa', 'bipContente'], urso: ['urBocejo', 'urQueixa', 'urHum', 'urTudoBem', 'urRisada'],
 };
-const FELIZ: Record<Quem, NomeSom> = { bolinhas: 'latido', palhaco: 'tada', robo: 'bipContente', urso: 'urContente' }, OFENDIDO: Record<Quem, NomeSom> = { bolinhas: 'bufo', palhaco: 'nanao', robo: 'bipReclama', urso: 'urQueixa' };
-const PISA: Record<Quem, NomeSom> = { bolinhas: 'patinha', palhaco: 'boing', robo: 'passoLata', urso: 'passoFofo' };
+const FELIZ: Record<Quem, NomeSom> = { snow: 'latido', palhaco: 'tada', robo: 'bipContente', urso: 'urContente' }, OFENDIDO: Record<Quem, NomeSom> = { snow: 'bufo', palhaco: 'nanao', robo: 'bipReclama', urso: 'urQueixa' };
+const PISA: Record<Quem, NomeSom> = { snow: 'patinha', palhaco: 'boing', robo: 'passoLata', urso: 'passoFofo' };
 /** Acertou: a porta estoura e ele pula para fora. */
 const C = { abre: 0.04, sai: 0.1, chega: 0.48, entra: 3.75, some: 4.13, bate: 4.2, fim: 4.8 };
 /** Errou: a porta abre devagar, ele encara, reclama com o jogador e bate a porta na cara dele. */
@@ -38,7 +38,7 @@ export class CenaAdivinha extends Cena {
   quem: Quem = 'robo';
   palpite: Quem | null = null;
   /** Acertos e tentativas de cada um, para saber qual voz ainda confunde. */
-  readonly placar: Record<Quem, [number, number]> = { bolinhas: [0, 0], palhaco: [0, 0], robo: [0, 0], urso: [0, 0] };
+  readonly placar: Record<Quem, [number, number]> = { snow: [0, 0], palhaco: [0, 0], robo: [0, 0], urso: [0, 0] };
   private proxima = 0;
   private conta = 0;
   private ultima: NomeSom | '' = '';
@@ -47,8 +47,8 @@ export class CenaAdivinha extends Cena {
   get total(): [number, number] { return TODOS.reduce<[number, number]>((s, q) => [s[0] + this.placar[q][0], s[1] + this.placar[q][1]], [0, 0]); }
 
   entrar(anim: Anim, trocou: boolean): void {
-    const { quintal: q, palco, palhaco, robo, urso, bolinhas } = this.m;
-    for (const b of [palhaco, robo, urso, bolinhas]) b.raiz.visible = false;
+    const { quintal: q, palco, palhaco, robo, urso, snow } = this.m;
+    for (const b of [palhaco, robo, urso, snow]) b.raiz.visible = false;
     robo.cenario.visible = urso.cenario.visible = false;
     this.caixa.raiz.visible = true;
     palco.enquadrar(LARGO, trocou);
@@ -57,16 +57,16 @@ export class CenaAdivinha extends Cena {
       this.esconder(); this.proxima = 0.7; this.conta = 0; this.caixa.porta = 0;
       return;
     }
-    if (anim === 'acertou') palco.enquadrar(this.quem === 'bolinhas' ? ALTO : PERTO, false);
+    if (anim === 'acertou') palco.enquadrar(this.quem === 'snow' ? ALTO : PERTO, false);
     palhaco.escala = 0.33; robo.escala = urso.escala = 0.42;
-    if (this.quem !== 'bolinhas') this.m[this.quem].reiniciar();
+    if (this.quem !== 'snow') this.m[this.quem].reiniciar();
   }
-  override sair(): void { const { palhaco, robo, urso, bolinhas } = this.m; for (const b of [palhaco, robo, urso, bolinhas]) b.raiz.visible = false; this.caixa.raiz.visible = false; }
+  override sair(): void { const { palhaco, robo, urso, snow } = this.m; for (const b of [palhaco, robo, urso, snow]) b.raiz.visible = false; this.caixa.raiz.visible = false; }
   duracao(anim: Anim): number { return anim === 'acertou' ? C.fim : anim === 'errou' ? E.fim : 1e9; }
 
   /** Entra outro morador na caixa, nunca o mesmo duas vezes seguidas. */
   private esconder(): void {
-    const l = TODOS.filter((q) => q !== this.quem && (q !== 'bolinhas' || this.m.bolinhas.pronta));
+    const l = TODOS.filter((q) => q !== this.quem && (q !== 'snow' || this.m.snow.pronta));
     this.quem = l[Math.floor(Math.random() * l.length)];
     this.palpite = null;
   }
@@ -105,7 +105,7 @@ export class CenaAdivinha extends Cena {
   }
 
   private acertou(dt: number, t: number, passou: (k: number) => boolean): void {
-    const { m, quem: q } = this, dela = q === 'bolinhas';
+    const { m, quem: q } = this, dela = q === 'snow';
     this.caixa.porta = t > C.abre && t < C.bate ? 1 : 0;
     if (passou(C.abre)) { m.dizer('abaAbre', { vol: 1.1, tom: 4 }); this.caixa.sacudir(1.2); }
     if (passou(C.sai)) m.dizer('consertou', { vol: 0.9 });
@@ -121,7 +121,7 @@ export class CenaAdivinha extends Cena {
     this.dele(dt, t - C.chega, k, 0.3 * pula, t > C.sai && t < C.some, true, 0, 0);
   }
   private errou(dt: number, t: number, passou: (k: number) => boolean): void {
-    const { m, quem: q } = this, dela = q === 'bolinhas';
+    const { m, quem: q } = this, dela = q === 'snow';
     if (passou(0.02)) m.som?.musica(false);
     this.caixa.porta = t < E.abre ? 0 : t < E.bate ? 0.92 * suave((t - E.abre) / 0.7) : 0;
     if (passou(E.abre)) m.dizer('rangido', { vol: 1.2, tom: 3 });
@@ -139,14 +139,14 @@ export class CenaAdivinha extends Cena {
 
   /** Ela não cabe na porta: a cabeça sobe por trás da caixa. */
   private dela(dt: number, _t: number, sobe: number, anim: 'latir' | 'desfeita', ta: number): void {
-    const b = this.m.bolinhas;
+    const b = this.m.snow;
     b.raiz.visible = b.pronta && sobe > 0.01;
     b.raiz.userData.giro = CAMERA;
     b.raiz.position.set(LUGAR.atras[0], misturar(-1.5, 0.5, sobe), LUGAR.atras[1]);
     b.atualizar(dt, { anim, t: Math.max(0, ta), camera: this.m.palco.camera.position });
   }
   private dele(dt: number, ta: number, frente: number, alto: number, aparece: boolean, feliz: boolean, bravo: number, pisca: number): void {
-    const { palhaco: p, robo: r, urso: u, palco } = this.m, camera = palco.camera.position, q = this.quem as Exclude<Quem, 'bolinhas'>, b = this.m[q], t = Math.max(0, ta);
+    const { palhaco: p, robo: r, urso: u, palco } = this.m, camera = palco.camera.position, q = this.quem as Exclude<Quem, 'snow'>, b = this.m[q], t = Math.max(0, ta);
     b.casa.x = LUGAR.x; b.casa.z = misturar(LUGAR.dentro, LUGAR.fora, frente); b.casa.giro = CAMERA;
     if (q === 'robo') r.atualizar(dt, { anim: (feliz && ta > 0 ? 'festa' : 'montagem') as AnimRobo, t, camera, ajuste: feliz ? undefined : (x) => {
       olharRobo(x, 1, 0.8); fazer(x.p, misturar(0, 1, bravo) > 0.4 ? CARAS_ROBO.bravo : CARAS_ROBO.desconfiado); x.boca = 'brava'; x.p.palpE *= 1 - pisca; x.p.palpD *= 1 - pisca; x.p.frente += 0.16 * bravo; x.p.treme = 0.3 * bravo;

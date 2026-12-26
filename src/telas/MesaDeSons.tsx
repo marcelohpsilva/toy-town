@@ -5,7 +5,7 @@ import { VOTOS, type Voto } from '../nucleo/caderno';
 import { NOMES, receita, type Dono, type NomeSom } from '../som/receitas';
 import { Cara, IconeTocar } from './icones';
 
-const DONOS: Dono[] = ['Palhaço de mola', 'Robô de lata', 'Urso de pelúcia', 'Bolinhas', 'Todo mundo', 'Consertos', 'Quintal'];
+const DONOS: Dono[] = ['Palhaço de mola', 'Robô de lata', 'Urso de pelúcia', 'Snow', 'Todo mundo', 'Consertos', 'Quintal'];
 const VISIVEIS = NOMES.filter((n) => !receita(n).oculto);
 export const NOME_DO_VOTO: Record<Voto, string> = { engracado: 'engraçado', semgraca: 'sem graça', irritante: 'irritante' };
 const RODADA = 10;
