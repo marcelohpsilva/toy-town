@@ -29,6 +29,20 @@ export const TIMBRES = {
   robo: { boca: 1.28, sopro: 0, mola: 0, corpo: 1480, brilho: 6500 },
   /** Robozinho de plástico, minúsculo. */
   robozinho: { boca: 1.62, sopro: 0.02, mola: 0, corpo: 2300, brilho: 7000 },
+  /** Pulmão de plástico oco, com capacete em volta. */
+  soldado: { boca: 1.12, sopro: 0.02, mola: 0, corpo: 1750, brilho: 5200 },
+  /** Bigode na frente de tudo. */
+  mecanico: { boca: 0.96, sopro: 0.08, mola: 0, corpo: 880, brilho: 2900, bamba: 0.35 },
+  /** Cabeça de vinil, vazia e polida. */
+  boneca: { boca: 1.36, sopro: 0.08, mola: 0, corpo: 2450, brilho: 6800 },
+  /** Radiador e entusiasmo. */
+  carrinho: { boca: 1.18, sopro: 0, mola: 0.1, corpo: 1250, brilho: 4600 },
+  /** Peito de herói, de plástico maciço. */
+  articulado: { boca: 0.88, sopro: 0.04, mola: 0, corpo: 460, brilho: 3600, bamba: 0.15 },
+  /** Massa molhada: tudo sai redondo. */
+  massinha: { boca: 1.3, sopro: 0.03, mola: 0, corpo: 640, brilho: 2300 },
+  /** Uma caverna com educação. */
+  dinossauro: { boca: 0.78, sopro: 0.12, mola: 0, corpo: 330, brilho: 2600, bamba: 0.5 },
 } satisfies Record<string, Timbre>;
 
 const VOGAIS: Record<Vogal, [number, number, number]> = {

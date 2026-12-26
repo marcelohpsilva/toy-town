@@ -6,7 +6,9 @@ import { Palhaco, type AnimPalhaco } from '../bonecos/palhaco/modelo';
 import { Robo, type AnimRobo } from '../bonecos/robo/modelo';
 import { Urso, type AnimUrso } from '../bonecos/urso/modelo';
 import type { Boneco } from '../bonecos/boneco';
-import { Roupa } from '../bonecos/roupas';
+import { Roupa, type Corpo } from '../bonecos/roupas';
+import { Figura } from '../bonecos/novos/figura';
+import { ehNovo, type TipoNovo } from '../bonecos/novos/partes';
 import type { Tipo } from '../regras/conteudo';
 import type { Moeda } from '../regras/precos';
 import { TAU } from '../nucleo/matematica';
@@ -44,6 +46,8 @@ export type Tela = 'cidade' | 'oficina' | 'snow' | 'palhaco' | 'robo' | 'urso' |
 export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda' | 'limpar' | 'martelar' | 'pintar' | 'chave';
 export type Anim = AnimSnow | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
+
+const DONO_NOVO: Partial<Record<Dono, TipoNovo>> = { Soldado: 'soldado', 'Mecânico': 'mecanico', Boneca: 'boneca', Carrinho: 'carrinho', Articulado: 'articulado', Massinha: 'massinha', Dinossauro: 'dinossauro' };
 
 const CENAS: Record<Tela, new (m: Mundo) => Cena> = { cidade: CenaCidade, oficina: CenaOficina, snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
 
@@ -122,9 +126,12 @@ export class Mundo {
   get robo(): Robo { return (this._robo ??= this.receberBoneco(new Robo(this.brilho), 'robo')); }
   private _urso: Urso | null = null;
   get urso(): Urso { return (this._urso ??= this.receberBoneco(new Urso(this.brilho), 'urso')); }
+  private figuras: Partial<Record<TipoNovo, Figura>> = {};
+  /** O brinquedo de perto de cada tipo. */
+  corpo(t: Tipo): Corpo { return ehNovo(t) ? (this.figuras[t] ??= this.receberBoneco(new Figura(t, this.brilho), t)) : this[t]; }
   private roupas: Partial<Record<Tipo, Roupa>> = {};
   /** O que o boneco de perto está vestindo. Só existe depois que alguém precisa trocar a cor ou o enfeite dele. */
-  roupa(t: Tipo): Roupa { return (this.roupas[t] ??= new Roupa(this[t], t)); }
+  roupa(t: Tipo): Roupa { return (this.roupas[t] ??= new Roupa(this.corpo(t), t)); }
   /** Devolve a todos a cara de fábrica. */
   despir(): void { for (const r of Object.values(this.roupas)) { r.vestir({ cores: {}, enfeite: 'nenhum' }); r.estragar([]); } }
   private gestos: Partial<Record<AnimConserto, Gesto>> = {};
@@ -242,7 +249,7 @@ export class Mundo {
 
   /** Quem empresta a boca para cada voz. */
   private dono(d: Dono): Falante | null {
-    const b: Falante | null = d === 'Palhaço de mola' ? this.palhaco : d === 'Robô de lata' ? this._robo : d === 'Urso de pelúcia' ? this._urso : null;
+    const b: Falante | null = d === 'Palhaço de mola' ? this.palhaco : d === 'Robô de lata' ? this._robo : d === 'Urso de pelúcia' ? this._urso : DONO_NOVO[d] ? this.figuras[DONO_NOVO[d]!] ?? null : null;
     return b?.raiz.visible ? b : null;
   }
   /** Toca um som; se for fala, a boca do dono acompanha. */
@@ -313,7 +320,7 @@ export class Mundo {
 
   private ultimaFala: NomeSom | '' = '';
   /** Sorteia uma fala sem repetir a anterior. */
-  sortear(l: NomeSom[]): NomeSom { const o = l.length > 1 ? l.filter((x) => x !== this.ultimaFala) : l; return (this.ultimaFala = o[Math.floor(Math.random() * o.length)]) as NomeSom; }
+  sortear(l: readonly NomeSom[]): NomeSom { const o = l.length > 1 ? l.filter((x) => x !== this.ultimaFala) : l; return (this.ultimaFala = o[Math.floor(Math.random() * o.length)]) as NomeSom; }
 
   /** Um toque curto: tudo responde com movimento e som. */
   cutucar(px: number, py: number): string {

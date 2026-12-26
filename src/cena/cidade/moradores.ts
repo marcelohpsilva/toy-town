@@ -1,6 +1,10 @@
 // Quem mora, espera ou passa pela cidade. As regras dizem onde cada um deve estar; aqui eles vão até lá, e vivem no caminho.
 import * as THREE from 'three';
 import { fazer } from '../../bonecos/boneco';
+import { fazerCorpo, mover } from '../../bonecos/fantoche';
+import * as G from '../../bonecos/gesto';
+import { Figura } from '../../bonecos/novos/figura';
+import { ehNovo } from '../../bonecos/novos/partes';
 import { aberto, encarar, levar, mao } from '../../bonecos/palhaco/gestos';
 import { DURACAO_PALHACO, Palhaco, type AnimPalhaco, type Contexto } from '../../bonecos/palhaco/modelo';
 import { CARAS, fazerCara } from '../../bonecos/palhaco/rosto';
@@ -9,36 +13,33 @@ import { CARAS_ROBO } from '../../bonecos/robo/rosto';
 import { Roupa, type Corpo } from '../../bonecos/roupas';
 import { DURACAO_URSO, Urso, type AnimUrso, type CtxUrso } from '../../bonecos/urso/modelo';
 import { CARAS_URSO } from '../../bonecos/urso/rosto';
-import { TAU, aproximar, janela, limitar, misturar, suave } from '../../nucleo/matematica';
+import { TAU, aproximar, janela, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
 import { grupo } from '../../nucleo/pecas';
 import { lotesLivres, moradias, moradorDe, type Boneco, type Cidade } from '../../regras/cidade';
-import { ESTRAGOS, type Estrago, type Tipo } from '../../regras/conteudo';
+import { ESTRAGOS, TIPOS, type Estrago, type Tipo } from '../../regras/conteudo';
 import { faltaConsertar } from '../../regras/oficina';
 import { planejarFala } from '../../som/fala';
 import { receita, type NomeSom } from '../../som/receitas';
 import { bravoPalhaco, bravoRobo, bravoUrso, deCostas } from '../batepe';
 import { CORO as R } from '../coro';
+import { ALTURA, ENCOSTA, NA_CIDADE as TAMANHO, PISA, POUSO, SOZINHO, VOZES } from '../gente';
 import { Turma } from '../multidao';
 import type { Anim, Mundo } from '../mundo';
-import { Caminhada, Rota, andarPalhaco, andarRobo, andarUrso, type Ponto } from './andar';
+import { Caminhada, Rota, andarNovo, andarPalhaco, andarRobo, andarUrso, type Ponto } from './andar';
 import { Balao } from './baloes';
+import { VOLTA, jeito, proseia } from './jeitos';
 import { cartazDeCasa, mala } from './mala';
 import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, VAGA, caminho, chaoEm, indice, noLote } from './planta';
 import { Trambolho } from './trambolho';
 
-/** Tamanho de cada um na cidade e altura em palmos, para acertar o dedo. */
-export const TAMANHO: Record<Tipo, number> = { robo: 0.3, urso: 0.31, palhaco: 0.25 };
-export const ALTURA: Record<Tipo, number> = { robo: 2.25, urso: 2.05, palhaco: 2.75 };
+export { ALTURA, TAMANHO };
 const LOTACAO = 18, FRENTE = -Math.PI / 2;
-const VIDA: Record<Tipo, readonly string[]> = { robo: ['parado', 'festa', 'parado', 'reclamando'], urso: ['parado', 'parado', 'reclamando', 'parado'], palhaco: ['parado', 'guardado', 'surpresa', 'parado', 'reclamando'] };
-const NEUTRO: Record<Tipo, string> = { robo: 'montagem', urso: 'costura', palhaco: 'solto' };
-const DURA: Record<Tipo, Record<string, number>> = { robo: DURACAO_ROBO, urso: DURACAO_URSO, palhaco: DURACAO_PALHACO };
-const CONVERSA: Record<Tipo, NomeSom[]> = { robo: ['bipOi', 'bipDuvida', 'bipContente', 'bipMomento'], urso: ['urOi', 'urHum', 'urTudoBem', 'urUe'], palhaco: ['risadinha', 'ue', 'opa', 'hunf'] };
-const SOZINHO: Record<Tipo, NomeSom[]> = { robo: ['servo', 'bipContente', 'bipSuspiro'], urso: ['ronco', 'urSonho', 'urBocejo'], palhaco: ['cantarola', 'risadinha', 'soluco'] };
-const SUSTO: Record<Tipo, NomeSom> = { robo: 'bipSusto', urso: 'urAcordou', palhaco: 'opa' };
-const GOSTOU: Record<Tipo, NomeSom> = { robo: 'bipContente', urso: 'urContente', palhaco: 'risada' };
-const TOQUE: Record<Tipo, [NomeSom, NomeSom[]]> = { robo: ['lata', ['bipSusto', 'bipDuvida', 'bipOi', 'bipDesculpa']], urso: ['fuic', ['urRisada', 'urHum', 'urUe', 'urAcordou']], palhaco: ['boing', ['opa', 'ai', 'risadinha', 'ue', 'risada']] };
-const PISA: Record<Tipo, NomeSom> = { robo: 'passoLata', urso: 'passoFofo', palhaco: 'sapato' }, POUSO: Record<Tipo, NomeSom> = { robo: 'passoLata', urso: 'fumf', palhaco: 'boing' };
+const deTodos = <T>(f: (t: Tipo) => T): Record<Tipo, T> => Object.fromEntries(TIPOS.map((t) => [t, f(t)])) as Record<Tipo, T>, so = <T>(t: Tipo, m: Partial<Record<Tipo, T>>, resto: T): T => m[t] ?? resto;
+/** Três têm animações próprias; os novos dão voltas no jeito deles (jeitos.ts). */
+const VIDA = deTodos<readonly string[]>((t) => so(t, { robo: ['parado', 'festa', 'parado', 'reclamando'], urso: ['parado', 'parado', 'reclamando', 'parado'], palhaco: ['parado', 'guardado', 'surpresa', 'parado', 'reclamando'] }, ['jeito']));
+const NEUTRO = deTodos((t) => so(t, { robo: 'montagem', urso: 'costura', palhaco: 'solto' }, 'neutro'));
+const DURA = deTodos<Record<string, number>>((t) => (ehNovo(t) ? { jeito: VOLTA[t] } : so<Record<string, number>>(t, { robo: DURACAO_ROBO, urso: DURACAO_URSO, palhaco: DURACAO_PALHACO }, {})));
+const TOQUE = deTodos<[NomeSom, readonly NomeSom[]]>((t) => so<[NomeSom, readonly NomeSom[]]>(t, { robo: ['lata', ['bipSusto', 'bipDuvida', 'bipOi', 'bipDesculpa']], urso: ['fuic', ['urRisada', 'urHum', 'urUe', 'urAcordou']], palhaco: ['boing', ['opa', 'ai', 'risadinha', 'ue', 'risada']] }, [ENCOSTA[t], [...VOZES[t].susto, ...VOZES[t].oi, ...VOZES[t].feliz]]));
 
 export type Papel = 'mora' | 'fila' | 'espera' | 'maquina' | 'sai';
 /** `vaga` é o número do lote para quem mora ou espera casa, e o da fila para os outros. Negativa: espera na calçada, por falta de lote. */
@@ -57,6 +58,8 @@ export interface Ator {
   /** Para onde olha quando algo chama atenção, e há quanto tempo. */
   olha: number; vendo: THREE.Vector3; atraso: number; estreia: number;
   balao: Balao; mala: THREE.Object3D | null;
+  /** Uma cena da rua (pirraça, briga, abraço) tomou conta dele: é ela quem dá a pose. */
+  atua?: ((g: G.Gesto, dt: number) => void) | null;
 }
 /** O que a pose precisa saber neste quadro. */
 interface Agora { t: number; anda: Caminhada['passo'] | null; coro: number; vira: number; ergue: number; amassa: number; voa: number; olha: number; papo: number }
@@ -72,7 +75,7 @@ export class Elenco {
   readonly trambolho: Trambolho;
   readonly gente: Ator[] = [];
   private turmas: Partial<Record<Tipo, Turma>> = {};
-  private livres: Record<Tipo, { b: Corpo; roupa: Roupa }[]> = { robo: [], urso: [], palhaco: [] };
+  private livres = deTodos<{ b: Corpo; roupa: Roupa }[]>(() => []);
   private proximaFala = 3; private proximaVisita = 9;
   /** Quem está debaixo da lupa não sai do lugar. */
   parado: Ator | null = null;
@@ -85,17 +88,19 @@ export class Elenco {
   private fabricar(tipo: Tipo): { b: Corpo; roupa: Roupa } | null {
     let t = this.turmas[tipo];
     if (t && t.tamanho >= LOTACAO) return null;
-    const env = this.m.reflexo, b = tipo === 'robo' ? new Robo(env, true) : tipo === 'urso' ? new Urso(env, true) : new Palhaco(env, true), roupa = new Roupa(b, tipo, true);
+    const env = this.m.reflexo, b = fazerCorpo(tipo, env, true), roupa = new Roupa(b, tipo, true);
     b.escala = TAMANHO[tipo];
-    if (!t) { const grandes = ['corpo', 'cabeca', 'barriga', 'caixa', 'tampa', 'pe', 'sapato', 'orelha', 'touca']; t = this.turmas[tipo] = new Turma(b.raiz, LOTACAO, (p) => grandes.includes(p), 'tinta'); this.grupo.add(t.grupo); }
+    if (!t) { const grandes = ['corpo', 'cabeca', 'barriga', 'caixa', 'tampa', 'pe', 'sapato', 'orelha', 'touca']; t = this.turmas[tipo] = new Turma(b.raiz, LOTACAO, (p) => ehNovo(tipo) || grandes.includes(p), 'tinta'); this.grupo.add(t.grupo); }
     t.entrar(b.raiz);
     b.raiz.visible = false;
     if (!(b instanceof Palhaco)) b.soprar = (s, ponto, dir, forca) => { if (s !== 'poeira') this.m.sopros.soltar(s, ponto, dir, (forca ?? 1) * 0.8); };
     return { b, roupa };
   }
+  /** De quem vale a pena ter um reserva: os três primeiros e quem a cidade já conhece. */
+  precisa: readonly Tipo[] = ['urso', 'palhaco', 'robo'];
   /** Deixa um reserva de cada tipo pronto, para o próximo não travar a tela ao aparecer. Devolve falso quando não há o que fazer. */
   adiantar(): boolean {
-    for (const t of ['urso', 'palhaco', 'robo'] as const) if (!this.livres[t].length && (this.turmas[t]?.tamanho ?? 0) < LOTACAO) { const n = this.fabricar(t); if (n) { this.livres[t].push(n); this.turmas[t]!.atualizar(); return true; } }
+    for (const t of this.precisa) if (!this.livres[t].length && (this.turmas[t]?.tamanho ?? 0) < LOTACAO) { const n = this.fabricar(t); if (n) { this.livres[t].push(n); this.turmas[t]!.atualizar(); return true; } }
     return false;
   }
 
@@ -178,7 +183,7 @@ export class Elenco {
     if (a.papo) this.encerrar(a);
     if (this.parado === a) this.parado = null;
     this.largarMala(a); this.grupo.remove(a.balao.sprite);
-    a.b.raiz.visible = false; if (a.b instanceof Robo) a.b.solta.cabeca = null;
+    a.b.raiz.visible = false; if ('solta' in a.b) a.b.solta.cabeca = null;
     this.livres[a.tipo].push({ b: a.b, roupa: a.roupa });
   }
 
@@ -223,7 +228,7 @@ export class Elenco {
     p.t += dt;
     const vez = Math.floor(p.t / 1.35), mudou = vez !== Math.floor(antes / 1.35) || antes === 0;
     p.fala = vez % 2 === (p.visita ? 0 : 1) && vez < 4;
-    if (mudou && p.fala) this.dizer(a, sorte(CONVERSA[a.tipo]), 0.42, 0.05);
+    if (mudou && p.fala) this.dizer(a, sorte(VOZES[a.tipo].fala), 0.42, 0.05);
     if (!p.visita || p.t < 5.6) return;
     const o = p.com, bobo = a.tipo === 'palhaco' ? a : o.tipo === 'palhaco' ? o : null;
     if (bobo && Math.random() < 0.55) { const vitima = bobo === a ? o : a; bobo.ato = VIDA.palhaco.indexOf('surpresa'); bobo.t = 0; this.dizer(bobo, 'boing', 0.7); this.assustar(vitima, 0.18); this.encerrar(o); if (a === vitima) this.voltar(a, 1.7); else { this.voltar(a); a.espera = 1.6; } return; }
@@ -237,8 +242,8 @@ export class Elenco {
     if (q && fala) a.b.falar(planejarFala(fala, q.variacao), quando, 2 ** (n / 12));
   }
   pular(a: Ator, atraso: number, forca: number, soa = false, alegre = false): void { Object.assign(a, { pulo: -atraso, forca, soou: !soa, alegre }); }
-  comemorar(a: Ator, atraso = 0): void { this.pular(a, atraso, 1.3, true, true); this.dizer(a, GOSTOU[a.tipo], 0.8, atraso + 0.05); }
-  assustar(a: Ator, atraso = 0): void { this.pular(a, atraso, 0.9); this.dizer(a, SUSTO[a.tipo], 0.7, atraso); a.olha = -atraso; }
+  comemorar(a: Ator, atraso = 0): void { this.pular(a, atraso, 1.3, true, true); this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.8, atraso + 0.05); }
+  assustar(a: Ator, atraso = 0): void { this.pular(a, atraso, 0.9); this.dizer(a, sorte(VOZES[a.tipo].susto), 0.7, atraso); a.olha = -atraso; }
   /** Todos em volta olham para um ponto. */
   chamarAtencao(em: THREE.Vector3, raio: number, menos?: Ator): void { for (const a of this.gente) if (a !== menos && Math.hypot(a.x - em.x, a.z - em.z) < raio) { a.olha = -0.1 - 0.15 * Math.random(); a.vendo.copy(em); } }
   cutucar(a: Ator): void {
@@ -283,7 +288,7 @@ export class Elenco {
       const v = a.voo, u = limitar((v.t += dt) / v.dura, 0, 1), l = this.lugar(a.papel, a.vaga);
       a.x = misturar(v.de.x, l.x, u); a.z = misturar(v.de.z, l.z, u); y = v.alto * Math.sin(Math.PI * u); tomba = TAU * suave(u); a.giro = a.gira = l.giro;
       const pouso = chaoEm(l); chao = misturar(v.de.y, pouso, u);
-      if (u >= 1) { a.voo = null; a.estreia = 0; const f = a.aoChegar; a.aoChegar = null; f?.(); this.pular(a, -0.28, 0.6); this.dizer(a, POUSO[tipo], 1); this.dizer(a, SUSTO[tipo], 0.9, 0.16); this.m.sopros.soltar('poeira', P.set(a.x, pouso + 0.01, a.z), D.set(0, 0.4, 1), 0.9); this.m.sopros.soltar('estrela', P.set(a.x, pouso + 0.45, a.z), D.set(0, 1, 0.4), 0.7); }
+      if (u >= 1) { a.voo = null; a.estreia = 0; const f = a.aoChegar; a.aoChegar = null; f?.(); this.pular(a, -0.28, 0.6); this.dizer(a, POUSO[tipo], 1); this.dizer(a, sorte(VOZES[tipo].susto), 0.9, 0.16); this.m.sopros.soltar('poeira', P.set(a.x, pouso + 0.01, a.z), D.set(0, 0.4, 1), 0.9); this.m.sopros.soltar('estrela', P.set(a.x, pouso + 0.45, a.z), D.set(0, 1, 0.4), 0.7); }
     } else if (a.anda && !coro && !tonto) {
       if (a.espera > 0) a.espera -= dt;
       else {
@@ -307,7 +312,9 @@ export class Elenco {
     b.casa.x = a.x; b.casa.z = a.z; b.casa.giro = misturar(a.giro, volta(FRENTE - a.giro) + a.giro, k) + Math.PI * vira;
     if (coro) y += 0.2 * Math.sin(Math.PI * limitar((t - R.bate + 0.24) / 0.24, 0, 1));
     const e = { t: coro ? t : tonto ? Math.max(0, t - 0.3 * ((a.quem.id * 0.618) % 1)) : a.t, camera, outro: a.papo ? P.set(a.papo.com.x, chaoEm(a.papo.com) + ALTURA[a.papo.com.tipo] * a.papo.com.b.escala * 0.8, a.papo.com.z) : a.vendo };
-    if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
+    if (a.atua) { b.casa.giro = a.giro; mover(b, dt, { t: a.t, camera, outro: a.vendo, pose: (g) => a.atua!(g, dt) }); }
+    else if (b instanceof Figura) { this.soltarCabeca(a, b, quebrado === 'desmontado'); mover(b, dt, { t: e.t, camera, outro: e.outro, pose: (g) => this.poseNova(a, g, q, t, tonto) }); }
+    else if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
     else if (b instanceof Urso) b.atualizar(dt, { ...e, anim: atual as AnimUrso, vez: a.vez, ajuste: (x) => this.poseUrso(a, x, q, t) });
     else b.atualizar(dt, { ...e, anim: atual as AnimPalhaco, ajuste: (x) => this.posePalhaco(a, x, q, t) });
     b.raiz.position.y += y + chao; if (tomba) b.raiz.rotation.z -= tomba;
@@ -336,7 +343,7 @@ export class Elenco {
 
   // ---------- poses ----------
   /** A cabeça ficou no chão, ao lado do dono, olhando para quem passa. */
-  soltarCabeca(a: Ator, b: Robo, sim: boolean): void {
+  soltarCabeca(a: Ator, b: Robo | Figura, sim: boolean): void {
     if (!sim || a.voo) { b.solta.cabeca = null; return; }
     const s = (b.solta.cabeca ??= { m: new THREE.Matrix4(), local: false }), e = b.escala, w = 0.09 * Math.sin(a.t * 2.2);
     s.m.compose(P.set(a.x - 0.24, chaoEm(a), a.z + 0.13), Q.setFromEuler(EU.set(0, FRENTE + 0.25 + 0.3 * Math.sin(a.t * 0.9), w, 'YXZ')), S.setScalar(e));
@@ -355,6 +362,23 @@ export class Elenco {
     else if (a.papel === 'espera') { fazer(p, CARAS_ROBO.gentil, 0.7); }
     if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazer(p, q.voa ? CARAS_ROBO.susto : CARAS_ROBO.gentil, k); x.boca = 'riso'; for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: misturar(m[i].x, 0.12, k), y: misturar(m[i].y, 1.12, k), z: misturar(m[i].z, (i ? -1 : 1) * 0.78, k), garra: 1 }); }
     if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazer(p, CARAS_ROBO.susto, q.olha * 0.7); }
+    p.amassa *= q.amassa;
+  }
+  /** Os sete novos, na pose comum. */
+  private poseNova(a: Ator, g: G.Gesto, q: Agora, t: number, tonto: boolean): void {
+    if (!ehNovo(a.tipo)) return;
+    const { p } = g, e = a.estragos[0], c = q.t;
+    if (tonto) { p.cabT = 0.3 * Math.sin(t * 5); p.rola = 0.16 * Math.sin(t * 4); p.olhoX = Math.sin(t * 9); p.olhoY = Math.cos(t * 9); G.cara(g, 'susto', 0.6); return; }
+    if (q.coro >= 0) { const k = janela(q.coro, 0, R.fim, 0.2), bate = Math.exp(-(((t - R.bate) / 0.09) ** 2)); G.encara(g, k * (1 - q.vira)); G.cara(g, t > R.respira ? 'furioso' : 'bravo', k); G.cruza(g, k * (t > R.respira - 0.1 && t < R.bate + 0.4 ? 0 : 1)); p.amassa *= 1 + 0.09 * trilha(t, R.respira, 0, R.bate - 0.1, 1, R.bate, 0) - 0.12 * bate; }
+    if (q.anda) andarNovo(a.tipo, g, q.anda);
+    else if (q.papo) proseia(g, a.papo!.fala, c);
+    else if (e === 'desmontado') { G.cara(g, 'triste'); for (const i of [0, 1] as const) G.mao(g, i, 0.45 + 0.2 * Math.sin(c * 3 + i * 2), 0.3 + 0.2 * Math.sin(c * 5.3 + i * 2.4), 0.1); }
+    else if (e === 'sujo') { G.cara(g, 'desconfiado', 0.9); p.rola += 0.14 * janela(c % 5, 3, 3.7, 0.1) * Math.sin(c * 34); }
+    else if (e) { G.cara(g, 'triste', 0.9); p.cabP -= 0.22; }
+    else if (q.coro < 0 && a.papel === 'espera') { G.cara(g, 'normal', 1); p.cabY = 0.4 * Math.sin(c * 0.8); p.amassa *= 1 + 0.01 * Math.sin(c * 2.3); }
+    else if (q.coro < 0 && !q.voa) jeito(a.tipo, g, c);
+    if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); G.cara(g, q.voa ? 'susto' : 'feliz', k); G.maos(g, 0.1, 0.9, 0.35, k); }
+    if (q.olha && !q.papo) { G.encara(g, q.olha, true); G.cara(g, 'susto', q.olha * 0.7); }
     p.amassa *= q.amassa;
   }
   private poseUrso(a: Ator, x: CtxUrso, q: Agora, t: number): void {

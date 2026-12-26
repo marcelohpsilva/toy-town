@@ -6,16 +6,18 @@ import { desbotar, mesmoTom, pintavel, type Pintavel } from '../nucleo/tinta';
 import type { Boneco } from '../regras/cidade';
 import type { Enfeite, Estrago, Tipo } from '../regras/conteudo';
 import { CORES as PALHACO } from './palhaco/partes';
+import type { Figura } from './novos/figura';
+import { CORES_NOVOS, type TipoNovo } from './novos/partes';
 import type { Palhaco } from './palhaco/modelo';
 import { CORES_ROBO as ROBO } from './robo/partes';
 import type { Robo } from './robo/modelo';
 import { CORES_URSO as URSO } from './urso/partes';
 import type { Urso } from './urso/modelo';
 
-export type Corpo = Robo | Urso | Palhaco;
+export type Corpo = Robo | Urso | Palhaco | Figura;
 interface Regra { partes: string[]; base: string; pedaco: string }
 /** Que cor original pertence a que pedaço. A garra e a orelha do robô são da mesma cor de propósito. */
-const REGRAS: Record<Tipo, Regra[]> = {
+const REGRAS: Record<Exclude<Tipo, TipoNovo>, Regra[]> = {
   robo: [
     { partes: ['corpo', 'nenhuma'], base: ROBO.lata, pedaco: 'corpo' }, { partes: ['cabeca'], base: ROBO.lata, pedaco: 'cabeca' }, { partes: ['mao', 'orelha'], base: ROBO.verde, pedaco: 'mao' }, { partes: ['mao'], base: ROBO.lata, pedaco: 'corpo' }, { partes: ['pe'], base: ROBO.lata, pedaco: 'pe' },
   ],
@@ -27,12 +29,15 @@ const REGRAS: Record<Tipo, Regra[]> = {
   ],
 };
 /** Cor de fábrica de cada pedaço. */
-export const ORIGINAL: Record<Tipo, Record<string, string>> = Object.fromEntries((Object.keys(REGRAS) as Tipo[]).map((t) => [t, Object.fromEntries([...REGRAS[t]].reverse().map((r) => [r.pedaco, r.base]))])) as Record<Tipo, Record<string, string>>;
+export const ORIGINAL: Record<Tipo, Record<string, string>> = { ...CORES_NOVOS, ...(Object.fromEntries((Object.keys(REGRAS) as (keyof typeof REGRAS)[]).map((t) => [t, Object.fromEntries([...REGRAS[t]].reverse().map((r) => [r.pedaco, r.base]))])) as Record<keyof typeof REGRAS, Record<string, string>>) };
+const regrasDe = (t: Tipo): Regra[] => (t in REGRAS ? REGRAS[t as keyof typeof REGRAS] : []);
 
 const parteDe = (o: THREE.Object3D): string => { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (k.userData.parte) return String(k.userData.parte); return 'nenhuma'; };
 /** A regra que vale para esta malha: a parte bate e a cor original aparece nela de verdade. */
 function regraDe(tipo: Tipo, o: THREE.Mesh, m: THREE.MeshStandardMaterial): Regra | null {
-  const parte = parteDe(o), l = REGRAS[tipo].filter((r) => r.partes.includes(parte)), cor = o.geometry.getAttribute('color'), c = new THREE.Color();
+  // os brinquedos novos já nascem com cada peça marcada
+  const pinta = o.userData.pinta as { pedaco: string } | undefined; if (pinta) return { partes: [], base: ORIGINAL[tipo][pinta.pedaco], pedaco: pinta.pedaco };
+  const parte = parteDe(o), l = regrasDe(tipo).filter((r) => r.partes.includes(parte)), cor = o.geometry.getAttribute('color'), c = new THREE.Color();
   for (const r of l) {
     if (m.map) return r;
     const base = new THREE.Color(r.base);
@@ -45,7 +50,7 @@ function regraDe(tipo: Tipo, o: THREE.Mesh, m: THREE.MeshStandardMaterial): Regr
 /** Coisa que um gesto pendurou no boneco e que não faz parte dele. */
 const avulsa = (o: THREE.Object3D): boolean => { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (k.userData.avulso) return true; return false; };
 /** Que pedaço o dedo tocou. Parte sem cor própria, como olho e visor, conta como o pedaço em volta. */
-export function pedacoDe(tipo: Tipo, o: THREE.Object3D): string | null { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (k.userData.pedaco) return String(k.userData.pedaco); const p = parteDe(o); return REGRAS[tipo].find((r) => r.partes.includes(p) && p !== 'nenhuma')?.pedaco ?? null; }
+export function pedacoDe(tipo: Tipo, o: THREE.Object3D): string | null { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (k.userData.pedaco) return String(k.userData.pedaco); const p = parteDe(o); return regrasDe(tipo).find((r) => r.partes.includes(p) && p !== 'nenhuma')?.pedaco ?? null; }
 const pintar = (m: THREE.Material): m is THREE.MeshStandardMaterial => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial;
 
 // ---------- enfeites ----------
@@ -54,6 +59,13 @@ interface Medidas { olhos: [number, number, number]; raio: number; labio: [numbe
 export const MEDIDAS: Record<Tipo, Medidas> = {
   robo: { olhos: [0.4, 0.332, 0.166], raio: 0.165, labio: [0.4, 0.2], gravata: [0.345, 0.76], testa: [0.25, 0.505, -0.16, 0.3], flor: [0.06, 0.585, 0.3] },
   urso: { olhos: [0.43, 0.078, 0.155], raio: 0.128, labio: [0.545, -0.145], gravata: [0.33, 0.52], testa: [0.33, 0.2, -0.2, 0.35], flor: [0.06, 0.37, 0.36] },
+  soldado: { olhos: [0.335, 0.3, 0.115], raio: 0.1, labio: [0.345, 0.15], gravata: [0.27, 0.6], testa: [0.27, 0.42, -0.17, 0.2], flor: [0.05, 0.5, 0.33] },
+  mecanico: { olhos: [0.325, 0.33, 0.125], raio: 0.1, labio: [0.31, 0.14], gravata: [0.24, 0.58], testa: [0.27, 0.42, -0.17, 0.2], flor: [0.05, 0.5, 0.3] },
+  boneca: { olhos: [0.345, 0.34, 0.125], raio: 0.115, labio: [0.34, 0.19], gravata: [0.15, 0.55], testa: [0.27, 0.5, -0.12, 0.4], flor: [0.08, 0.56, 0.3] },
+  carrinho: { olhos: [0.47, 0.2, 0.145], raio: 0.14, labio: [0.52, 0.03], gravata: [0.9, 0.32], testa: [0.3, 0.34, -0.2, 0.7], flor: [0.05, 0.44, 0.32] },
+  articulado: { olhos: [0.3, 0.35, 0.1], raio: 0.088, labio: [0.27, 0.18], gravata: [0.2, 0.66], testa: [0.23, 0.44, -0.14, 0.3], flor: [0.02, 0.42, 0.29] },
+  massinha: { olhos: [0.44, 0.3, 0.135], raio: 0.125, labio: [0.42, 0.2], gravata: [0.44, 0.62], testa: [0.32, 0.44, -0.17, 0.4], flor: [0.02, 0.5, 0.33] },
+  dinossauro: { olhos: [0.335, 0.53, 0.185], raio: 0.135, labio: [0.69, 0.22], gravata: [0.33, 0.82], testa: [0.28, 0.4, -0.22, 0.6], flor: [-0.02, 0.52, 0.27] },
   palhaco: { olhos: [0.41, 0.115, 0.134], raio: 0.135, labio: [0.435, -0.125], gravata: [0.3, 0.215], testa: [0.33, 0.235, -0.15, 0.3], flor: [0.1, 0.2, 0.42] },
 };
 let tintaDeEnfeite: THREE.MeshStandardMaterial | null = null;
@@ -103,7 +115,7 @@ function fazerMarcas(b: Corpo, leve: boolean): Partial<Record<Estrago, THREE.Mes
     for (const [y, z, r] of [[0.17, 0.02, 0.075], [0.06, -0.05, 0.095], [-0.05, 0.05, 0.1], [-0.16, -0.02, 0.08], [0.02, 0.03, 0.09]] as const) c.por(new THREE.IcosahedronGeometry(r, leve ? 1 : 2), '#fffdf6', [0.44 - 0.5 * y * y, y, z]);
     return { descosturado: [pronta(c, b.tronco.barriga)] };
   }
-  if ('cab' in b) {
+  if ('cab' in b && !('solta' in b && 'planta' in b)) {
     const cab = new Cola(), corpo = new Cola();
     for (const g of GALOS) {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(...g.p), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...g.n).normalize()), new THREE.Vector3(g.r, g.r * ALTO_DO_GALO, g.r)), c = g.em === 'cabeca' ? cab : corpo;
@@ -111,12 +123,13 @@ function fazerMarcas(b: Corpo, leve: boolean): Partial<Record<Estrago, THREE.Mes
     }
     return { amassado: [pronta(cab, b.cab.grupo), pronta(corpo, b.tronco.grupo)] };
   }
+  if (!('aviso' in b)) return {};
   const c = new Cola(), em = encaixe(0.276, 0.262, 0, 0, 0, 0.62);
   c.por(new THREE.CylinderGeometry(0.036, 0.036, 0.34, q(12)), '#c98a22', em.clone().multiply(encaixe(0.14, 0, 0, 0, 0, Math.PI / 2))).por(new THREE.CylinderGeometry(0.115, 0.125, 0.06, q(20)), '#f6b73c', em.clone().multiply(encaixe(0.32, 0, 0, 0, 0, -Math.PI / 2)));
   for (const g of [0, Math.PI / 2]) c.por(new THREE.BoxGeometry(0.02, 0.17, 0.036), '#3a2a18', em.clone().multiply(encaixe(0.348, 0, 0, g)));
   return { frouxo: [pronta(c, b.cabeca)] };
 }
-export const cabecaDe = (b: Corpo): THREE.Object3D => ('toucaG' in b ? b.cab.miolo : 'cab' in b ? b.cab.grupo : b.cabeca), peitoDe = (b: Corpo): THREE.Object3D => ('tronco' in b ? b.tronco.grupo : b.corpo);
+export const cabecaDe = (b: Corpo): THREE.Object3D => ('toucaG' in b ? b.cab.miolo : 'cab' in b ? b.cab.grupo : b.cabeca), peitoDe = (b: Corpo): THREE.Object3D => ('planta' in b ? b.tronco : 'tronco' in b ? b.tronco.grupo : b.corpo);
 
 /** Cor de cada pedaço agora: a pintada ou, sem tinta, a original. */
 const corDe = (t: Tipo, b: Pick<Boneco, 'cores'>, pedaco: string): string => b.cores[pedaco] ?? ORIGINAL[t][pedaco];

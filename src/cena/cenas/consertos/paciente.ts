@@ -12,8 +12,12 @@ import { olhar as olharUrso } from '../../../bonecos/urso/gestos';
 import type { CtxUrso, Urso } from '../../../bonecos/urso/modelo';
 import { CARAS_URSO } from '../../../bonecos/urso/rosto';
 import { limitar, misturar } from '../../../nucleo/matematica';
-import type { Tipo } from '../../../regras/conteudo';
+import { mover } from '../../../bonecos/fantoche';
+import * as G from '../../../bonecos/gesto';
+import { ehNovo } from '../../../bonecos/novos/partes';
+import { TIPOS, type Tipo } from '../../../regras/conteudo';
 import type { NomeSom } from '../../../som/receitas';
+import { ALTURA, DE_PERTO, POUSO, VOZES } from '../../gente';
 import type { Mundo } from '../../mundo';
 
 /** O que ele sente agora, de 0 a 1. O que falta vale zero. */
@@ -28,29 +32,33 @@ export interface Sente {
   /** Braços abertos no alto, altura do pulo e achatamento na hora de cair. */
   bracos?: number; pula?: number; pousa?: number;
 }
-export const TAMANHO: Record<Tipo, number> = { robo: 0.42, urso: 0.42, palhaco: 0.33 };
+export { DE_PERTO as TAMANHO } from '../../gente';
 /** Enquadramento de corpo inteiro. */
-export const INTEIRO: Record<Tipo, { x: number; y: number; z: number; meiaLargura: number; meiaAltura: number; elevacao: number }> = {
+type Quadro = { x: number; y: number; z: number; meiaLargura: number; meiaAltura: number; elevacao: number };
+const FEITO: Partial<Record<Tipo, Quadro>> = {
   robo: { x: 0, y: 0.45, z: 0, meiaLargura: 0.44, meiaAltura: 0.54, elevacao: 0.15 }, urso: { x: 0, y: 0.43, z: 0, meiaLargura: 0.43, meiaAltura: 0.52, elevacao: 0.15 }, palhaco: { x: 0.02, y: 0.5, z: 0, meiaLargura: 0.43, meiaAltura: 0.58, elevacao: 0.13 },
 };
-export const VOZ: Record<Tipo, { ri: NomeSom[]; susto: NomeSom[]; aguenta: NomeSom[]; gostou: NomeSom[]; reclama: NomeSom[]; pousa: NomeSom }> = {
+export const INTEIRO = Object.fromEntries(TIPOS.map((t) => [t, FEITO[t] ?? { x: 0, y: (ALTURA[t] * DE_PERTO[t]) / 2, z: 0, meiaLargura: 0.45, meiaAltura: (ALTURA[t] * DE_PERTO[t]) / 2 + 0.12, elevacao: 0.15 }])) as Record<Tipo, Quadro>;
+interface Falas { ri: readonly NomeSom[]; susto: readonly NomeSom[]; aguenta: readonly NomeSom[]; gostou: readonly NomeSom[]; reclama: readonly NomeSom[]; pousa: NomeSom }
+const DITAS: Partial<Record<Tipo, Falas>> = {
   robo: { ri: ['bipContente', 'bipMomento'], susto: ['bipSusto'], aguenta: ['bipDuvida', 'bipDesculpa'], gostou: ['bipContente', 'bipOi'], reclama: ['bipBravo'], pousa: 'passoLata' },
   urso: { ri: ['urRisada'], susto: ['urAcordou'], aguenta: ['urForca', 'urHum'], gostou: ['urContente', 'urTudoBem'], reclama: ['urHum'], pousa: 'fumf' },
   palhaco: { ri: ['risadinha', 'risada'], susto: ['opa', 'ai'], aguenta: ['ue', 'hunf'], gostou: ['tada', 'risada'], reclama: ['resmungo'], pousa: 'boing' },
 };
+export const VOZ = Object.fromEntries(TIPOS.map((t) => [t, DITAS[t] ?? { ri: VOZES[t].feliz, susto: VOZES[t].susto, aguenta: VOZES[t].fala, gostou: VOZES[t].feliz, reclama: VOZES[t].bravo, pousa: POUSO[t] }])) as Record<Tipo, Falas>;
 
 const P = new THREE.Vector3(), aVista = (o: THREE.Object3D): boolean => { for (let k: THREE.Object3D | null = o; k; k = k.parent) if (!k.visible) return false; return true; };
 
 export class Paciente {
   constructor(private readonly m: Mundo, readonly tipo: Tipo) {}
-  get corpo(): Corpo { return this.m[this.tipo]; }
+  get corpo(): Corpo { return this.m.corpo(this.tipo); }
   get roupa(): Roupa { return this.m.roupa(this.tipo); }
   get voz(): (typeof VOZ)[Tipo] { return VOZ[this.tipo]; }
   /** Põe ele no meio da cena, de frente para o jogador. */
   por(giro = -Math.PI / 2): void {
     const b = this.corpo;
     if (this.tipo === 'palhaco') (b as Palhaco).prender(null);
-    b.raiz.visible = true; b.escala = TAMANHO[this.tipo]; b.casa.x = b.casa.z = 0; b.casa.giro = giro;
+    b.raiz.visible = true; b.escala = DE_PERTO[this.tipo]; b.casa.x = b.casa.z = 0; b.casa.giro = giro;
     b.reiniciar();
   }
   tirar(): void { this.corpo.raiz.visible = false; }
@@ -64,13 +72,23 @@ export class Paciente {
   }
   avancar(dt: number, t: number, s: Sente): void {
     const b = this.corpo, camera = this.m.palco.camera.position, outro = s.ve ?? null, pula = 0.3 * (s.pula ?? 0) * b.escala;
-    if (this.tipo === 'robo') (b as Robo).atualizar(dt, { anim: 'montagem', t, camera, outro, ajuste: (x) => this.robo(x, s, t) });
+    if (ehNovo(this.tipo)) mover(b, dt, { t, camera, outro, pose: (g) => this.novo(g, s, t) });
+    else if (this.tipo === 'robo') (b as Robo).atualizar(dt, { anim: 'montagem', t, camera, outro, ajuste: (x) => this.robo(x, s, t) });
     else if (this.tipo === 'urso') (b as Urso).atualizar(dt, { anim: 'costura', t, camera, outro, ajuste: (x) => this.urso(x, s, t) });
     else (b as Palhaco).atualizar(dt, { anim: 'solto', t, camera, outro, ajuste: (x) => this.palhaco(x, s, t) });
     b.raiz.position.y += pula;
     b.raiz.updateMatrixWorld(true);
   }
 
+  /** Os sete novos sentem todos pela pose comum. */
+  private novo(g: G.Gesto, s: Sente, t: number): void {
+    const { p } = g, { cocega = 0, susto = 0, bravo = 0, aflito = 0, orgulho = 0, alegre = 0, fecha = 0, balanca = 0, bracos = 0, pousa = 0 } = s, B = balanca;
+    if (s.ve) G.encara(g, 1, true); else G.encara(g, 0.9);
+    const forte = ([['feliz', 0.5 + 0.5 * alegre], ['triste', aflito], ['bravo', bravo], ['susto', susto], ['orgulho', orgulho], ['gargalha', cocega], ['esforco', fecha]] as [G.Cara, number][]).sort((a, b) => b[1] - a[1])[0]; G.cara(g, ...forte);
+    p.rola += 0.09 * cocega * Math.sin(t * 20) + 0.18 * B; p.gira += 0.5 * B; p.cabY += 0.7 * B; p.cabT += 0.1 * cocega * Math.sin(t * 16 + 1) + 0.14 * B; p.treme += 0.4 * cocega + 0.5 * Math.abs(B); p.cabP += 0.12 * orgulho; p.amassa *= 1 - 0.22 * pousa + 0.012 * Math.sin(t * 2.4); p.rabo += 0.6 * cocega * Math.sin(t * 14) + 0.7 * B;
+    const k = Math.max(cocega, Math.abs(B) * 0.7);
+    for (const i of [0, 1] as const) { G.mao(g, i, 0.35, -0.45 + 0.16 * Math.sin(t * 18 + i * 2), 0.3, k); G.mao(g, i, 0.1, 0.88 + 0.06 * Math.sin(t * 9 + i), 0.42, bracos); }
+  }
   private robo(x: CtxRobo, s: Sente, t: number): void {
     const { p, m } = x, { cocega = 0, susto = 0, bravo = 0, aflito = 0, orgulho = 0, alegre = 0, fecha = 0, balanca = 0, bracos = 0, pousa = 0 } = s, B = balanca;
     if (s.ve) { p.cabY += limitar(x.outroY, -1, 1) * 0.6; p.cabP += x.outroP * 0.6; p.olhoX = limitar(x.outroY, -1, 1); p.olhoY = limitar(x.outroP * 1.4, -1, 1); } else olharRobo(x, 0.8);

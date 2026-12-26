@@ -8,11 +8,13 @@ import * as O from './construcoes';
 import * as K from './consertos';
 import * as T from './coro';
 import * as L from './robo';
+import type { FalaNova } from './turma';
 import * as U from './urso';
-import { TIMBRES, biparCom, falarCom, naFita } from './voz';
+import * as W from './vizinhanca';
+import { TIMBRES, biparCom, falarCom, naFita, type Timbre } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Snow' | 'Consertos' | 'Cidade' | 'Todo mundo' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Soldado' | 'Mecânico' | 'Boneca' | 'Carrinho' | 'Articulado' | 'Massinha' | 'Dinossauro' | 'Snow' | 'Consertos' | 'Vizinhança' | 'Cidade' | 'Todo mundo' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -41,6 +43,9 @@ const efeito = (dono: Dono, nome: string, volume: number, variacoes: number, faz
 const bipe = (nome: string, fala: FalaDoRobo, volume: number, variacoes = 5): Receita => ({ nome, dono: R, canal: 'vozes', volume, variacoes, fala, faz: (s) => biparCom(planejarFala(fala, s), s) });
 
 const urro = (nome: string, fala: FalaDoUrso, volume: number, variacoes = 5): Receita => ({ nome, dono: Z, canal: 'vozes', volume, variacoes, fala, faz: (s) => U.falarUrso(planejarFala(fala, s), s) });
+
+const turma = (nome: string, fala: FalaNova, dono: Dono, T: Timbre, volume: number, variacoes = 5): Receita => ({ nome, dono, canal: 'vozes', volume, variacoes, fala, faz: (s) => falarCom(planejarFala(fala, s), T, s) });
+const J: Dono = 'Vizinhança';
 
 const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Snow', Q: Dono = 'Quintal', N: Dono = 'Consertos', V: Dono = 'Cidade', G: Dono = 'Todo mundo';
 
@@ -214,6 +219,82 @@ export const RECEITAS = {
   martelada: efeito(V, 'Martelo no prego', -16.5, 7, O.martelada),
   nivel: efeito(V, 'Subiu de nível', -16.5, 5, O.nivel),
   reforma: efeito(V, 'Barraco vira casa', -16, 5, O.reforma),
+  // a turma nova
+  soOi: turma('Sentido!', 'soOi', 'Soldado', TIMBRES.soldado, -17.5),
+  soFala: turma('Relatório', 'soFala', 'Soldado', TIMBRES.soldado, -18),
+  soFeliz: turma('Vitória!', 'soFeliz', 'Soldado', TIMBRES.soldado, -17),
+  soBravo: turma('Inimigo à vista', 'soBravo', 'Soldado', TIMBRES.soldado, -16),
+  soSusto: turma('Emboscada!', 'soSusto', 'Soldado', TIMBRES.soldado, -16),
+  soTriste: turma('Baixa em combate', 'soTriste', 'Soldado', TIMBRES.soldado, -18),
+  meOi: turma('Opa, bão?', 'meOi', 'Mecânico', TIMBRES.mecanico, -17.5),
+  meFala: turma('Dando orçamento', 'meFala', 'Mecânico', TIMBRES.mecanico, -18),
+  meFeliz: turma('Ficou lindo', 'meFeliz', 'Mecânico', TIMBRES.mecanico, -17),
+  meBravo: turma('Resmungando', 'meBravo', 'Mecânico', TIMBRES.mecanico, -16),
+  meSusto: turma('Eita!', 'meSusto', 'Mecânico', TIMBRES.mecanico, -16),
+  meTriste: turma('Isso aí vai longe', 'meTriste', 'Mecânico', TIMBRES.mecanico, -18),
+  boOi: turma('Queridaaa', 'boOi', 'Boneca', TIMBRES.boneca, -17.5),
+  boFala: turma('Contando de si', 'boFala', 'Boneca', TIMBRES.boneca, -18),
+  boFeliz: turma('Risada de festa', 'boFeliz', 'Boneca', TIMBRES.boneca, -17),
+  boBravo: turma('Que ab-sur-do!', 'boBravo', 'Boneca', TIMBRES.boneca, -16),
+  boSusto: turma('Gritinho', 'boSusto', 'Boneca', TIMBRES.boneca, -16),
+  boTriste: turma('Drama', 'boTriste', 'Boneca', TIMBRES.boneca, -18),
+  caOi: turma('Vrum, oi!', 'caOi', 'Carrinho', TIMBRES.carrinho, -17.5),
+  caFala: turma('Narrando a corrida', 'caFala', 'Carrinho', TIMBRES.carrinho, -18),
+  caFeliz: turma('Vitóóória', 'caFeliz', 'Carrinho', TIMBRES.carrinho, -17),
+  caBravo: turma('Acelerando de raiva', 'caBravo', 'Carrinho', TIMBRES.carrinho, -16),
+  caSusto: turma('Freeeeia!', 'caSusto', 'Carrinho', TIMBRES.carrinho, -16),
+  caTriste: turma('Sem combustível', 'caTriste', 'Carrinho', TIMBRES.carrinho, -18),
+  arOi: turma('Bom dia, ensaiado', 'arOi', 'Articulado', TIMBRES.articulado, -17.5),
+  arFala: turma('Discurso heroico', 'arFala', 'Articulado', TIMBRES.articulado, -18),
+  arFeliz: turma('Ha. Ha. Ha.', 'arFeliz', 'Articulado', TIMBRES.articulado, -17),
+  arBravo: turma('Nããão!', 'arBravo', 'Articulado', TIMBRES.articulado, -16),
+  arSusto: turma('Voz de susto', 'arSusto', 'Articulado', TIMBRES.articulado, -16),
+  arTriste: turma('Ó, destino', 'arTriste', 'Articulado', TIMBRES.articulado, -18),
+  maOi: turma('Blub, oi', 'maOi', 'Massinha', TIMBRES.massinha, -17.5),
+  maFala: turma('Blub, blub', 'maFala', 'Massinha', TIMBRES.massinha, -18),
+  maFeliz: turma('Borbulhando', 'maFeliz', 'Massinha', TIMBRES.massinha, -17),
+  maBravo: turma('Bolha brava', 'maBravo', 'Massinha', TIMBRES.massinha, -16),
+  maSusto: turma('Buiii!', 'maSusto', 'Massinha', TIMBRES.massinha, -16),
+  maTriste: turma('Murchou', 'maTriste', 'Massinha', TIMBRES.massinha, -18),
+  diOi: turma('Oi, desculpa', 'diOi', 'Dinossauro', TIMBRES.dinossauro, -17.5),
+  diFala: turma('Falando baixinho', 'diFala', 'Dinossauro', TIMBRES.dinossauro, -18),
+  diFeliz: turma('Risada com fininho', 'diFeliz', 'Dinossauro', TIMBRES.dinossauro, -17),
+  diBravo: turma('Rugido, quase', 'diBravo', 'Dinossauro', TIMBRES.dinossauro, -16),
+  diSusto: turma('Iiih!', 'diSusto', 'Dinossauro', TIMBRES.dinossauro, -16),
+  diTriste: turma('Que tristeza grande', 'diTriste', 'Dinossauro', TIMBRES.dinossauro, -18),
+  // vizinhança
+  bloco: efeito(J, 'Clique de bloco', -17, 8, W.bloco),
+  blocosCaem: efeito(J, 'Torre de blocos caindo', -15, 5, W.blocosCaem),
+  assobio: efeito(J, 'Assobio do mecânico', -19, 5, W.assobio),
+  tcharam: efeito(J, 'Tcharam!', -16, 5, W.tcharam),
+  poeirada: efeito(J, 'Poeira e batidas', -17, 5, W.poeirada),
+  travesseiro: efeito(J, 'Travesseirada', -16.5, 6, W.travesseiro),
+  torta: efeito(J, 'Torta na parede', -15.5, 6, W.torta),
+  splotch: efeito(J, 'Splotch', -15, 5, W.splotch),
+  estica: efeito(J, 'Massa crescendo', -20, 5, W.estica),
+  vrum: efeito(J, 'Vrum', -17, 5, W.vrum),
+  capota: efeito(J, 'Capotou', -14.5, 5, W.capota),
+  patinho: efeito(J, 'Quá!', -15.5, 5, W.patinho),
+  rugido: efeito(J, 'Rugido terrível', -14, 5, W.rugido),
+  galinha: efeito(J, 'Galinha de borracha', -15, 5, W.galinha),
+  espirro: efeito(J, 'A-a-atchim gigante', -14, 5, W.espirro),
+  junta: efeito(J, 'Junta estalando', -20, 6, W.junta),
+  flash: efeito(J, 'Fotografia', -20, 5, W.flash),
+  palmas: efeito(J, 'Um só aplaudindo', -19, 5, W.palmas),
+  plateia: efeito(J, 'Aplausos', -18.5, 5, W.plateia),
+  confete: efeito(J, 'Confete', -18, 5, W.confete),
+  pinga: efeito(J, 'Goteira', -23, 6, W.pinga, { baixo: true }),
+  valsaTriste: efeito(J, 'Valsa triste', -18, 5, W.valsaTriste),
+  festinha: efeito(J, 'Festa na vizinhança', -20, 5, W.festinha),
+  briga: efeito(J, 'Nuvem de briga', -15, 5, W.briga),
+  envelope: efeito(J, 'Chegou carta', -18, 5, W.envelope),
+  abreCarta: efeito(J, 'Abrindo a carta', -21, 5, W.abreCarta),
+  portaAbre: efeito(J, 'Entrando na casa', -18.5, 5, W.portaAbre),
+  torradeira: efeito(J, 'Plim da torradeira', -17, 5, W.torradeira),
+  cartao: efeito(J, 'Plaquinha fincada', -18, 6, W.cartao),
+  tique: efeito(J, 'Mexendo no imposto', -24, 8, W.tique, { baixo: true }),
+  vento: efeito(J, 'Coisa voando', -20, 6, W.vento, { baixo: true }),
+  buraco: efeito(J, 'Caiu no buraco', -17, 5, W.buraco),
   // todo mundo junto
   hunfGeral: efeito(G, 'HUMPF! de quarenta', -13.5, 5, T.hunfGeral, { canal: 'vozes' }),
   pisadaGeral: efeito(G, 'Pisada geral', -13.5, 5, T.pisadaGeral),

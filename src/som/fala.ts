@@ -1,5 +1,6 @@
 // Brinquedês: planeja sílabas inventadas. O mesmo plano vira som (voz.ts) e mexe a boca do boneco.
 import { limitar, sorteio, suave, TAU } from '../nucleo/matematica';
+import { ehFalaNova, falaDaTurma, type FalaNova } from './turma';
 
 export type Vogal = 'a' | 'é' | 'ê' | 'i' | 'ó' | 'ô' | 'u' | 'ã' | 'm';
 export type Consoante = '' | 'h' | 'p' | 'b' | 't' | 'd' | 'k' | 'g' | 'm' | 'n' | 'l' | 'r' | 's' | 'x' | 'f' | 'v' | 'nh';
@@ -23,7 +24,7 @@ export interface Silaba {
 export type FalaDoRobo = 'bipOi' | 'bipDuvida' | 'bipSusto' | 'bipDesculpa' | 'bipDiscurso' | 'bipDerrete' | 'bipReclama' | 'bipRapido' | 'bipContente' | 'bipBravo' | 'bipMomento' | 'bipSuspiro';
 /** O urso fala devagar, com metade da boca, e às vezes não termina. */
 export type FalaDoUrso = 'urOi' | 'urHum' | 'urAcordou' | 'urBocejo' | 'urQueixa' | 'urTudoBem' | 'urAh' | 'urNhom' | 'urContente' | 'urUe' | 'urForca' | 'urSonho' | 'urRisada';
-export type TipoFala = FalaDoRobo | FalaDoUrso | 'risada' | 'risadinha' | 'resmungo' | 'hunf' | 'suspiro' | 'grito' | 'ue' | 'cantarola' | 'tada' | 'opa' | 'ai' | 'dica' | 'panico' | 'soluco' | 'bronca' | 'nanao';
+export type TipoFala = FalaDoRobo | FalaDoUrso | FalaNova | 'risada' | 'risadinha' | 'resmungo' | 'hunf' | 'suspiro' | 'grito' | 'ue' | 'cantarola' | 'tada' | 'opa' | 'ai' | 'dica' | 'panico' | 'soluco' | 'bronca' | 'nanao';
 export interface Fala { tipo: TipoFala; dur: number; silabas: Silaba[] }
 
 const ABERTURA: Record<Vogal, [number, number]> = {
@@ -132,6 +133,7 @@ export function planejarFala(tipo: TipoFala, semente: number): Fala {
     const silabas = f.silabas.map((k) => { const t = real(k.t); return { ...k, t, d: real(k.t + k.d) - t }; }).filter((k) => k.t < FITA.ate);
     return { tipo, dur: FITA.ate + 0.1, silabas };
   }
+  if (ehFalaNova(tipo)) return falaDaTurma(tipo, sorteio(semente * 7919 + tipo.length * 211 + tipo.charCodeAt(0) * 31 + tipo.charCodeAt(2) * 7));
   if (tipo.startsWith('ur')) return falaDoUrso(tipo as FalaDoUrso, sorteio(semente * 7919 + tipo.length * 193 + tipo.charCodeAt(3) * 7));
   const R = sorteio(semente * 7919 + tipo.length * 131 + 17), s: Silaba[] = [];
   const v = (a: number) => 1 + (R() * 2 - 1) * a; // pequena variação
