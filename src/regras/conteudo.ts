@@ -1,5 +1,5 @@
 // Tudo o que existe na cidade: brinquedos, estragos, casas, ferramentas e achados. Uma expansão entra aqui, sem mexer nas regras.
-import type { AreaId } from './precos.ts';
+import type { AreaId, PredioId } from './precos.ts';
 
 export type Tipo = 'urso' | 'palhaco' | 'robo';
 export type Raridade = 'feira' | 'loja' | 'colecao' | 'limitada' | 'sotao';
@@ -79,7 +79,15 @@ export const CASAS: Record<ModeloDeCasa, { nome: string; frase: string }> = {
   papelao: { nome: 'Casa de papelão', frase: 'Cheira a mudança.' },
   carretel: { nome: 'Casa de carretel', frase: 'Dá voltas, mas é da família.' },
 };
-export const NOME_DA_AREA: Record<AreaId, string> = { caixa: 'Caixa de papelão', varanda: 'Varanda', canteiro: 'Canteiro de flores', gramado: 'Gramado', arvore: 'Casa da árvore', galpao: 'Galpão' };
+/** O que dá para levantar. `faz` é a linha da lista de construir; `frase`, a da ficha. */
+export const PREDIOS: Record<PredioId, { nome: string; faz: string; frase: string }> = {
+  barraco: { nome: 'Barraco', faz: 'Abriga um morador, que paga aluguel.', frase: 'Em pé por teimosia.' },
+  mineradora: { nome: 'Mineradora', faz: 'Cava sucata sozinha, até com o jogo fechado.', frase: 'Cava primeiro e pergunta depois.' },
+  torre: { nome: 'Torre de vigia', faz: 'Avista montes de sucata escondidos.', frase: 'Balança com o vento e com a opinião dos outros.' },
+  quartel: { nome: 'Quartel', faz: 'Os soldados de tampinha buscam sucata.', frase: 'Meia-volta, volver. A outra meia.' },
+  casa: { nome: 'Casa', faz: 'Rende mais e aguenta o dobro do tempo.', frase: 'Tem porta que fecha.' },
+};
+export const NOME_DA_AREA: Record<AreaId, string> = { caixa: 'Caixa de papelão', esquerda: 'Aba da esquerda', direita: 'Aba da direita', fundos: 'Aba do fundo', varanda: 'Varanda', canteiro: 'Canteiro de flores', gramado: 'Gramado', arvore: 'Casa da árvore', galpao: 'Galpão' };
 
 /** Coisas sem valor nenhum que saem do monte junto com as bolinhas. `forma` diz qual peça voa. */
 export type Forma = 'tampinha' | 'botao' | 'dado' | 'engrenagem' | 'pilha' | 'lapis' | 'roda' | 'parafuso' | 'meia' | 'carretel';

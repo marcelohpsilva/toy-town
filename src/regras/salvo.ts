@@ -1,10 +1,11 @@
 // O progresso salvo: formato com número de versão, até três cidades, álbum único e cópia de segurança.
 // Regra de ouro: uma atualização nunca apaga uma cidade. O que não der para ler fica guardado como estava.
-import { AREAS, CONSERTO, CORDA, FERRAMENTAS, MONTE, SNOW, type AreaId } from './precos.ts';
+import { AREAS, CONSERTO, CORDA, DE_SUCATA, FERRAMENTAS, MINUTO, MONTE, QUEBRA, QUINTAL, SNOW, TORRE, type AreaId, type PredioId } from './precos.ts';
 import { BRINQUEDOS, CASAS, ENFEITES, ESTRAGOS, RARIDADES, type Enfeite, type Estrago, type FerramentaId, type ModeloDeCasa, type Raridade, type Tipo } from './conteudo.ts';
-import { novaCidade, type Boneco, type Casa, type Cidade, type Servico } from './cidade.ts';
+import type { Boneco, Cidade, Montinho, Predio, Servico } from './cidade.ts';
+import { novaCidade } from './nova.ts';
 
-export const VERSAO = 1, CIDADES_AO_TODO = 3;
+export const VERSAO = 2, CIDADES_AO_TODO = 3;
 export interface Album { moradores: string[]; animacoes: string[]; raros: string[]; vizinhos: string[]; facanhas: string[] }
 /** `apagadas` lembra as cidades que o jogador apagou de propósito, para nenhuma cópia antiga trazer de volta sozinha. */
 export interface Salvo { versao: number; quando: number; emJogo: string | null; cidades: Cidade[]; apagadas: string[]; album: Album }
@@ -12,7 +13,17 @@ export interface Salvo { versao: number; quando: number; emJogo: string | null; 
 export const novoSalvo = (): Salvo => ({ versao: VERSAO, quando: 0, emJogo: null, cidades: [], apagadas: [], album: { moradores: [], animacoes: [], raros: [], vizinhos: [], facanhas: [] } });
 
 /** Cada mudança de formato ganha aqui um passo: da versão N para a N + 1. Nenhum passo antigo é apagado. */
-export const PASSOS: Record<number, (antigo: Record<string, unknown>) => Record<string, unknown>> = {};
+export const PASSOS: Record<number, (antigo: Record<string, unknown>) => Record<string, unknown>> = {
+  // 1 para 2: chegou a sucata. As casas compradas com bolinhas continuam casas, e a cidade ganha um punhado de sucata para começar.
+  1: (s) => ({ ...s, cidades: lista(s.cidades).map((x) => {
+    if (!ehObjeto(x)) return x;
+    const areas = ehObjeto(x.areas) ? Object.fromEntries(Object.entries(x.areas).map(([a, l]) => [a, Array.isArray(l) ? l.map((p: unknown) => (ehObjeto(p) ? { ...p, tipo: 'casa' } : p)) : l])) : x.areas;
+    const maquina = ehObjeto(x.maquina) ? { ...x.maquina, rumo: numero(x.maquina.rumo, 0) / (20 * MINUTO) } : x.maquina;
+    return { ...x, areas, maquina, sucata: HERANCA, catada: HERANCA };
+  }) }),
+};
+/** Sucata que uma cidade da versão 1 recebe: paga uma aba e as primeiras construções nela. */
+export const HERANCA = 60;
 
 export type Leitura = { ok: true; salvo: Salvo; atualizado: boolean } | { ok: false; motivo: 'ilegivel' | 'do futuro' };
 /** Lê o que veio do aparelho ou de um arquivo. Nunca inventa uma cidade vazia no lugar de uma que não entendeu. */
@@ -60,11 +71,21 @@ export function lerCidade(x: unknown): Cidade | null {
   const c = novaCidade(x.id, texto(x.nome, 'Cidade', 24), numero(x.visto, 0)), v = <T,>(l: unknown, f: (y: unknown) => T | null): T[] => lista(l).map(f).filter((y): y is T => y !== null);
   c.relogio = numero(x.relogio, 0); c.bolinhas = inteiro(x.bolinhas, 0); c.ganhas = inteiro(x.ganhas, c.bolinhas); c.sorte = inteiro(x.sorte, c.sorte, 1, 2147483646); c.proximo = inteiro(x.proximo, 1, 1);
   c.moradores = v(x.moradores, (y) => { const b = lerBoneco(y); return b ? { ...b, consertado: numero((y as Record<string, unknown>).consertado, 0) } : null; });
-  const casaDe = (y: unknown): Casa | null => { if (!ehObjeto(y)) return null; const m = typeof y.morador === 'number' && c.moradores.some((b) => b.id === y.morador) ? y.morador : null; return { modelo: um<ModeloDeCasa>(y.modelo, CASAS, 'papelao'), nivel: inteiro(y.nivel, 1, 1, 99), morador: m, guardado: numero(y.guardado, 0) }; };
-  for (const a of Object.keys(AREAS) as AreaId[]) { const l = x.areas[a]; if (Array.isArray(l)) c.areas[a] = Array.from({ length: AREAS[a].lotes }, (_, i) => casaDe(l[i])); }
+  c.sucata = inteiro(x.sucata, 0); c.catada = inteiro(x.catada, c.sucata);
+  const predio = (y: unknown): Predio | null => {
+    if (!ehObjeto(y)) return null;
+    const tipo = um<PredioId>(y.tipo, { ...DE_SUCATA, casa: 0 }, 'casa'), m = (tipo === 'casa' || tipo === 'barraco') && typeof y.morador === 'number' && c.moradores.some((b) => b.id === y.morador) ? y.morador : null;
+    return { tipo, modelo: um<ModeloDeCasa>(y.modelo, CASAS, 'papelao'), nivel: inteiro(y.nivel, 1, 1, 99), morador: m, guardado: numero(y.guardado, 0), uso: numero(y.uso, 0), quebrado: y.quebrado === true };
+  };
+  for (const a of Object.keys(AREAS) as AreaId[]) { const l = x.areas[a]; if (Array.isArray(l)) c.areas[a] = Array.from({ length: AREAS[a].lotes }, (_, i) => predio(l[i])); }
   c.esperando = v(x.esperando, lerBoneco); c.oficina = v(x.oficina, lerServico).slice(0, CONSERTO.fila + 3);
   if (ehObjeto(x.monte)) c.monte = { punhados: inteiro(x.monte.punhados, 0, 0, MONTE.cabe), cavados: inteiro(x.monte.cavados, 0), seco: inteiro(x.monte.seco, 0) };
-  if (ehObjeto(x.maquina)) { const quem = lerBoneco(x.maquina.quem); if (quem) c.maquina = { quem, pronta: x.maquina.pronta === true, corda: numero(x.maquina.corda, 0, 0, CORDA.cheia), rumo: numero(x.maquina.rumo, 0, 0, CORDA.punhado), gasto: numero(x.maquina.gasto, 0) }; }
+  if (ehObjeto(x.maquina)) { const quem = lerBoneco(x.maquina.quem); if (quem) c.maquina = { quem, pronta: x.maquina.pronta === true, corda: numero(x.maquina.corda, 0, 0, CORDA.cheia), rumo: numero(x.maquina.rumo, 0, 0, 1), gasto: numero(x.maquina.gasto, 0) }; }
+  if (ehObjeto(x.quintal)) {
+    const l = v(x.quintal.montinhos, (y): Montinho | null => (ehObjeto(y) ? { id: inteiro(y.id, 0), lugar: inteiro(y.lugar, 0, 0, (y.oculto === true ? TORRE : QUINTAL).lugares - 1), vale: inteiro(y.vale, 1, 1, 99), oculto: y.oculto === true } : null));
+    c.quintal = { montinhos: l.slice(0, QUINTAL.montinhos + TORRE.cabem), peca: numero(x.quintal.peca, QUINTAL.peca, 0, QUINTAL.peca), avista: numero(x.quintal.avista, TORRE.acada[0], 0, TORRE.acada[0]) };
+  }
+  c.ronda = numero(x.ronda, 0); c.respiro = numero(x.respiro, QUEBRA.respiro, 0, QUEBRA.respiro);
   c.ferramentas = [...new Set([...c.ferramentas, ...varios<FerramentaId>(x.ferramentas, FERRAMENTAS)])];
   c.sabe = varios<Estrago>(x.sabe, ESTRAGOS); c.consertos = inteiro(x.consertos, 0); c.enguico = numero(x.enguico, CONSERTO.enguico);
   if (ehObjeto(x.snow)) c.snow = { espera: numero(x.snow.espera, 0, 0, SNOW.espera), restam: inteiro(x.snow.restam, 0, 0, SNOW.porVisita) };

@@ -1,20 +1,25 @@
 // A partida: relógio, ações do jogador e o que cada uma provoca. Não desenha nem grava. Avisa quem faz isso.
-import { abrir, cavar, comprar, construir, consertar, darCorda, derrubar, entregar, marcar, passar, pintar, precoDaCasa, recolher, type Achado, type Boneco, type Cidade, type Entrega, type Passagem, type Servico } from './regras/cidade';
+import { marcar, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, type Boneco, type Cidade, type Endereco, type Montinho, type Preco, type Servico } from './regras/cidade';
 import type { Estrago, FerramentaId, ModeloDeCasa } from './regras/conteudo';
-import { FERRAMENTAS, MINUTO } from './regras/precos';
+import { abrirAba, construir, melhorar, precoDaMelhoria, recolher, reformar, remendar, subirPrefeitura } from './regras/obras';
+import { cavar, comprar, consertar, darCorda, derrubar, entregar, pintar, type Achado, type Entrega } from './regras/oficina';
+import { FERRAMENTAS, MINUTO, REFORMA, type AreaId, type PredioId } from './regras/precos';
+import { catar } from './regras/quintal';
 import { apagar, comecar, emJogo, juntarBackup, novoSalvo, trocar, type Salvo } from './regras/salvo';
+import { abrir, passar, type Passagem } from './regras/tempo';
 
 export type Acontecimento =
   /** Outra cidade na mesa, ou a mesma depois de um tempo fora. */
   | { que: 'abriu' }
-  | { que: 'passou'; passagem: Passagem } | { que: 'cavou'; achado: Achado | null } | { que: 'recolheu'; lote: number; quantas: number }
-  | { que: 'construiu'; lote: number; modelo: ModeloDeCasa; custou: number } | { que: 'comprou'; ferramenta: FerramentaId; custou: number }
+  | { que: 'passou'; passagem: Passagem } | { que: 'cavou'; achado: Achado | null } | { que: 'catou'; montinho: Montinho } | { que: 'recolheu'; onde: Endereco; veio: Preco }
+  | { que: 'construiu'; onde: Endereco; tipo: PredioId; modelo: ModeloDeCasa; custou: Preco } | { que: 'melhorou' | 'reformou' | 'remendou'; onde: Endereco; custou: Preco }
+  | { que: 'aba'; area: AreaId; custou: Preco } | { que: 'prefeitura'; area: AreaId; custou: Preco } | { que: 'comprou'; ferramenta: FerramentaId; custou: number }
   | { que: 'consertou'; servico: number; estrago: Estrago } | { que: 'entregou'; servico: Servico; entrega: Entrega }
   | { que: 'corda'; tempo: number } | { que: 'snow'; quantas: number } | { que: 'mudou' };
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
-  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; lote: number | null } | { tipo: 'morador'; id: number } | { tipo: 'pintar'; id: number }
+  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'aba'; area: AreaId } | { tipo: 'morador'; id: number } | { tipo: 'pintar'; id: number }
   | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'portao' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
   | { tipo: 'menu' } | { tipo: 'prateleira' } | { tipo: 'backup' } | { tipo: 'ausencia' } | { tipo: 'som' };
 
@@ -43,15 +48,15 @@ export class Partida {
   juntar(s: Salvo): ReturnType<typeof juntarBackup> { const r = juntarBackup(this.salvo, s, this.agora()); this.avisar({ que: 'abriu' }); return r; }
 
   // ---------- tempo ----------
-  /** O jogo está aberto: o tempo anda e o aluguel pinga. */
+  /** O jogo está aberto: o tempo anda, o aluguel pinga e os soldados vão e voltam. */
   passar(): Passagem | null {
     const c = this.cidade;
     if (!c) return null;
     const p = passar(c, this.agora(), true);
-    if (p.tempo) this.avisar({ que: 'passou', passagem: p }, !!(p.punhados || p.parou || p.enguicou));
+    if (p.tempo) this.avisar({ que: 'passou', passagem: p }, !!(p.punhados || p.parou || p.enguicou || p.quebraram.length));
     return p;
   }
-  /** O jogador voltou. Com o jogo fechado o aluguel rende metade e a corda continua gastando. */
+  /** O jogador voltou. Com o jogo fechado tudo rende menos, e a corda continua gastando. */
   voltar(): Passagem | null {
     const c = this.cidade;
     if (!c) return null;
@@ -63,10 +68,20 @@ export class Partida {
   /** Modo de teste: faz de conta que o jogador sumiu por este tempo. */
   faltar(tempo: number): Passagem | null { const c = this.cidade; if (!c) return null; this.passar(); c.visto -= tempo; return this.voltar(); }
 
-  // ---------- ações ----------
+  // ---------- sucata e obras ----------
   cavar(): Achado | null { const c = this.cidade, achado = c && cavar(c); if (c) this.avisar({ que: 'cavou', achado }, !!achado); return achado; }
-  recolher(lote: number): number { const c = this.cidade, quantas = c ? recolher(c, 'caixa', lote) : 0; if (quantas) this.avisar({ que: 'recolheu', lote, quantas }); return quantas; }
-  construir(lote: number, modelo: ModeloDeCasa): boolean { const c = this.cidade, custou = precoDaCasa('caixa'), casa = c && construir(c, 'caixa', lote, modelo); if (casa) this.avisar({ que: 'construiu', lote, modelo, custou }); return !!casa; }
+  catar(id: number): number { const c = this.cidade, montinho = c && catar(c, id); if (montinho) this.avisar({ que: 'catou', montinho }); return montinho?.vale ?? 0; }
+  recolher(onde: Endereco): Preco | null { const c = this.cidade, veio = c && recolher(c, onde.area, onde.lote); if (veio) this.avisar({ que: 'recolheu', onde, veio }); return veio; }
+  construir(onde: Endereco, tipo: PredioId, modelo: ModeloDeCasa = 'papelao'): boolean { const c = this.cidade, custou = precoDeConstruir(tipo, onde.area), p = c && construir(c, onde.area, onde.lote, tipo, modelo); if (p) this.avisar({ que: 'construiu', onde, tipo, modelo, custou }); return !!p; }
+  /** Melhoria, reforma e remendo: a mesma conta, com o preço visto antes de pagar. */
+  private obra(que: 'melhorou' | 'reformou' | 'remendou', onde: Endereco, custa: (c: Cidade) => Preco | null, faz: (c: Cidade) => boolean): boolean { const c = this.cidade, custou = c && custa(c), foi = !!c && !!custou && faz(c); if (foi) this.avisar({ que, onde, custou: custou! }); return foi; }
+  melhorar(onde: Endereco): boolean { return this.obra('melhorou', onde, (c) => { const p = c.areas[onde.area]?.[onde.lote]; return p ? precoDaMelhoria(c, onde.area, p) : null; }, (c) => melhorar(c, onde.area, onde.lote)); }
+  reformar(onde: Endereco, modelo: ModeloDeCasa): boolean { return this.obra('reformou', onde, () => ({ quanto: REFORMA, moeda: 'bolinhas' }), (c) => reformar(c, onde.area, onde.lote, modelo)); }
+  remendar(onde: Endereco): boolean { return this.obra('remendou', onde, (c) => { const p = c.areas[onde.area]?.[onde.lote]; return p ? precoDoRemendo(p) : null; }, (c) => remendar(c, onde.area, onde.lote)); }
+  abrirAba(area: AreaId): boolean { const c = this.cidade, custou = c && precoDaAba(c), foi = !!c && !!custou && abrirAba(c, area); if (foi) this.avisar({ que: 'aba', area, custou: custou! }); return foi; }
+  subirPrefeitura(): AreaId | null { const c = this.cidade, custou = c && precoDaPrefeitura(c.prefeitura + 1), area = c && subirPrefeitura(c); if (area) this.avisar({ que: 'prefeitura', area, custou: custou! }); return area; }
+
+  // ---------- oficina ----------
   comprar(ferramenta: FerramentaId): boolean { const c = this.cidade, foi = !!c && comprar(c, ferramenta); if (foi) this.avisar({ que: 'comprou', ferramenta, custou: FERRAMENTAS[ferramenta] }); return foi; }
   consertar(servico: number, estrago: Estrago): Estrago | null { const c = this.cidade; if (!c) return null; const r = consertar(c, servico, estrago); this.avisar({ que: 'consertou', servico, estrago }); return r; }
   entregar(id: number): { servico: Servico; entrega: Entrega } | null {

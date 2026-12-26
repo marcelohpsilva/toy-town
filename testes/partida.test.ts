@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Partida, type Acontecimento } from '../src/partida';
-import { faltaConsertar } from '../src/regras/cidade';
-import { HORA, MINUTO } from '../src/regras/precos';
+import { faltaConsertar } from '../src/regras/oficina';
+import { ABAS, HORA, MINUTO } from '../src/regras/precos';
 
 const T0 = 1_800_000_000_000;
 function comeco(nome = 'Vila') {
@@ -15,15 +15,27 @@ const acharAlguem = (p: Partida) => { for (let i = 0; i < 11 && !p.cidade!.ofici
 describe('partida', () => {
   it('sem cidade na mesa, nada acontece e nada quebra', () => {
     const p = new Partida();
-    expect([p.cavar(), p.recolher(0), p.construir(0, 'papelao'), p.comprar('martelo'), p.entregar(1), p.darCorda(1), p.derrubar(), p.passar(), p.voltar(), p.faltar(HORA), p.achar(1), p.marcar('x')]).toEqual([null, 0, false, false, null, 0, 0, null, null, null, null, false]);
+    const aqui = { area: 'caixa', lote: 0 } as const;
+    expect([p.cavar(), p.catar(1), p.recolher(aqui), p.construir(aqui, 'barraco'), p.melhorar(aqui), p.reformar(aqui, 'papelao'), p.remendar(aqui), p.abrirAba('fundos'), p.subirPrefeitura(), p.comprar('martelo'), p.entregar(1), p.darCorda(1), p.derrubar(), p.passar(), p.voltar(), p.faltar(HORA), p.achar(1), p.marcar('x')]).toEqual([null, 0, null, false, false, false, false, false, null, false, null, 0, 0, null, null, null, null, false]);
   });
   it('cada ação avisa o que houve, e o que importa vai para o disco', () => {
     const { p, houve, c, gravacoes } = comeco(), s = acharAlguem(p), g = gravacoes();
     expect(houve.every((a) => a.que === 'cavou')).toBe(true); expect(g).toBeGreaterThan(1);
-    p.construir(3, 'carretel'); for (const e of faltaConsertar(s)) p.consertar(s.id, e);
+    c.sucata = 10; p.construir({ area: 'caixa', lote: 3 }, 'barraco'); for (const e of faltaConsertar(s)) p.consertar(s.id, e);
     const r = p.entregar(s.id)!;
     expect(houve.slice(-4).map((a) => a.que).filter((q) => q !== 'cavou')).toEqual(['construiu', ...s.estragos.map(() => 'consertou'), 'entregou'].slice(-4));
-    expect(r.entrega).toEqual({ que: 'mora', area: 'caixa', lote: 3, bolinhas: 0 }); expect(c.moradores[0].nome).toBe(s.quem.nome); expect(gravacoes()).toBeGreaterThan(g);
+    expect(r.entrega).toMatchObject({ que: 'mora', area: 'caixa', lote: 3, bolinhas: 0 }); expect(c.moradores[0].nome).toBe(s.quem.nome); expect(gravacoes()).toBeGreaterThan(g);
+  });
+  it('cada obra diz onde foi e quanto custou, e a que não deu certo não avisa nada', () => {
+    const { p, houve, c } = comeco(), onde = { area: 'caixa', lote: 0 } as const, custos = () => houve.splice(0).flatMap((a) => ('custou' in a && typeof a.custou === 'object' ? [`${a.que} ${a.custou.quanto} ${a.custou.moeda}`] : [])); c.sucata = 1000; c.bolinhas = 60; houve.length = 0;
+    p.construir(onde, 'barraco'); p.construir(onde, 'barraco'); p.melhorar(onde); p.reformar(onde, 'papelao'); p.reformar(onde, 'papelao'); p.remendar(onde); c.areas.caixa![0]!.quebrado = true; p.remendar(onde); p.abrirAba('direita');
+    expect(custos()).toEqual(['construiu 10 sucata', 'melhorou 15 sucata', 'reformou 60 bolinhas', 'remendou 12 sucata']);
+    for (let i = 1; i < 6; i++) p.construir({ area: 'caixa', lote: i }, 'barraco'); houve.length = 0; for (const a of ABAS) p.abrirAba(a); expect(p.subirPrefeitura()).toBe('varanda'); expect(p.subirPrefeitura()).toBeNull();
+    expect(custos()).toEqual(['aba 20 sucata', 'aba 60 sucata', 'aba 150 sucata', 'prefeitura 200 sucata']);
+  });
+  it('catar e recolher avisam o que veio', () => {
+    const { p, houve, c, anda } = comeco(), m = c.quintal.montinhos[0]; expect(p.catar(m.id)).toBe(m.vale); expect(p.catar(m.id)).toBe(0); expect(houve.filter((a) => a.que === 'catou')).toHaveLength(1);
+    c.sucata = 15; p.construir({ area: 'caixa', lote: 2 }, 'mineradora'); anda(HORA); p.passar(); expect(p.recolher({ area: 'caixa', lote: 2 })).toEqual({ quanto: 40, moeda: 'sucata' }); expect(houve.at(-1)).toMatchObject({ que: 'recolheu', onde: { area: 'caixa', lote: 2 }, veio: { quanto: 40, moeda: 'sucata' } });
   });
   it('conserto parado no meio continua de onde estava, e só entrega quando acaba', () => {
     const { p, c } = comeco(), s = acharAlguem(p); expect(s.estragos.length).toBeGreaterThan(1);

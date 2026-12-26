@@ -1,0 +1,17 @@
+// Cidade nova: tudo o que existe no primeiro segundo.
+import { AREAS, CONSERTO, FERRAMENTAS, MONTE, QUEBRA, QUINTAL, SNOW, TORRE } from './precos.ts';
+import type { FerramentaId } from './conteudo.ts';
+import type { Cidade } from './cidade.ts';
+import { cairPeca } from './quintal.ts';
+
+export function novaCidade(id: string, nome: string, agora: number, semente = agora): Cidade {
+  const c: Cidade = {
+    id, nome, visto: agora, relogio: 0, sucata: 0, catada: 0, bolinhas: 0, ganhas: 0, sorte: (Math.floor(Math.abs(semente)) % 2147483645) + 1, proximo: 1,
+    areas: { caixa: Array.from({ length: AREAS.caixa.lotes }, () => null) }, moradores: [], esperando: [], oficina: [], monte: { punhados: MONTE.comeco, cavados: 0, seco: 0 }, maquina: null,
+    quintal: { montinhos: [], peca: QUINTAL.peca, avista: TORRE.acada[0] }, ronda: 0, respiro: QUEBRA.respiro,
+    ferramentas: (Object.keys(FERRAMENTAS) as FerramentaId[]).filter((f) => !FERRAMENTAS[f]), sabe: [], consertos: 0, enguico: CONSERTO.enguico, snow: { espera: SNOW.espera * 0.6, restam: SNOW.porVisita }, marcos: [], foto: '',
+    prefeitura: 1, recursos: { plastico: 0, metal: 0, pano: 0, pilha: 0 }, energia: { paineis: 0, baterias: 0 }, profissoes: [], vizinhos: [], amigos: [], exercito: [], investimentos: [], emprestimos: [], catastrofes: [],
+  };
+  for (let i = 0; i < QUINTAL.comeco; i++) cairPeca(c);
+  return c;
+}
