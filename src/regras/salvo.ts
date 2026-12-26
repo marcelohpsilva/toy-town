@@ -101,10 +101,10 @@ function lerMorador(x: unknown): Morador | null {
     obra: ehObjeto(o) && typeof o.area === 'string' && Object.hasOwn(AREAS, o.area) ? { area: o.area as AreaId, lote: inteiro(o.lote, 0), comodo: um<ComodoId>(o.comodo, COMODOS, 'sala'), feito: numero(o.feito, 0, 0, 1) } : null,
   };
 }
-const lerComodos = (x: unknown): Comodos => Object.fromEntries(LISTA_DE_COMODOS.map((k): [ComodoId, Comodo] => { const q = ehObjeto(x) && ehObjeto(x[k]) ? x[k] : {}; return [k, { nivel: inteiro(q.nivel, 1, 1, 3) as 1 | 2 | 3, quebrou: typeof q.quebrou === 'number' ? numero(q.quebrou, 0) : null, remendo: inteiro(q.remendo, 0, 0, 2) as 0 | 1 | 2 }]; })) as unknown as Comodos;
+const lerComodos = (x: unknown): Comodos => Object.fromEntries(LISTA_DE_COMODOS.map((k): [ComodoId, Comodo] => { const q = ehObjeto(x) && ehObjeto(x[k]) ? x[k] : {}; return [k, { nivel: inteiro(q.nivel, 1, 1, 3) as 1 | 2 | 3, quebrou: typeof q.quebrou === 'number' ? numero(q.quebrou, 0) : null, remendo: inteiro(q.remendo, 0, 0, 2) as 0 | 1 | 2, ...(q.snow === true ? { snow: true as const } : {}) }]; })) as unknown as Comodos;
 function lerCarta(x: unknown): Carta | null {
   if (!ehObjeto(x) || typeof x.texto !== 'string') return null;
-  return { id: inteiro(x.id, 0), de: inteiro(x.de, 0), elogio: x.elogio === true, motivos: lista(x.motivos).filter((m): m is Motivo => MOTIVOS.includes(m as Motivo)), texto: x.texto.slice(0, 160), culpa: typeof x.culpa === 'string' && Object.hasOwn(BRINQUEDOS, x.culpa) ? (x.culpa as Tipo) : null, causa: um<IndicadorId>(x.causa, INDICADORES, 'casa'), desde: numero(x.desde, 0), lida: x.lida === true, chamou: x.chamou === true, injusta: x.injusta === true, presente: inteiro(x.presente, 0, 0, 99) };
+  return { id: inteiro(x.id, 0), de: inteiro(x.de, 0), elogio: x.elogio === true, motivos: lista(x.motivos).filter((m): m is Motivo => MOTIVOS.includes(m as Motivo)), texto: x.texto.slice(0, 160), culpa: typeof x.culpa === 'string' && Object.hasOwn(BRINQUEDOS, x.culpa) ? (x.culpa as Tipo) : null, causa: um<IndicadorId>(x.causa, INDICADORES, 'casa'), desde: numero(x.desde, 0), lida: x.lida === true, chamou: x.chamou === true, injusta: x.injusta === true, presente: inteiro(x.presente, 0, 0, 99), ...(x.snow === true ? { snow: true as const } : {}) };
 }
 const horas = <T extends string>(x: unknown, de: Record<T, unknown>): Partial<Record<T, number>> => (ehObjeto(x) ? (Object.fromEntries(Object.entries(x).filter(([k, n]) => Object.hasOwn(de, k) && typeof n === 'number' && Number.isFinite(n))) as Partial<Record<T, number>>) : {});
 function lerCopia(x: unknown): Copia | null { const cidade = ehObjeto(x) ? lerCidade(x.cidade) : null; return cidade && ehObjeto(x) ? { id: texto(x.id, `c-${cidade.id}`, 60), feita: numero(x.feita, 0), cidade } : null; }
@@ -132,7 +132,7 @@ export function lerCidade(x: unknown): Cidade | null {
   c.ronda = numero(x.ronda, 0); c.respiro = numero(x.respiro, QUEBRA.respiro, 0, QUEBRA.respiro);
   c.ferramentas = [...new Set([...c.ferramentas, ...varios<FerramentaId>(x.ferramentas, FERRAMENTAS)])];
   c.sabe = varios<Estrago>(x.sabe, ESTRAGOS); c.consertos = inteiro(x.consertos, 0); c.enguico = numero(x.enguico, CONSERTO.enguico);
-  if (ehObjeto(x.snow)) c.snow = { espera: numero(x.snow.espera, 0, 0, SNOW.espera), restam: inteiro(x.snow.restam, 0, 0, SNOW.porVisita) };
+  if (ehObjeto(x.snow)) c.snow = { espera: numero(x.snow.espera, SNOW.primeira, 0, SNOW.ate), visitas: inteiro(x.snow.visitas, 0), ultimas: Array.isArray(x.snow.ultimas) ? x.snow.ultimas.filter((s): s is string => typeof s === 'string').slice(0, 2) : [], cartas: inteiro(x.snow.cartas, 0) };
   c.marcos = textos(x.marcos); c.foto = typeof x.foto === 'string' && /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(x.foto) && x.foto.length < 120000 ? x.foto : '';
   c.prefeitura = inteiro(x.prefeitura, 1, 1, 99);
   c.cartas = v(x.cartas, lerCarta).filter((k) => c.moradores.some((m) => m.id === k.de));

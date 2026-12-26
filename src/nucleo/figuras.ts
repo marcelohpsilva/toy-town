@@ -114,7 +114,6 @@ export const FIGURAS = {
   alarme: [{ d: 'M8 26c-4-2-4.6-9-1-13.4L11 6c3-4 9-2 8.6 3l-.4 4c6 0 8 4 8.4 8-2 5-6 6.4-10 6.4z', cor: '#ffd23c' }, { d: 'M11.4 5.4c-1.4-3 2-3 2.4-1.4C15 1.8 18 3 17 5.4', cor: '#e3202c', esp: 1.6 }, { d: 'M8.6 9.6L4 11.4l4.4 1.4z', cor: '#ff8a1f', esp: 1.6 }, { d: roda(13, 9, 1.2), cor: TRACO, esp: 0 }],
   lancaBolinhas: [{ d: 'M5 19L22 6.4l4 5.6L9 24.6z', cor: '#2f62d9' }, { d: roda(10, 24, 4.6), cor: '#c98a4a' }, { d: roda(27.4, 5.6, 3), cor: '#8fd8ff', esp: 1.6 }],
   placaSolar: [{ d: 'M8 9h20l-4 14H3.6z', cor: '#2f62d9' }, { d: 'M14.6 9l-4 14M21.4 9l-4 14M6 16h20', linha: '#bfe3ff', esp: 1.6 }, { d: 'M14 23v5M9 28.4h10', esp: 2.4 }],
-  ventilador: [{ d: roda(16, 18, 10.4), cor: '#e6f2fb' }, { d: 'M16 18c-6-1-7-7-3-7.6s4 4 3 7.6c5-3.6 9.6 0 8 3.4s-6-.6-8-3.4c0 6-5 8-7 5s3-5 7-5z', cor: '#58a6ff', esp: 1.6 }, { d: 'M16 7.6V2.4M10.6 2.4h10.8', esp: 2.6 }],
 } satisfies Record<string, readonly Pedaco[]>;
 export type NomeDaFigura = keyof typeof FIGURAS;
 

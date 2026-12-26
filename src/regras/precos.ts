@@ -114,8 +114,23 @@ export const CONSERTO = {
 /** Ferramentas da oficina. As grátis já vêm na caixa; as outras abrem consertos novos, que pagam mais. */
 export const FERRAMENTAS = { esponja: 0, agulha: 0, chave: 0, maos: 0, martelo: 80, tintas: 300 };
 
-/** A Snow passa levando lixo na boca. Quem toca nela ganha a sucata que cair. */
-export const SNOW = { espera: 70 * SEGUNDO, sucata: 1, porVisita: 4 };
+/** A Snow apronta com o jogo aberto. Estas visitas leves não entram na conta das catástrofes. */
+export const SNOW = {
+  /** A primeira visita da partida chega até este tempo; as outras, entre `de` e `ate`. */
+  primeira: 75 * SEGUNDO, de: 120 * SEGUNDO, ate: 180 * SEGUNDO,
+  /** Chance de fazer duas artes na mesma visita, e não uma. */
+  duas: 0.6,
+  /** Lixo revirado: quantos montinhos espalha e quanto vale cada um. */
+  lixo: { montinhos: 3, vale: 2 },
+  /** O que cai da boca dela com um toque, e o agrado de quem foi solto. */
+  sucata: 1, resgate: { sucata: 2, humor: 3 },
+  /** Susto que o lança-bolinhas dá no vizinho quando erra: a chance e o humor que tira. */
+  mira: { erra: 0.35, tira: 3 },
+  /** Cerca caída e quintal amassado: no máximo tantos ao mesmo tempo na cidade. Antes desta prefeitura, a bagunça dela não tira humor nem abre buraco. */
+  juntas: 2, pesaDesde: 2,
+  /** Cartas sobre ela: no máximo tantas por partida, fora das três que interrompem. Somem sozinhas. */
+  cartas: 1, chance: 0.6, culpaVizinho: 0.4, carta: 8 * HORA,
+};
 
 // ---------- humor e imposto ----------
 export const HUMOR = {
@@ -184,6 +199,8 @@ export const PIRRACA = { tira: 5, descanso: DIA, /** Com o jogo aberto, a primei
 export const FUNCAO = {
   /** Sucata por hora. */
   robo: 20, soldado: 8,
+  /** Cada robô a mais rende menos: o primeiro inteiro, o segundo 60%, os seguintes 40%. */
+  robos: [1, 0.6, 0.4],
   /** Humor que o palhaço dá às casas próximas. */
   palhaco: { humor: 8, casas: 8 },
   mecanico: { casas: 8, comodo: 10 * MINUTO, desafeto: 2 },
@@ -208,10 +225,9 @@ export const DE_UTENSILIO = {
   karaoke: { preco: 35, dono: 10, vizinho: -5, desde: 2 },
   varal: { preco: 20, dono: 0, vizinho: 0, desde: 2 },
   holofote: { preco: 40, dono: 0, vizinho: -3, desde: 2 },
-  alarme: { preco: 25, dono: 0, vizinho: 0, desde: 9 },
-  lancaBolinhas: { preco: 30, dono: 0, vizinho: -3, desde: 9 },
+  alarme: { preco: 25, dono: 0, vizinho: 0, desde: 2 },
+  lancaBolinhas: { preco: 30, dono: 0, vizinho: 0, desde: 1 },
   placaSolar: { preco: 40, dono: 0, vizinho: 0, desde: 9 },
-  ventilador: { preco: 30, dono: 0, vizinho: 0, desde: 9 },
 } as const;
 export const TURISTAS_DO_HOLOFOTE = 2;
 

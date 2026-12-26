@@ -96,7 +96,7 @@ export class Guarda {
     if (correndo || !this.banco) try { localStorage.setItem(SOCORRO, JSON.stringify({ texto, quando, vez: 0 } satisfies Registro)); } catch { /* sem espaço: a gravação normal resolve */ }
     this.fila = this.fila.then(() => this.escrever(texto, quando)).then(() => { this.guardadoEm = quando; }, () => {});
     // o banco da página recebe tudo menos as fotos
-    if (this.nuvem) { const leve = JSON.stringify({ ...s, cidades: s.cidades.map((c) => ({ ...c, foto: '' })) }), n = this.nuvem; this.fila = this.fila.then(() => n.doc(NUVEM).set({ texto: leve, quando })).catch(() => {}); }
+    if (this.nuvem) { const leve = JSON.stringify({ ...s, cidade: s.cidade && { ...s.cidade, foto: '' }, copias: s.copias.map((k) => k && { ...k, cidade: { ...k.cidade, foto: '' } }), anterior: s.anterior && { ...s.anterior, cidade: { ...s.anterior.cidade, foto: '' } } }), n = this.nuvem; this.fila = this.fila.then(() => n.doc(NUVEM).set({ texto: leve, quando })).catch(() => {}); }
   }
   private escrever(texto: string, quando: number): Promise<void> {
     const b = this.banco;

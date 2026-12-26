@@ -1,5 +1,5 @@
 // Os utensílios: quase todos resolvem um problema criando outro. Os números do efeito ficam em precos.ts.
-export type UtensilioId = 'tapaOuvidos' | 'gnomo' | 'balde' | 'sugestoes' | 'muro' | 'karaoke' | 'varal' | 'holofote' | 'alarme' | 'lancaBolinhas' | 'placaSolar' | 'ventilador';
+export type UtensilioId = 'tapaOuvidos' | 'gnomo' | 'balde' | 'sugestoes' | 'muro' | 'karaoke' | 'varal' | 'holofote' | 'alarme' | 'lancaBolinhas' | 'placaSolar';
 export interface TextoDoUtensilio {
   nome: string; faz: string; troco: string;
   /** Como o morador pede: "Quero um tapa-ouvidos". */
@@ -16,9 +16,8 @@ export const UTENSILIOS: Record<UtensilioId, TextoDoUtensilio> = {
   karaoke: { nome: 'Karaokê de lata', faz: 'O dono canta e fica muito feliz.', troco: 'Os vizinhos escutam. Todos.', pedido: 'um karaokê de lata' },
   varal: { nome: 'Varal de meias', faz: 'As formigas não chegam perto do quintal.', troco: 'As visitas também não.', pedido: 'um varal de meias' },
   holofote: { nome: 'Holofote de lanterna', faz: 'Traz mais 2 turistas por dia.', troco: 'Ninguém ao lado dorme direito.', pedido: 'um holofote' },
-  alarme: { nome: 'Alarme de galinha', faz: 'Avisa quando um animal se aproxima.', troco: 'Cacareja também para borboleta.', pedido: 'um alarme de galinha', falta: 'animais atrevidos' },
-  lancaBolinhas: { nome: 'Lança-bolinhas', faz: 'Afasta a Snow da casa.', troco: 'De vez em quando acerta o vizinho.', pedido: 'um lança-bolinhas', falta: 'uma Snow que faça bagunça' },
+  alarme: { nome: 'Alarme de galinha', faz: 'Avisa quando a Snow se aproxima, e o dono se esconde.', troco: 'Cacareja também para borboleta.', pedido: 'um alarme de galinha' },
+  lancaBolinhas: { nome: 'Lança-bolinhas', faz: 'Afasta a Snow da casa.', troco: 'De vez em quando acerta o vizinho.', pedido: 'um lança-bolinhas' },
   placaSolar: { nome: 'Placa solar', faz: 'A casa produz energia.', troco: 'Em dia de chuva, ele reclama do tempo com o prefeito.', pedido: 'uma placa solar', falta: 'energia' },
-  ventilador: { nome: 'Ventilador de ponta-cabeça', faz: 'Protege da neve.', troco: 'Sopra a neve para o vizinho.', pedido: 'um ventilador de ponta-cabeça', falta: 'neve' },
 };
 export const LISTA_DE_UTENSILIOS = Object.keys(UTENSILIOS) as UtensilioId[];

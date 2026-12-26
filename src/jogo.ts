@@ -10,25 +10,26 @@ import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
 import { Partida, type Acontecimento, type Ficha } from './partida';
-import type { Cidade, Endereco } from './regras/cidade';
+import { saldo, type Cidade, type Endereco } from './regras/cidade';
 import type { FerramentaId, ModeloDeCasa } from './regras/conteudo';
 import { proximoPasso, type Passo } from './regras/guia';
 import { MINUTO, type AreaId, type Moeda, type PredioId } from './regras/precos';
-import { escreverBackup, lerBackup, type Salvo } from './regras/salvo';
+import { escreverBackup, lerBackup, type Copia, type Salvo } from './regras/salvo';
 import { Encomendas } from './som/encomendas';
 import { ABERTURA, Motor, ordemDeFabricacao } from './som/motor';
 import { receita, type Dono, type NomeSom } from './som/receitas';
 
 export type Morador = 'snow' | 'palhaco' | 'robo' | 'urso';
 export type Aba = Morador | 'cenas' | 'oficina' | 'sons';
-/** Onde o jogador está: na cidade, consertando alguém ou nos bastidores, que guardam as cenas de teste. */
-export type Lugar = 'cidade' | 'oficina' | 'bastidores';
+/** Onde o jogador está: na cidade, consertando alguém, dentro de uma casa ou nos bastidores, que guardam as cenas de teste. */
+export type Lugar = 'cidade' | 'oficina' | 'casa' | 'bastidores';
 const abaDa = (t: Tela): Aba => (t === 'consertos' ? 'oficina' : t === 'snow' || t === 'palhaco' || t === 'robo' || t === 'urso' ? t : 'cenas');
 /** O que cada tela mostra ao abrir. */
 const COMECO: Partial<Record<Tela, Anim>> = { juntos: 'encontro', caixa: 'caixa', consertos: 'encaixar' };
 /** Reclamações com o jogador que o botão "Dar bronca" percorre. Sozinhas, elas aparecem quando ele cutuca, gira ou some demais. */
 const BRONCAS: Record<Morador, Anim[]> = { snow: ['desfeita'], palhaco: ['bronca', 'placa', 'tonto'], robo: ['multa', 'chamando', 'tonto'], urso: ['abraco', 'tonto'] };
 const CASA_DO_SOM: Partial<Record<Dono, Morador>> = { Snow: 'snow', 'Palhaço de mola': 'palhaco', 'Robô de lata': 'robo', 'Urso de pelúcia': 'urso' };
+const temAlgo = (s: Salvo): boolean => !!s.cidade || s.copias.some(Boolean);
 export interface MedidaDaCena { qps: number; pior: number; triangulos: number; pecas: number; nitidez: number }
 export interface Estado {
   fase: 'carregando' | 'entrada' | 'jogo';
@@ -67,9 +68,9 @@ export class Jogo {
   private rodando = true;
   /** O banco da página chegou depois: as cidades de lá entram sem apagar as daqui. */
   private receberDaNuvem(s: Salvo): void {
-    if (!this.partida.salvo.cidades.length) { this.partida.carregar(s); return; }
-    const { apagadas } = this.partida.salvo, r = this.partida.juntar({ ...s, cidades: s.cidades.filter((c) => !apagadas.includes(c.id)) });
-    if (r.entraram.length) this.recado(`${r.entraram.join(' e ')}: cidade guardada nesta página, agora na prateleira.`);
+    if (!temAlgo(this.partida.salvo)) { this.partida.carregar(s); return; }
+    const r = this.partida.juntar(s);
+    if (r.entraram.length) this.recado(`${r.entraram.join(' e ')}: cidade guardada nesta página. Está em Minhas cidades.`);
   }
   private faltaParaAbrir = new Set<NomeSom>(ABERTURA);
   private primeiroQuadro = 0;
@@ -91,7 +92,7 @@ export class Jogo {
     this.partida.ouvir((a) => this.naOficina(a));
     this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
     this.lido = this.guarda.abrir().then((s) => { if (s) this.partida.carregar(s); this.avisar(); });
-    if (__ARTEFATO__) void this.lido.then(() => this.guarda.abrirNuvem()).then((s) => { if (s?.cidades.length) this.receberDaNuvem(s); });
+    if (__ARTEFATO__) void this.lido.then(() => this.guarda.abrirNuvem()).then((s) => { if (s && temAlgo(s)) this.receberDaNuvem(s); });
     this.mundo.escolher('palhaco', 'guardado');
     const ordem = ordemDeFabricacao();
     this.estado = { fase: 'carregando', lugar: 'cidade', ficha: null, recado: null, cortina: false, aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, snowEm: 0, sonsEm: 0 };
@@ -242,7 +243,7 @@ export class Jogo {
   }
   abrirFicha(f: Ficha | null): void {
     if (f === this.estado.ficha) return;
-    if (f?.tipo === 'prateleira') this.fotografar();
+    if (f?.tipo === 'cidades') this.fotografar();
     this.mudar({ ficha: f });
     if (this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade') this.cidadeEmCena.mostrarFicha(f);
   }
@@ -282,12 +283,14 @@ export class Jogo {
     try { c.foto = cv.toDataURL('image/jpeg', 0.7); } catch { /* sem retrato: a tampa fica lisa */ }
   }
   private voltarParaMesa(): void { this.mudar({ lugar: 'cidade' }); if (this.mundo.tela !== 'cidade') this.mundo.escolher('cidade', 'parado'); }
-  /** A cidade da mesa vai para a prateleira e uma caixa nova cai no quintal. */
-  comecarOutra(): void { this.fecharCortina(() => { this.fotografar(); this.partida.arrumarMesa(); this.voltarParaMesa(); this.estrear(); }); }
-  /** Mudou de ideia: volta a última cidade que estava na mesa. */
-  desistirDeComecar(): void { const c = [...this.partida.salvo.cidades].sort((a, b) => b.visto - a.visto)[0]; if (c) this.trocarDeCidade(c.id); }
-  trocarDeCidade(id: string): void { this.fecharCortina(() => { this.fotografar(); this.partida.trocar(id); this.voltarParaMesa(); }); }
-  apagarCidade(id: string): void { this.partida.apagar(id); this.motor.tocar('papelao', { tom: -4 }); }
+  /** Guarda a cidade como está. Com as três vagas cheias, `vaga` diz qual sai. */
+  guardarCidade(vaga?: number): Copia | null { this.fotografar(); this.cidadeEmCena.mostrarFicha(this.estado.ficha); const k = this.partida.copiar(vaga); if (k) { this.motor.tocar('flash'); void this.guarda.firmar(); } return k; }
+  /** Abre uma cópia no lugar da cidade da mesa, que fica guardada à parte e pode voltar. */
+  abrirCopia(id: string): void { this.fecharCortina(() => { this.fotografar(); if (this.partida.abrirCopia(id)) this.recado(`${this.partida.cidade!.nome} está de volta, do jeito que você deixou.`, 'copia'); this.voltarParaMesa(); }); }
+  desfazerTroca(): void { this.fecharCortina(() => { this.partida.desfazerTroca(); this.voltarParaMesa(); }); }
+  renomearCidade(nome: string): boolean { const foi = this.partida.renomear(nome); if (foi) this.motor.tocar('giz'); return foi; }
+  /** Cidade nova: quem chama já guardou a atual. A caixa ganha o nome a giz. */
+  comecarOutra(nome: string): void { this.fecharCortina(() => { this.voltarParaMesa(); this.comecarCidade(nome); }); }
   /** Entrega o arquivo da cópia. No iPhone abre a folha de compartilhar, que tem "Salvar em Arquivos". */
   async guardarCopia(): Promise<string> {
     this.partida.passar();
@@ -309,9 +312,9 @@ export class Jogo {
   trazerCopia(texto: string): string {
     const l = lerBackup(texto);
     if (!l.ok) return l.motivo === 'do futuro' ? 'Esta cópia é de uma versão mais nova do jogo.' : 'Este arquivo não é uma cópia do Toy Town.';
-    const antes = this.partida.salvo.emJogo, r = this.partida.juntar(l.salvo), e = (n: string[]) => (n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} e ${n.at(-1)}`);
-    if (!antes) this.abrirFicha({ tipo: 'prateleira' });
-    return [r.entraram.length ? `Chegou: ${e(r.entraram)}.` : '', r.iguais.length ? `${e(r.iguais)} já estava aqui, igual ou mais nova.` : '', r.sobraram.length ? `Não coube: ${e(r.sobraram)}. A prateleira tem três lugares.` : ''].filter(Boolean).join(' ') || 'A cópia estava vazia.';
+    const antes = this.partida.cidade, r = this.partida.juntar(l.salvo), e = (n: string[]) => (n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} e ${n.at(-1)}`);
+    if (!antes) this.abrirFicha({ tipo: 'cidades' });
+    return [r.entraram.length ? `Chegou: ${e(r.entraram)}.` : '', r.iguais.length ? `${e(r.iguais)} já estava aqui, igual ou mais nova.` : '', r.sobraram.length ? `Não coube: ${e(r.sobraram)}. Cabem três cópias.` : ''].filter(Boolean).join(' ') || 'A cópia estava vazia.';
   }
 
   private numero = 0;
@@ -330,7 +333,7 @@ export class Jogo {
   /** A cidade que a tela mostra: a do jogador ou, durante o tutorial, a de demonstração. */
   get cidadeNaTela(): Cidade | null { return (this.mundo.tela === 'cidade' ? this.cidadeEmCena.demonstracao : null) ?? this.partida.cidade; }
   /** O que os contadores mostram: o que ainda voa só conta quando chega. */
-  private naMao(moeda: Moeda): number { return Math.max(0, Math.floor((this.cidadeNaTela?.[moeda] ?? 0) + 1e-6) - this.mundo.aCaminho[moeda]); }
+  private naMao(moeda: Moeda): number { const c = this.cidadeNaTela; return Math.max(0, Math.floor((c ? saldo(c, moeda) : 0) + 1e-6) - this.mundo.aCaminho[moeda]); }
   get bolinhas(): number { return this.naMao('bolinhas'); }
   get sucata(): number { return this.naMao('sucata'); }
   /** Modo de teste: o jogador some por este tempo. Dá para desfazer. */
@@ -342,7 +345,7 @@ export class Jogo {
     if (p) this.abrirFicha({ tipo: 'volta', passagem: p });
   }
   get faltou(): boolean { return this.antesDeFaltar !== null; }
-  desfazerFalta(): void { if (!this.antesDeFaltar) return; const s = JSON.parse(this.antesDeFaltar) as Salvo, c = s.cidades.find((x) => x.id === s.emJogo); if (c) c.visto = Date.now(); this.antesDeFaltar = null; this.partida.carregar(s); this.partida.aoMudar(); }
+  desfazerFalta(): void { if (!this.antesDeFaltar) return; const s = JSON.parse(this.antesDeFaltar) as Salvo; if (s.cidade) s.cidade.visto = Date.now(); this.antesDeFaltar = null; this.partida.carregar(s); this.partida.aoMudar(); }
 
   // ---------- bastidores ----------
   private ultimas: Partial<Record<Aba, [Tela, Anim]>> = {};

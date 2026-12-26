@@ -6,7 +6,8 @@ import { conferir, jogarFora, ler } from './regras/correio';
 import { construirOficina, fabricar } from './regras/fabrica';
 import { andamento, conferirMissoes } from './regras/missoes';
 import { abrirAba, construir, melhorar, precoDaMelhoria, recolher, reformar, remendar, subirPrefeitura } from './regras/obras';
-import { cavar, comprar, consertar, darCorda, derrubar, entregar, pintar, type Achado, type Entrega } from './regras/oficina';
+import { aprontar, derrubar, irEmbora, planejar, soltar, type Arte, type Feito } from './regras/snow';
+import { cavar, comprar, consertar, darCorda, entregar, pintar, type Achado, type Entrega } from './regras/oficina';
 import { CASA, DE_UTENSILIO, FERRAMENTAS, MINUTO, OFICINA, REFORMA, type AreaId, type PredioId } from './regras/precos';
 import { catar } from './regras/quintal';
 import { abrirCopia, comecar, copiar, desfazerTroca, juntarBackup, novoSalvo, renomear, type Copia, type Salvo } from './regras/salvo';
@@ -22,7 +23,7 @@ export type Acontecimento =
   | { que: 'consertou'; servico: number; estrago: Estrago } | { que: 'entregou'; servico: Servico; entrega: Entrega }
   | { que: 'oficina'; custou: Preco } | { que: 'fabricou'; servico: Servico } | { que: 'mudouDeCasa'; id: number; onde: Endereco; de: Endereco | null; trocou: number | null }
   | { que: 'imposto'; id: number; quanto: number } | { que: 'comodo'; onde: Endereco; comodo: ComodoId; fez: 'reformou' | 'consertou'; custou: PrecoDaReforma } | { que: 'utensilio'; onde: Endereco; utensilio: UtensilioId | null; vaga: number }
-  | { que: 'leu'; carta: Carta } | { que: 'corda'; tempo: number } | { que: 'snow'; quantas: number } | { que: 'mudou' };
+  | { que: 'leu'; carta: Carta } | { que: 'corda'; tempo: number } | { que: 'snow'; quantas: number } | { que: 'aprontou'; arte: Arte; feito: Feito } | { que: 'soltou'; id: number; resgatado: boolean; sucata: number } | { que: 'mudou' };
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
@@ -132,6 +133,12 @@ export class Partida {
     return { servico, entrega };
   }
   darCorda(voltas: number): number { const c = this.cidade, tempo = c ? darCorda(c, voltas) : 0; if (tempo) this.avisar({ que: 'corda', tempo }); return tempo; }
+  /** A Snow chegou: o que ela vai aprontar desta vez. Quem mostra é a cena, e cada arte só vale quando acontece. */
+  snowChega(): Arte[] { const c = this.cidade; return c ? planejar(c) : []; }
+  snowApronta(a: Arte): Feito | null { const c = this.cidade, feito = c && aprontar(c, a); if (feito) this.avisar({ que: 'aprontou', arte: a, feito }); return feito; }
+  /** Soltou quem estava na boca. Com o toque do jogador, o morador agradece. */
+  snowSolta(id: number, resgatado: boolean): number { const c = this.cidade; if (!c) return 0; const n = soltar(c, id, resgatado); this.avisar({ que: 'soltou', id, resgatado, sucata: n }); return n; }
+  snowVai(vitima: number | null = null): Carta | null { const c = this.cidade; if (!c) return null; const k = irEmbora(c, vitima); this.avisar({ que: 'mudou' }); return k; }
   derrubar(): number { const c = this.cidade, quantas = c ? derrubar(c) : 0; if (quantas) this.avisar({ que: 'snow', quantas }); return quantas; }
   pintar(b: Boneco, pedaco: string, cor: string | null): void { pintar(b, pedaco, cor); this.avisar({ que: 'mudou' }); }
   mudou(): void { this.avisar({ que: 'mudou' }); }

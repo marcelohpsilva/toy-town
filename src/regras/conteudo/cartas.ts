@@ -20,6 +20,8 @@ export interface Cartas {
   /** Quando a rua é que incomoda: karaokê, holofote, gnomo do vizinho, chão sujo. */
   rua: readonly string[];
   elogio: readonly string[];
+  /** Depois que a Snow passou, e quando a culpa de ela ter vindo é do {vizinho}. */
+  snow: readonly string[]; atraiu: string;
   /** Com o tapa-ouvidos, ele responde tudo errado. */
   surdo: readonly string[];
   /** A plaquinha da greve. */
@@ -41,6 +43,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['O vizinho tem {coisa}. Medi. Preciso do mesmo modelo, 12% maior.'],
     rua: ['O barulho da rua passou do limite. O limite sou eu que faço, com esta régua.'],
     elogio: ['Nível de satisfação: 98%. Os outros 2% são o urso.', 'Detectei calor no peito. Não é defeito. Conferi três vezes.', 'A geladeira fez “hmmm” hoje. É o maior elogio que ela já deu.'],
+    snow: ['A poodle me catalogou primeiro. Fui classificado como “osso”. Discordo do sistema.', 'Registrei a Snow como sucata fofa. Ela me registrou como brinquedo. Empate técnico.', 'Fui carregado por 14 metros. Velocidade: alta. Dignidade: não encontrada.'], atraiu: 'A Snow veio pelo cheiro de {vizinho}. Tenho um gráfico. O gráfico late.',
     surdo: ['Sim, prefeito: aceito a sopa.', 'Repita, por favor. Registrei “batata”.'],
     greve: 'Fora de serviço. Pergunte ao urso como é.',
   },
@@ -57,6 +60,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['Sonhei com {coisa}. Acordei, e era do vizinho. O meu pode ser maior?'],
     rua: ['A rua faz barulho até de olhos fechados. Eu testei.'],
     elogio: ['Dormi bem. Obrigado. Não precisa responder, já voltei a dormir.', 'Hoje acordei sozinho e não foi por raiva. Achei estranho. Dormi de novo.', 'Sonhei com a cidade. Era igual. Isso é bom, prefeito.'],
+    snow: ['Fingi de morto para a Snow. Foi tão bom que só acordei agora. Que dia é hoje?', 'A Snow me lambeu enquanto eu dormia. Sonhei que chovia língua.', 'A Snow roubou meu travesseiro. O travesseiro era eu.'], atraiu: 'A Snow latiu na minha janela. Quem ensinou foi {vizinho}. Eu ouvi dormindo.',
     surdo: ['Bom dia? Já é Natal?', 'Pode deixar, prefeito, eu gosto de queijo.'],
     greve: 'Greve. É igual a antes, mas de propósito.',
   },
@@ -73,6 +77,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['{vizinho} ganhou {coisa}! Quero um maior, com cortina e tambor antes!'],
     rua: ['A rua está sem graça hoje. Eu conferi pessoalmente, de porta em porta.'],
     elogio: ['Hoje riram de mim DE PROPÓSITO! Melhor cidade do quintal!', 'Uma formiga aplaudiu! Bom, ela estava se coçando. Mas olhou para mim!', 'Prefeito, sonhei que o senhor ria. Acordei e ensaiei mais um pouco.'],
+    snow: ['Pulei da caixa para assustar a Snow. Ela pediu bis. Melhor plateia da minha vida!', 'A Snow fugiu com meu nariz. Tenho mais onze. Mas aquele era o de domingo.', 'Contei uma piada para a Snow. Ela rolou no chão! No meu chão. Com lama.'], atraiu: 'A Snow só veio porque {vizinho} não riu da minha piada. Cachorro sente clima.',
     surdo: ['O QUÊ? AH, OBRIGADO, SÃO FALSOS!', 'Também acho, prefeito: melancia!'],
     greve: 'Hoje não tem espetáculo. Nem ontem teve, mas hoje é de propósito.',
   },
@@ -89,6 +94,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['O vizinho recebeu {coisa}. É corrida armamentista. Quero um maior.'],
     rua: ['Situação da rua: suspeita. Uma folha passou duas vezes.'],
     elogio: ['Situação da casa: segura. Situação do coração: também, senhor.', 'Hoje não houve inimigos. Senti falta, mas obrigado.', 'Condecorei o senhor. A medalha é uma tampinha. O coração é de plástico verde.'],
+    snow: ['Dei ordem de parada à Snow. Ela parou. Em cima de mim.', 'O inimigo é branco, fofo e lambe o posto de guarda. Peço reforço e uma toalha.', 'Prendi a Snow às 15h. Às 15h01 ela me levou para passear.'], atraiu: 'A Snow entrou pelo lado de {vizinho}. Sentinela, nenhuma. Biscoito, três.',
     surdo: ['Sim, senhor! Pudim, senhor!', 'Entendido: atacar a padaria.'],
     greve: 'Em greve. Em posição de greve. Descansar.',
   },
@@ -105,6 +111,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['O vizinho ganhou {coisa}. Olhei por dentro. Fizeram errado. Quero um maior.'],
     rua: ['A rua está torta. Pus uma pecinha embaixo. Agora está torta e colorida.'],
     elogio: ['Casa firme, cerca reta, imposto justo. Vou até cumprir o prazo.', 'Hoje combinou tudo: verde com laranja, laranja com roxo. Que cidade!', 'Terminei um serviço e não sobrou peça. Contei de novo. Chorei.'],
+    snow: ['A Snow encostou na cerca. Eu ia dizer que estava firme. Eu ia dizer.', 'Ela levou três pecinhas na boca. Devolveu duas. Estou esperando a natureza.', 'A Snow derrubou minha torre. Reergui. Ela abanou o rabo. Reergui de novo.'], atraiu: 'Foi {vizinho} que deixou a Snow entrar. Eu só deixei o portão aberto.',
     surdo: ['Azul? Já pus laranja.', 'Pode sim, prefeito, mas com cimento por cima.'],
     greve: 'Volto já. O “já” ainda não tem data.',
   },
@@ -121,6 +128,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['Vi {coisa} na casa do lado. Que gosto duvidoso. Quero igual, maior.'],
     rua: ['A rua me vê passar e não aplaude. Falta educação. Ou plateia. Ou os dois.'],
     elogio: ['Aprovo esta cidade. Pode mandar gravar a frase numa estátua. Minha.', 'Hoje um passarinho me fotografou com os olhos. Que nível, prefeito.', 'Acordei bonita. Nada de novo. Mas a casa acompanhou.'],
+    snow: ['A Snow é branca, fofa e tem mais cachos do que eu. Exijo que seja proibida.', 'Fui carregada pela cintura, de cabeça para baixo. De longe, pareceu dança.', 'A Snow babou no meu vestido. Agora é um vestido de noite. De noite chuvosa.'], atraiu: 'A Snow veio atrás de {vizinho}. Eu avisei que aquele perfume era de salsicha.',
     surdo: ['Obrigada, é natural. O quê?', 'Sim, prefeito, o vestido é de atum.'],
     greve: 'A artista não receberá ninguém. Nem o carnê.',
   },
@@ -137,6 +145,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['O vizinho LARGOU NA FRENTE com {coisa}! Quero um maior e mais veloz!'],
     rua: ['A rua tem curvas demais. Tem uma. Mas eu passo por ela muitas vezes.'],
     elogio: ['E ele CRUZA a linha de chegada da felicidade! Que cidade, amigos!', 'Bati só duas vezes hoje. Recorde! Ninguém viu a terceira.', 'Dei uma volta inteira sem ninguém reclamar. Voltei para conferir.'],
+    snow: ['Perdi a corrida para a Snow. Ela nem sabia que era corrida. Isso dói mais.', 'A Snow me levou na boca. Primeira vez que ando de carona. Devagar demais. Gostei.', 'Buzinei para a Snow sair da frente. Ela buzinou de volta. Era latido. Respeito.'], atraiu: '{vizinho} chamou a Snow. Ela parou na minha vaga e soltou pelo no motor.',
     surdo: ['Vrum? VRUM!', 'Fale mais alto, prefeito, estou a 190.'],
     greve: 'Motor desligado. Bandeira vermelha. Vrum só em pensamento.',
   },
@@ -153,6 +162,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['O vizinho posou com {coisa}. Quero um maior, ou uma lente que diminua ele.'],
     rua: ['A rua não me olha. Passei nove vezes. Na décima, tropecei de propósito. Nada.'],
     elogio: ['Acordei, me olhei no espelho e bati palma. A casa ajudou.', 'Acertei a pose da felicidade. Travei nela. Pode deixar.', 'Um turista perguntou se eu era estátua. Melhor dia da minha vida.'],
+    snow: ['Fiquei imóvel para a Snow não me ver. Ela me enterrou. A pose ficou ótima.', 'A Snow me babou do lado bom. Cancelei todas as fotos. Eram zero.', 'Fui levado na boca da Snow. Mantive o queixo erguido. O queixo dela.'], atraiu: 'A Snow estragou minha foto. {vizinho} estava atrás, segurando o biscoito.',
     surdo: ['Claro, prefeito: de três quartos.', 'Meu ângulo? Sim, com leite.'],
     greve: 'Em greve nesta pose. Não é preguiça, é arte.',
   },
@@ -169,6 +179,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['Abracei {coisa} do vizinho e fiquei com saudade. Quero um maior.'],
     rua: ['A rua gruda em mim. Ou sou eu nela. Faz tempo que a gente não se separa.'],
     elogio: ['Estou tão feliz que virei um coração! Era para ser uma batata.', 'Abracei a casa inteira. Coube! Fiquei fininha de alegria.', 'Hoje ninguém pisou em mim. Três me abraçaram. Um ainda está aqui.'],
+    snow: ['A Snow me mastigou! Agora tenho formato de dente. Combina com meus olhos!', 'Abracei a Snow e voltei com pelo. Estou fofa dos dois jeitos!', 'A Snow me esticou até a esquina. Dei bom-dia para as duas ruas ao mesmo tempo!'], atraiu: '{vizinho} disse que eu pareço biscoito. Na frente da Snow. Em voz alta.',
     surdo: ['Abraço? ACEITO!', 'Sim, prefeito, sou de tutti-frutti.'],
     greve: 'Em greve. Se pisar, é sem querer. Mas dói.',
   },
@@ -185,6 +196,7 @@ export const CARTAS: Record<Tipo, Cartas> = {
     inveja: ['O vizinho tem {coisa}. Olhei de perto e entortou. Pode ser um maior?'],
     rua: ['A rua treme quando eu passo. Achei que ela tinha medo. Hoje fui de meia.'],
     elogio: ['Passei o dia inteiro sem quebrar nada! Quase nada. Obrigado!', 'Uma borboleta pousou em mim. Fiquei parado seis horas. Valeu a pena.', 'Hoje dancei e só caiu um quadro. Era feio. Até ele ficou melhor.'],
+    snow: ['Rugi para a Snow. Saiu “quá”. Ela me trouxe pão.', 'Sou maior do que ela. Expliquei isso lá de cima do poste.', 'A Snow quis brincar comigo. Eu quis brincar de sumir. Ganhei por pouco.'], atraiu: 'A Snow veio visitar {vizinho} e errou de casa. Estou escrevendo debaixo da mesa.',
     surdo: ['Desculpe! O que eu quebrei?', 'Sim, aceito mais chá. De novo?'],
     greve: 'Desculpe, estou em greve. Desculpe mesmo.',
   },

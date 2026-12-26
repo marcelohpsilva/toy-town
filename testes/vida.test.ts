@@ -104,7 +104,7 @@ describe('utensílios', () => {
     expect(porUtensilio(c, L(0), 'tapaOuvidos')).toBe(true); expect(meu().vizinhos.pontos).toBe(-7.5); expect(porUtensilio(c, L(0), 'gnomo')).toBe(true); expect(meu().rua.pontos).toBe(8); expect(dele().rua.pontos).toBe(-4); expect(porUtensilio(c, L(0), 'balde')).toBe(false); expect(porUtensilio(c, L(0), 'balde', 1)).toBe(true); expect(em(c, L(0)).predio.utensilios).toEqual(['tapaOuvidos', 'balde']);
     quebrarComodo(c, em(c, L(0)), 'telhado'); expect(meu().casa.pontos).toBe(0); c.relogio += DIA; expect(meu().casa.pontos).toBe(-8);
   });
-  it('o que depende de coisa que ainda não existe não se fabrica', () => { const c = rica(); c.prefeitura = 3; casa(c, 'caixa', 0, 'urso'); for (const u of ['alarme', 'lancaBolinhas', 'placaSolar', 'ventilador'] as const) { expect(UTENSILIOS[u].falta).toBeTruthy(); expect(porUtensilio(c, L(0), u)).toBe(false); } });
+  it('o que depende de coisa que ainda não existe não se fabrica', () => { const c = rica(); c.prefeitura = 3; casa(c, 'caixa', 0, 'urso'); for (const u of ['placaSolar'] as const) { expect(UTENSILIOS[u].falta).toBeTruthy(); expect(porUtensilio(c, L(0), u)).toBe(false); } });
   it('atender o desejo alegra por dois dias; ignorar pesa depois de um', () => {
     const c = rica(), { m } = casa(c, 'caixa', 0, 'urso'), conforto = () => indicadores(c, em(c, L(0)), m).conforto.pontos; m.desejo = { quer: { utensilio: 'tapaOuvidos' }, desde: c.relogio, inveja: null }; expect(conforto()).toBe(0); c.relogio += DIA; expect(conforto()).toBe(-10); porUtensilio(c, L(0), 'tapaOuvidos'); expect(m.desejo).toBeNull(); expect(conforto()).toBe(10); c.relogio += 2 * DIA; expect(conforto()).toBe(0);
   });

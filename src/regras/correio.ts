@@ -1,5 +1,5 @@
 // O correio: quem reclama, com que palavras, e quando a carta some. Ler não resolve nada: a queixa só acaba quando o motivo acaba.
-import { CARTAS_NUMEROS as N, DESEJO } from './precos.ts';
+import { CARTAS_NUMEROS as N, DESEJO, SNOW } from './precos.ts';
 import { CARTAS, type Tipo } from './conteudo/index.ts';
 import { dado, incomoda, quebradosDaCasa, receber, type Carta, type Cidade, type Erguido, type Morador, type Motivo } from './cidade.ts';
 import { adversarios, causa, indicadores, pedidoDe, rua, tem, type Rua } from './humor.ts';
@@ -7,7 +7,8 @@ import { adversarios, causa, indicadores, pedidoDe, rua, tem, type Rua } from '.
 /** As queixas que valem agora. `aberta` diz se ele já estava reclamando: a de humor só some bem acima de onde começou. */
 function motivos(c: Cidade, x: Erguido, m: Morador, antes: readonly Motivo[]): Motivo[] {
   const l: Motivo[] = [];
-  if (quebradosDaCasa(x.predio).some((k) => incomoda(c, x.predio, k))) l.push('comodo');
+  // a bagunça da Snow não vira queixa ao prefeito: ela tem carta própria
+  if (quebradosDaCasa(x.predio).some((k) => !x.predio.comodos[k].snow && incomoda(c, x.predio, k))) l.push('comodo');
   if (m.humor < N.reclama || (antes.includes('humor') && m.humor <= N.passa)) l.push('humor');
   if (m.sofreu && c.relogio - m.sofreu.quando < N.pirraca) l.push('pirraca');
   if (m.desejo) l.push('desejo');
@@ -53,7 +54,7 @@ function escrever(c: Cidade, x: Erguido, m: Morador, l: Motivo[], r: Rua): Carta
 export function conferir(c: Cidade, aberto: boolean, r: Rua = rua(c)): Carta[] {
   const novas: Carta[] = [], gente = r.casas.flatMap((x) => { const m = r.quem.get(x.predio); return m ? [{ x, m }] : []; }).sort((a, b) => a.m.humor - b.m.humor);
   for (const { x, m } of gente) {
-    const velha = c.cartas.find((k) => !k.elogio && k.de === m.id), l = motivos(c, x, m, velha?.motivos ?? []);
+    const velha = c.cartas.find((k) => !k.elogio && !k.snow && k.de === m.id), l = motivos(c, x, m, velha?.motivos ?? []);
     if (velha) {
       if (l.length) { velha.motivos = l; continue; }
       c.cartas.splice(c.cartas.indexOf(velha), 1);
@@ -65,16 +66,16 @@ export function conferir(c: Cidade, aberto: boolean, r: Rua = rua(c)): Carta[] {
     c.cartas.push(k); novas.push(k);
     if (aberto) chamar(c, k);
   }
-  c.cartas = c.cartas.filter((k) => c.moradores.some((m) => m.id === k.de));
+  c.cartas = c.cartas.filter((k) => c.moradores.some((m) => m.id === k.de) && !(k.snow && c.relogio - k.desde > SNOW.carta));
   return novas;
 }
 /** Só as primeiras de cada partida põem o morador na rua. As outras esperam num envelope em cima da casa. */
-export function chamar(c: Cidade, k: Carta): boolean { if (k.elogio || k.chamou || c.partida.cartas >= N.porPartida) return false; c.partida.cartas++; return (k.chamou = true); }
+export function chamar(c: Cidade, k: Carta): boolean { if (k.elogio || k.snow || k.chamou || c.partida.cartas >= N.porPartida) return false; c.partida.cartas++; return (k.chamou = true); }
 /** Começo de uma visita: os mais bravos entre os que escreveram na ausência saem à rua. */
 export function chamarOsBravos(c: Cidade): void {
   const humor = (k: Carta) => c.moradores.find((m) => m.id === k.de)?.humor ?? 100;
   for (const k of c.cartas) k.chamou = false;
-  for (const k of c.cartas.filter((x) => !x.elogio && !x.lida).sort((a, b) => humor(a) - humor(b))) if (!chamar(c, k)) break;
+  for (const k of c.cartas.filter((x) => !x.elogio && !x.snow && !x.lida).sort((a, b) => humor(a) - humor(b))) if (!chamar(c, k)) break;
 }
 /** A carta que vem com um presente pequeno. No máximo uma por partida, fora da conta das queixas. */
 export function elogiar(c: Cidade, m: Morador): Carta {
@@ -85,6 +86,14 @@ export function elogiar(c: Cidade, m: Morador): Carta {
   const l = c.cartas.filter((x) => x.elogio); for (const v of l.slice(0, Math.max(0, l.length - 5))) c.cartas.splice(c.cartas.indexOf(v), 1);
   return k;
 }
+/** Alguém escreve sobre a Snow, ou culpa o vizinho por ela ter vindo. Fica no envelope em cima da casa: não disputa a vez com quem está bravo de verdade. */
+export function reclamarDaSnow(c: Cidade, m: Morador, vizinho: Morador | null): Carta {
+  const t = CARTAS[m.tipo], sorte = dado(c, c.relogio, 'snow', m.id, c.snow.visitas), culpado = vizinho && dado(c, c.relogio, 'atraiu', m.id, c.snow.visitas) < SNOW.culpaVizinho ? vizinho : null;
+  const texto = culpado ? t.atraiu.replace('{vizinho}', culpado.nome) : frase(c, m.tipo, t.snow, sorte);
+  const k: Carta = { id: c.proximo++, de: m.id, elogio: false, motivos: [], texto, culpa: culpado?.tipo ?? null, causa: 'rua', desde: c.relogio, lida: false, chamou: false, injusta: false, presente: 0, snow: true };
+  c.cartas = [...c.cartas.filter((x) => !x.snow), k]; c.snow.cartas++;
+  return k;
+}
 /** Ler não resolve. Só o elogio lido entrega o presente. */
 export function ler(c: Cidade, id: number): Carta | null {
   const k = c.cartas.find((x) => x.id === id);
@@ -93,7 +102,7 @@ export function ler(c: Cidade, id: number): Carta | null {
   if (k.presente) { receber(c, 'sucata', k.presente); k.presente = 0; }
   return k;
 }
-export const jogarFora = (c: Cidade, id: number): void => { c.cartas = c.cartas.filter((k) => k.id !== id || !k.elogio); };
+export const jogarFora = (c: Cidade, id: number): void => { c.cartas = c.cartas.filter((k) => k.id !== id || !(k.elogio || k.snow)); };
 /** Há quanto tempo o desejo passou do ponto. */
 export const cansouDeEsperar = (c: Cidade, m: Morador): boolean => !!m.desejo && c.relogio - m.desejo.desde >= DESEJO.dura;
 export const porLer = (c: Cidade): number => c.cartas.filter((k) => !k.lida).length;

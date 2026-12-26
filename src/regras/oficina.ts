@@ -1,5 +1,5 @@
 // Os brinquedos: o que sai do monte, quem quebra, como se conserta e onde cada um vai morar.
-import { CONSERTO, CORDA, FERRAMENTAS, MONTE, QUEBRA, SNOW } from './precos.ts';
+import { CONSERTO, CORDA, FERRAMENTAS, MONTE, QUEBRA } from './precos.ts';
 import { BRINQUEDOS, COISAS, ENFEITES, FEITO_DE, ORDEM_DOS_ESTRAGOS, TIPOS, type Estrago, type FerramentaId, type Forma, type Material, type Tipo } from './conteudo/index.ts';
 import { escolher, receber, rendaPorHora, sortear, type Boneco, type Cidade, type Maquina, type Servico } from './cidade.ts';
 import { chegou } from './fabrica.ts';
@@ -118,12 +118,4 @@ export function darCorda(c: Cidade, voltas: number): number {
   const antes = m.corda;
   m.corda = Math.min(CORDA.cheia, m.corda + (voltas * CORDA.cheia) / CORDA.voltas);
   return m.corda - antes;
-}
-
-/** A Snow só aparece com lixo na boca de tempos em tempos, e um número contado de vezes por visita. */
-export const snowPronta = (c: Cidade): boolean => c.snow.restam > 0 && c.snow.espera <= 0;
-export function derrubar(c: Cidade): number {
-  if (c.snow.restam <= 0) return 0;
-  c.snow.restam--; c.snow.espera = SNOW.espera;
-  return receber(c, 'sucata', SNOW.sucata);
 }

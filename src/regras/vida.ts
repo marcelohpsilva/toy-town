@@ -47,15 +47,19 @@ function animar(c: Cidade, x: Erguido, m: Morador, aberto: boolean, h: number, r
 
 function trabalhar(c: Cidade, x: Erguido, m: Morador, h: number, r: Rua, v: Vivido): void {
   const k = rendimento(m), inteiro = (porHora: number) => { m.junta += porHora * h * k; const n = Math.floor(m.junta + 1e-9); m.junta = Math.max(0, m.junta - n); return n; };
-  if (m.tipo === 'robo' || m.tipo === 'soldado') v.cataram += receber(c, 'sucata', inteiro(FUNCAO[m.tipo]));
+  if (m.tipo === 'robo' || m.tipo === 'soldado') v.cataram += receber(c, 'sucata', inteiro(FUNCAO[m.tipo] * (m.tipo === 'robo' ? parteDoRobo(c, m.id) : 1)));
   if (m.tipo === 'carrinho' && inteiro(1 / h)) for (const y of [x, ...casasPerto(c, x, FUNCAO.carrinho.casas, r.casas)]) { const n = Math.floor(y.predio.guardado + 1e-6); if (n > 0) { y.predio.guardado = Math.max(0, y.predio.guardado - n); v.recolheram += receber(c, 'bolinhas', n); } }
   // turistas: os do articulado vão atrás dele; os do holofote, atrás da luz. O varal espanta todos
   const porDia = tem(x.predio, 'varal') ? 0 : (m.tipo === 'articulado' ? FUNCAO.turista.porDia * Math.min(1, k) : 0) + (tem(x.predio, 'holofote') ? TURISTAS_DO_HOLOFOTE : 0);
   if (porDia && dado(c, c.relogio, 'turista', m.id) < (porDia * HUMOR.passo) / DIA) { v.turistas++; x.predio.guardado += FUNCAO.turista.horas * impostoCobrado(x.area, x.predio, m) * PAGA[clima(m)]; }
 }
 
+/** Quanto rende o robô que chegou nesta ordem: o segundo cata o que o primeiro deixou, e os outros, o que sobrou. */
+export const rendeORobo = (ordem: number): number => FUNCAO.robos[Math.min(ordem, FUNCAO.robos.length - 1)];
+export const parteDoRobo = (c: Cidade, id: number): number => rendeORobo(c.moradores.filter((m) => m.tipo === 'robo').findIndex((m) => m.id === id));
+
 // ---------- o que quebra ----------
-export function quebrarComodo(c: Cidade, x: Erguido, k: ComodoId): void { x.predio.comodos[k].quebrou = c.relogio; x.predio.abalo = c.relogio; }
+export function quebrarComodo(c: Cidade, x: Erguido, k: ComodoId): void { const q = x.predio.comodos[k]; q.quebrou = c.relogio; delete q.snow; x.predio.abalo = c.relogio; }
 function estragar(c: Cidade, x: Erguido, m: Morador, aberto: boolean, r: Rua, v: Vivido): void {
   const p = x.predio;
   if ((p.abalo !== null && c.relogio - p.abalo < CASA.respiro) || (!aberto && c.fora.quebras >= CASA.ausencia)) return;

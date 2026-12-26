@@ -1,6 +1,6 @@
 // A cidade: o que ela guarda e as contas que saem disso. Nada aqui muda a cidade nem sabe desenhar.
 // Quem muda: `tempo.ts` (o relógio), `obras.ts` (construir, melhorar, quebrar), `quintal.ts` (sucata, torre e soldados) e `oficina.ts` (brinquedos).
-import { ABAS, AREAS, BARRACO, CASA, DE_SUCATA, FAIXAS, FUNCIONA, HUMOR, IMPOSTO, MINERADORA, NIVEL, PAGA, PREFEITURA, QUEBRA, RENDA, type AreaId, type DeSucata, type Moeda, type PredioId } from './precos.ts';
+import { ABAS, AREAS, BARRACO, CASA, DE_SUCATA, FAIXAS, FUNCIONA, HUMOR, IMPOSTO, MINERADORA, NIVEL, PAGA, PREFEITURA, QUEBRA, RENDA, SNOW, type AreaId, type DeSucata, type Moeda, type PredioId } from './precos.ts';
 import { LISTA_DE_COMODOS, MATERIAIS, PERSONAGENS, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type Quer, type Raridade, type Tipo, type UtensilioId } from './conteudo/index.ts';
 
 /** Um brinquedo com nome próprio. `cores` guarda só os pedaços pintados. */
@@ -26,12 +26,12 @@ export interface Morador extends Boneco {
 }
 export interface Obra extends Endereco { comodo: ComodoId; feito: number }
 /** Um cômodo. `quebrou` é a hora em que quebrou, ou null; `remendo`, os blocos coloridos que o mecânico deixou: 1 é só colorido, 2 é feio de propósito. */
-export interface Comodo { nivel: 1 | 2 | 3; quebrou: number | null; remendo: 0 | 1 | 2 }
+export interface Comodo { nivel: 1 | 2 | 3; quebrou: number | null; remendo: 0 | 1 | 2; /** Foi a Snow que fez. */ snow?: true }
 export type Comodos = Record<ComodoId, Comodo>;
 export type Motivo = 'humor' | 'comodo' | 'desejo' | 'pirraca';
 export type IndicadorId = 'imposto' | 'vizinhos' | 'casa' | 'conforto' | 'rua';
 /** Uma carta. `motivos` são as queixas que ainda valem: quando acabam, a carta some sozinha. `causa` é o indicador que mais pesava quando ela foi escrita. */
-export interface Carta { id: number; de: number; elogio: boolean; motivos: Motivo[]; texto: string; culpa: Tipo | null; causa: IndicadorId; desde: number; lida: boolean; /** Uma das que interrompem: o morador vai para a rua reclamar. */ chamou: boolean; /** O vizinho acusado não tinha culpa. */ injusta: boolean; presente: number }
+export interface Carta { id: number; de: number; elogio: boolean; motivos: Motivo[]; texto: string; culpa: Tipo | null; causa: IndicadorId; desde: number; lida: boolean; /** Uma das que interrompem: o morador vai para a rua reclamar. */ chamou: boolean; /** O vizinho acusado não tinha culpa. */ injusta: boolean; presente: number; /** Fala da Snow. Some sozinha e não segura a queixa seguinte. */ snow?: true }
 /** Uma construção. `guardado` espera um toque: bolinhas na porta da moradia, sucata na caçamba da mineradora. `uso` é o tempo desde a obra ou o último conserto. */
 export interface Predio { tipo: PredioId; modelo: ModeloDeCasa; nivel: number; morador: number | null; guardado: number; uso: number; quebrado: boolean;
   /** Só nas moradias. `abalo` é a hora do último cômodo quebrado: no máximo um por dia. */
@@ -74,7 +74,8 @@ export interface Cidade {
   /** Estragos que o jogador já consertou alguma vez, e quantos consertos fez. */
   sabe: Estrago[]; consertos: number;
   enguico: number;
-  snow: { espera: number; restam: number };
+  /** Tempo até a próxima visita, quantas já fez na vida da cidade, o que aprontou na última e quantas cartas já falaram dela nesta partida. */
+  snow: { espera: number; visitas: number; ultimas: string[]; cartas: number };
   /** O que já foi mostrado: primeiras vezes, avisos e metas batidas. */
   marcos: string[];
   foto: string;
@@ -201,7 +202,7 @@ export const semComeco = (c: Cidade): boolean => !c.marcos.includes('tutorial') 
 export const casaDe = (c: Cidade, id: number): Erguido | undefined => moradias(c).find((x) => x.predio.morador === id);
 export const quebradosDaCasa = (p: Predio): ComodoId[] => LISTA_DE_COMODOS.filter((k) => p.comodos[k].quebrou !== null);
 /** O balde segura a goteira por um dia. */
-export const incomoda = (c: Cidade, p: Predio, k: ComodoId): boolean => { const q = p.comodos[k].quebrou; return q !== null && !(k === 'telhado' && p.utensilios.includes('balde') && c.relogio - q < CASA.balde); };
+export const incomoda = (c: Cidade, p: Predio, k: ComodoId): boolean => { const { quebrou: q, snow } = p.comodos[k]; return q !== null && !(snow && c.prefeitura < SNOW.pesaDesde) && !(k === 'telhado' && p.utensilios.includes('balde') && c.relogio - q < CASA.balde); };
 /** Um número de 0 a 1 que só depende da cidade, da hora e do assunto. As regras do humor usam este dado, e não o do monte: assim, olhar a cidade aos pedaços não muda o que ia acontecer. */
 export function dado(c: Cidade, quando: number, ...assunto: (number | string)[]): number {
   let h = 2166136261;

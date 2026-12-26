@@ -3,7 +3,8 @@
 import { ABAS, AREAS, CONSERTO, DIA, FERRAMENTAS, HORA, MINUTO, NIVEL, PREFEITURA, REFORMA, RENDA, SEGUNDO, SUBIR, type AreaId } from './precos.ts';
 import { abriga, lotesLivres, marteladas, moradias, podePagar, precoDaAba, precoDeConstruir, precoDoNivel, precoDoRemendo, predios, rendaDoNivel, rendaPorHora, sucata, terraDeSucata, quebradosDaCasa, type Cidade, type Erguido, type Preco } from './cidade.ts';
 import { abrirAba, caixaCheia, construir, melhorar, podeAbrirAba, precoDaMelhoria, quebrados, recolher, reformar, remendar, subirPrefeitura } from './obras.ts';
-import { cavar, comprar, consertar, darCorda, derrubar, entregar, faltaConsertar, filaCheia, snowPronta } from './oficina.ts';
+import { cavar, comprar, consertar, darCorda, entregar, faltaConsertar, filaCheia } from './oficina.ts';
+import { aprontar, derrubar, irEmbora, planejar, snowPronta } from './snow.ts';
 import { catar } from './quintal.ts';
 import { abrir, passar } from './tempo.ts';
 import { acoes, brinquedoSugerido, melhoriaBoa, sugestao } from './guia.ts';
@@ -55,7 +56,7 @@ export function simularComeco({ dias = 4, horas = [8, 19.5] as readonly number[]
       if (s) { for (const e of faltaConsertar(s)) { consertar(c, s.id, e); gastar(DEMORA.estrago); } entregar(c, s.id); v.consertos++; faz(DEMORA.conserto); continue; }
       const quer = brinquedoSugerido(c), pede = quer ? falta(c, quer) : {}, vale = (x: { vale: number; feito: Material }) => x.vale + (pede[x.feito] ? 3 : 0), m = [...c.quintal.montinhos].sort((a, b) => vale(b) - vale(a))[0];
       if (m && (vale(m) > 1 || !c.monte.punhados)) { catar(c, m.id); faz(DEMORA.catar); parado = 0; continue; }
-      if (snowPronta(c)) { derrubar(c); faz(3); continue; }
+      if (snowPronta(c)) { for (const a of planejar(c)) aprontar(c, a); derrubar(c); irEmbora(c); faz(3); continue; }
       if (c.monte.punhados > 0 && (!filaCheia(c) || !conserta)) { cavar(c); faz(DEMORA.cavar); continue; }
       if (m) { catar(c, m.id); faz(DEMORA.catar); continue; }
       // depois da varanda, quem não tem o que fazer guarda o celular

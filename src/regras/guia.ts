@@ -2,7 +2,8 @@
 import { ABAS, CASA, OFICINA, PREFEITURA, REFORMA, type AreaId, type DeSucata, type Moeda } from './precos.ts';
 import { guardado, lotesLivres, moradias, podePagar, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, predios, quantos, saldo, terraDeSucata, type Cidade, type Erguido, type Preco } from './cidade.ts';
 import { noLimite, podeAbrirAba, precoDaMelhoria, prefeituraPronta, quebrados } from './obras.ts';
-import { filaCheia, snowPronta } from './oficina.ts';
+import { filaCheia } from './oficina.ts';
+import { snowPronta } from './snow.ts';
 import { chegou, impedimento, noBanco } from './fabrica.ts';
 import { LISTA_DE_COMODOS, TIPOS, type Tipo } from './conteudo/index.ts';
 

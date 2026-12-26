@@ -52,9 +52,9 @@ describe('partida', () => {
   });
   it('o relógio que anda a cada quarto de segundo não grava à toa', () => { const { p, anda, gravacoes } = comeco(), g = gravacoes(); for (let i = 0; i < 40; i++) { anda(250); p.passar(); } expect(gravacoes()).toBe(g); });
   it('voltar depois de um tempo conta como visita; piscar a tela, não', () => {
-    const { p, c, anda } = comeco(); c.snow.restam = 0;
-    anda(2 * MINUTO); p.voltar(); expect(c.snow.restam).toBe(0);
-    anda(20 * MINUTO); p.voltar(); expect(c.snow.restam).toBeGreaterThan(0);
+    const { p, c, anda } = comeco(); c.snow.cartas = 1;
+    anda(2 * MINUTO); p.voltar(); expect(c.snow.cartas).toBe(1);
+    anda(20 * MINUTO); p.voltar(); expect(c.snow.cartas).toBe(0);
   });
   it('relógio do aparelho para trás não congela a cidade nem tira nada', () => {
     const { p, c, anda } = comeco(); p.cavar(); const b = c.bolinhas;

@@ -3,7 +3,7 @@ import { BRINQUEDOS, CIDADES, COISAS, ESTRAGOS, FERRAMENTA, TIPOS, type Estrago 
 import { AREAS, CONSERTO, CORDA, DIA, FERRAMENTAS, HORA, MINUTO, MONTE, PREFEITURA, RENDA, SNOW } from '../src/regras/precos';
 import { guardado, moradias, precoDoNivel, rendaDoNivel, rendaPorHora, sucata, type Cidade } from '../src/regras/cidade';
 import { recolher } from '../src/regras/obras';
-import { batizar, cavar, comprar, consertar, darCorda, derrubar, entregar, estragosPossiveis, faltaConsertar, filaCheia, snowPronta, valorDoConserto, type Achado } from '../src/regras/oficina';
+import { batizar, cavar, comprar, consertar, darCorda, entregar, estragosPossiveis, faltaConsertar, filaCheia, valorDoConserto, type Achado } from '../src/regras/oficina';
 import { abrir } from '../src/regras/tempo';
 import { instalar } from '../src/regras/casa';
 import { construirOficina, fabricar } from '../src/regras/fabrica';
@@ -185,13 +185,6 @@ describe('oficina e monte', () => {
     const a = primeiraPartida(9); outroDia(a);
     const b = JSON.parse(JSON.stringify(a)) as Cidade, sai = (c: Cidade) => Array.from({ length: 12 }, () => cavar(c));
     expect(sai(b)).toEqual(sai(a));
-  });
-  it('a Snow derruba o que carrega, um número contado de vezes por visita', () => {
-    const c = caixaPronta(); abrir(c); c.snow.espera = 0;
-    let n = 0;
-    while (snowPronta(c)) { expect(derrubar(c)).toBe(SNOW.sucata); n++; expect(snowPronta(c)).toBe(false); anda(c, SNOW.espera); }
-    expect(n).toBe(SNOW.porVisita);
-    expect(derrubar(c)).toBe(0);
   });
   it('nome novo é aparado e nunca fica vazio', () => {
     const c = caixaPronta(), m = c.moradores[0]; batizar(m, '   '); expect(m.nome).not.toBe(''); batizar(m, '  Dona   Cotinha de Souza e Silva '); expect(m.nome).toBe('Dona Cotinha de ');

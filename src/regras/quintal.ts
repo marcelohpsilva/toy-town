@@ -5,11 +5,14 @@ import { achar, doNivel, escolher, forca, receber, sortear, type Cidade, type Mo
 
 const aVista = (c: Cidade): Montinho[] => c.quintal.montinhos.filter((m) => !m.oculto);
 const escondidos = (c: Cidade): Montinho[] => c.quintal.montinhos.filter((m) => m.oculto);
-function novoMontinho(c: Cidade, oculto: boolean, vale: number): void {
+export function novoMontinho(c: Cidade, oculto: boolean, vale: number): Montinho | null {
   const usados = c.quintal.montinhos.filter((m) => m.oculto === oculto).map((m) => m.lugar), livres = Array.from({ length: oculto ? TORRE.lugares : QUINTAL.lugares }, (_, i) => i).filter((i) => !usados.includes(i));
+  if (!livres.length) return null;
   // o tipo que falta no chão vem primeiro: o jogador sempre pode escolher o que catar
   const conta = (m: Material) => c.quintal.montinhos.filter((x) => x.feito === m).length, menor = Math.min(...MATERIAIS.map(conta));
-  c.quintal.montinhos.push({ id: c.proximo++, lugar: escolher(c, livres), vale, oculto, feito: escolher(c, MATERIAIS.filter((m) => conta(m) === menor)) });
+  const novo: Montinho = { id: c.proximo++, lugar: escolher(c, livres), vale, oculto, feito: escolher(c, MATERIAIS.filter((m) => conta(m) === menor)) };
+  c.quintal.montinhos.push(novo);
+  return novo;
 }
 /** Uma peça cai no quintal: começa um montinho ou engorda outro. Devolve false quando não cabe mais nada. */
 export function cairPeca(c: Cidade): boolean {

@@ -45,7 +45,7 @@ export function passar(c: Cidade, agora: number, aberto: boolean): Passagem {
   }
   c.enguico -= tempo;
   if (c.enguico <= 0) saida.enguicou = enguicar(c);
-  c.snow.espera = Math.max(0, c.snow.espera - tempo);
+  if (aberto) c.snow.espera = Math.max(0, c.snow.espera - tempo);
   return saida;
 }
 function render(c: Cidade, tempo: number, aberto: boolean, saida: Passagem): void {
@@ -54,9 +54,9 @@ function render(c: Cidade, tempo: number, aberto: boolean, saida: Passagem): voi
   for (const { predio } of predios(c)) if (predio.tipo === 'mineradora') { const antes = predio.guardado; predio.guardado = Math.max(antes, Math.min(cacamba(predio.nivel), antes + escavaPorHora(predio.nivel, aberto) * forca(predio) * h)); saida.escavada += predio.guardado - antes; }
   saida.trouxeram += passarQuintal(c, tempo, aberto);
 }
-/** Começo de uma visita: a Snow volta a ter o que carregar. */
+/** Começo de uma visita: a Snow passa logo no começo. */
 export function abrir(c: Cidade): void {
   c.partida = { cartas: 0, elogios: 0, pares: [], aberta: 0, proxima: PIRRACA.primeira };
   chamarOsBravos(c);
-  c.snow.restam = SNOW.porVisita; c.snow.espera = Math.min(c.snow.espera, SNOW.espera * 0.4);
+  c.snow.cartas = 0; c.snow.espera = Math.min(c.snow.espera, SNOW.primeira);
 }
