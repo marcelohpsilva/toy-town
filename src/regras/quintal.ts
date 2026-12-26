@@ -1,12 +1,15 @@
 // A sucata do quintal: montinhos que se levam com um toque, os escondidos que a torre avista e a ronda dos soldados.
 import { QUARTEL, QUINTAL, TORRE } from './precos.ts';
+import { MATERIAIS, type Material } from './conteudo/index.ts';
 import { achar, doNivel, escolher, forca, receber, sortear, type Cidade, type Montinho, type Predio } from './cidade.ts';
 
 const aVista = (c: Cidade): Montinho[] => c.quintal.montinhos.filter((m) => !m.oculto);
 const escondidos = (c: Cidade): Montinho[] => c.quintal.montinhos.filter((m) => m.oculto);
 function novoMontinho(c: Cidade, oculto: boolean, vale: number): void {
   const usados = c.quintal.montinhos.filter((m) => m.oculto === oculto).map((m) => m.lugar), livres = Array.from({ length: oculto ? TORRE.lugares : QUINTAL.lugares }, (_, i) => i).filter((i) => !usados.includes(i));
-  c.quintal.montinhos.push({ id: c.proximo++, lugar: escolher(c, livres), vale, oculto });
+  // o tipo que falta no chão vem primeiro: o jogador sempre pode escolher o que catar
+  const conta = (m: Material) => c.quintal.montinhos.filter((x) => x.feito === m).length, menor = Math.min(...MATERIAIS.map(conta));
+  c.quintal.montinhos.push({ id: c.proximo++, lugar: escolher(c, livres), vale, oculto, feito: escolher(c, MATERIAIS.filter((m) => conta(m) === menor)) });
 }
 /** Uma peça cai no quintal: começa um montinho ou engorda outro. Devolve false quando não cabe mais nada. */
 export function cairPeca(c: Cidade): boolean {
@@ -23,7 +26,7 @@ export function catar(c: Cidade, id: number): Montinho | null {
   const l = c.quintal.montinhos, i = l.findIndex((m) => m.id === id);
   if (i < 0) return null;
   const [m] = l.splice(i, 1);
-  receber(c, 'sucata', m.vale);
+  receber(c, 'sucata', m.vale, m.feito);
   // com tudo cheio o relógio esperava em zero: abriu lugar, ele volta a andar
   if (m.oculto) { if (c.quintal.avista <= 0) c.quintal.avista = doNivel(TORRE.acada, achar(c, 'torre')?.predio.nivel ?? 1); } else if (c.quintal.peca <= 0) c.quintal.peca = QUINTAL.peca;
   // quintal vazio pede socorro: a próxima peça já vem

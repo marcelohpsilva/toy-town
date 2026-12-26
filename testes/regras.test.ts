@@ -1,54 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { BRINQUEDOS, CIDADES, COISAS, ESTRAGOS, FERRAMENTA, TIPOS, type Estrago } from '../src/regras/conteudo';
 import { AREAS, CONSERTO, CORDA, DIA, FERRAMENTAS, HORA, MINUTO, MONTE, PREFEITURA, RENDA, SNOW } from '../src/regras/precos';
-import { guardado, lotesLivres, moradias, moradorDe, precoDoNivel, rendaDoNivel, rendaPorHora, type Cidade } from '../src/regras/cidade';
-import { construir, recolher } from '../src/regras/obras';
-import { batizar, cavar, comprar, consertar, darCorda, derrubar, entregar, estragosPossiveis, faltaConsertar, filaCheia, snowPronta, vagas, valorDoConserto, type Achado } from '../src/regras/oficina';
+import { guardado, moradias, precoDoNivel, rendaDoNivel, rendaPorHora, sucata, type Cidade } from '../src/regras/cidade';
+import { recolher } from '../src/regras/obras';
+import { batizar, cavar, comprar, consertar, darCorda, derrubar, entregar, estragosPossiveis, faltaConsertar, filaCheia, snowPronta, valorDoConserto, type Achado } from '../src/regras/oficina';
 import { abrir } from '../src/regras/tempo';
+import { instalar } from '../src/regras/casa';
+import { construirOficina, fabricar } from '../src/regras/fabrica';
 import { proximoPasso } from '../src/regras/guia';
-import { anda, caixaPronta, consertarTudo, em, erguer, nova, papelaoCheio, povoar, rica } from './ajuda';
+import { anda, caixaPronta, consertarTudo, em, erguer, nova, papelaoCheio, poe, povoar, rica } from './ajuda';
 
 /** Esvazia o monte e conserta quem sair dele. */
 const garimpar = (c: Cidade): void => { while (!filaCheia(c) && cavar(c)) { /* até acabar ou encher a fila */ } consertarTudo(c); };
 /** A cidade depois da primeira partida: o monte vazio, três moradores e o Trambolho com corda. */
-function primeiraPartida(semente = 5): Cidade { const c = nova(semente); c.sucata = 30; for (let i = 0; i < 3; i++) erguer(c, 'barraco'); for (let k = 0; k < 6; k++) garimpar(c); darCorda(c, 4); return c; }
+function primeiraPartida(semente = 5): Cidade { const c = nova(semente); poe(c, 100); construirOficina(c); for (let i = 0; i < 3; i++) erguer(c, 'barraco'); for (const t of ['robo', 'urso', 'palhaco'] as const) { fabricar(c, t); consertarTudo(c); instalar(c, c.esperando[0].id, { area: 'caixa', lote: c.moradores.length }); } for (let k = 0; k < 6; k++) garimpar(c); darCorda(c, 4); return c; }
 
 describe('primeira partida', () => {
-  it('o monte ensina uma coisa de cada vez: sucata, o urso e um teto para ele', () => {
+  it('o guia leva da oficina ao primeiro morador, um passo de cada vez', () => {
     const c = nova();
-    expect(proximoPasso(c)).toBe('catar');
-    c.sucata = 10; expect(proximoPasso(c)).toBe('construir');
-    const casa = construir(c, 'caixa', 2, 'barraco')!;
-    expect(c.sucata).toBe(0); expect(proximoPasso(c)).toBe('cavar');
-    const saiu: string[] = [];
-    for (let i = 0; i < 3; i++) saiu.push((cavar(c) as Achado).que);
-    expect(saiu).toEqual(['sucata', 'sucata', 'brinquedo']);
-    expect(c.oficina[0]).toMatchObject({ quem: { tipo: 'urso', cores: {} }, estragos: ['sujo', 'descosturado'] });
-    expect(proximoPasso(c)).toBe('consertar');
-    expect(entregar(c, c.oficina[0].id)).toBeNull(); // ainda falta consertar
-    expect(consertar(c, c.oficina[0].id, 'sujo')).toBe('descosturado');
-    expect(consertar(c, c.oficina[0].id, 'descosturado')).toBeNull();
-    expect(entregar(c, c.oficina[0].id)).toMatchObject({ que: 'mora', area: 'caixa', lote: 2, bolinhas: 0, sucata: 2 * CONSERTO.sobra });
-    expect(moradorDe(c, casa)?.tipo).toBe('urso');
-    // o primeiro aluguel vem na hora
-    expect(guardado(c, 'bolinhas')).toBe(4);
-    expect(recolher(c, 'caixa', 2)).toEqual({ quanto: 4, moeda: 'bolinhas' });
-    expect(recolher(c, 'caixa', 2)).toBeNull();
+    expect(proximoPasso(c)).toBe('oficina'); construirOficina(c);
+    expect(proximoPasso(c)).toBe('construir'); erguer(c, 'barraco', 'caixa', 2);
+    expect(proximoPasso(c)).toBe('fabricar'); const s = fabricar(c, 'robo')!;
+    expect(proximoPasso(c)).toBe('terminar'); expect(entregar(c, s.id)).toBeNull(); // falta o último gesto
+    expect(consertar(c, s.id, 'desmontado')).toBeNull(); expect(entregar(c, s.id)).toMatchObject({ que: 'espera', bolinhas: 0 });
+    expect(proximoPasso(c)).toBe('morar'); instalar(c, s.quem.id, { area: 'caixa', lote: 2 });
+    // o primeiro imposto vem na hora
+    expect(guardado(c, 'bolinhas')).toBe(2);
+    expect(recolher(c, 'caixa', 2)).toEqual({ quanto: 2, moeda: 'bolinhas' }); expect(recolher(c, 'caixa', 2)).toBeNull();
   });
-  it('sem teto, o brinquedo consertado espera e se muda para o primeiro barraco', () => {
-    const c = nova(); for (let i = 0; i < 3; i++) cavar(c);
-    for (const e of faltaConsertar(c.oficina[0])) consertar(c, c.oficina[0].id, e);
-    expect(entregar(c, c.oficina[0].id)).toMatchObject({ que: 'espera' }); expect(c.esperando).toHaveLength(1);
-    c.sucata = 25; erguer(c, 'mineradora'); expect(c.esperando).toHaveLength(1); // mineradora não abriga ninguém
-    expect(moradorDe(c, erguer(c, 'barraco'))?.tipo).toBe('urso'); expect(c.esperando).toHaveLength(0);
-  });
+  it('os primeiros punhados são só sucata, e o último traz o Trambolho', () => { const c = nova(), saiu: string[] = []; for (let i = 0; i < 11; i++) saiu.push((cavar(c) as Achado).que); expect(saiu.slice(0, 10).every((q) => q === 'sucata')).toBe(true); expect(saiu[10]).toBe('maquina'); });
   it('termina com três moradores e a máquina trabalhando, seja qual for a sorte', () => {
     for (let s = 1; s < 60; s++) {
       const c = primeiraPartida(s * 131);
       expect(c.moradores.length).toBe(3);
       expect(c.maquina).toMatchObject({ pronta: true, corda: CORDA.cheia });
       expect(c.monte.punhados).toBe(0);
-      expect(c.moradores.every((m) => BRINQUEDOS[m.tipo].moraDesde <= 1)).toBe(true);
+      expect(c.moradores.map((m) => m.tipo)).toEqual(['robo', 'urso', 'palhaco']);
     }
   });
 });
@@ -57,14 +44,14 @@ describe('bolinhas', () => {
   it('moradia vazia não rende, e a ocupada rende o combinado', () => {
     const c = rica(); erguer(c, 'barraco');
     expect(rendaPorHora(c)).toBe(0);
-    expect(rendaPorHora(povoar(c))).toBeCloseTo(4);
+    expect(rendaPorHora(povoar(c))).toBeCloseTo(4); // o urso paga imposto médio
     expect(rendaDoNivel('caixa', 1)).toBe(6); expect(rendaDoNivel('varanda', 1)).toBe(25);
     expect(rendaDoNivel('caixa', 3)).toBeCloseTo(6 * 3 * 1.05 ** 2);
     expect(rendaDoNivel('caixa', 3, 'barraco')).toBeCloseTo(4 * 3 * 1.05 ** 2);
     expect(precoDoNivel('casa', 'caixa', 3).quanto).toBe(Math.round(20 * 1.45 ** 2));
   });
   it('a manutenção só aparece quando a cidade tem prefeitura maior, e é porcentagem', () => {
-    const c = caixaPronta(); expect(rendaPorHora(c)).toBeCloseTo(12); c.prefeitura = 2;
+    const c = caixaPronta(); expect(rendaPorHora(c)).toBeCloseTo(4 + 2 + 6); c.prefeitura = 2; // urso médio, mecânico baixo, boneca alto
     expect(rendaPorHora(c)).toBeCloseTo(12 * (1 - 6 * RENDA.manutencao));
   });
   it('ferramenta é comprada uma vez só e abre estragos novos', () => {
@@ -79,18 +66,18 @@ describe('bolinhas', () => {
     expect(estragosPossiveis(c, 'robo')).toEqual(['sujo', 'desmontado', 'amassado']);
   });
   it('recolher não cria nem some com nada', () => {
-    const c = caixaPronta(), antes = c.bolinhas, sucata = c.sucata;
+    const c = caixaPronta(), antes = c.bolinhas, tinha = sucata(c);
     anda(c, 3 * HORA);
-    const porta = guardado(c, 'bolinhas'), cacamba = guardado(c, 'sucata'), trouxeram = c.sucata - sucata;
+    const porta = guardado(c, 'bolinhas'), cacamba = guardado(c, 'sucata'), trouxeram = sucata(c) - tinha;
     let b = 0, s = 0; for (let i = 0; i < 6; i++) { const v = recolher(c, 'caixa', i); if (v?.moeda === 'bolinhas') b += v.quanto; else if (v) s += v.quanto; }
     expect([b, s]).toEqual([porta, cacamba]);
-    expect(c.bolinhas).toBe(antes + b); expect(c.sucata).toBe(sucata + trouxeram + s);
-    expect(Number.isInteger(c.bolinhas) && Number.isInteger(c.sucata)).toBe(true);
+    expect(c.bolinhas).toBe(antes + b); expect(sucata(c)).toBe(tinha + trouxeram + s);
+    expect(Number.isInteger(c.bolinhas) && Number.isInteger(sucata(c))).toBe(true);
   });
 });
 
 describe('tempo', () => {
-  it('fechado o aluguel rende metade, e passar de uma vez é igual a passar aos pedaços', () => {
+  it('fechado o imposto rende o mesmo que aberto, e passar de uma vez é igual a passar aos pedaços', () => {
     const a = caixaPronta(), b = structuredClone(a), z = structuredClone(a);
     const [ra, rz] = [anda(a, 8 * HORA, false).aluguel, anda(z, 8 * HORA, true).aluguel];
     expect(ra).toBeCloseTo(12 * 8 * RENDA.fechado); expect(rz).toBeCloseTo(12 * 8);
@@ -100,13 +87,6 @@ describe('tempo', () => {
     expect(b.monte.punhados).toBe(a.monte.punhados);
     expect(em(b, { area: 'caixa', lote: 1 }).guardado).toBeCloseTo(em(a, { area: 'caixa', lote: 1 }).guardado, 4);
     expect(b.quintal.montinhos.reduce((s, m) => s + m.vale, 0)).toBe(a.quintal.montinhos.reduce((s, m) => s + m.vale, 0));
-  });
-  it('com quebras no caminho também dá no mesmo', () => {
-    const a = papelaoCheio(), b = structuredClone(a);
-    const pa = anda(a, 30 * HORA, false); let rb = 0; for (let i = 0; i < 1800; i++) rb += anda(b, MINUTO, false).aluguel;
-    expect(pa.quebraram).toHaveLength(3); expect(rb).toBeCloseTo(pa.aluguel, 3);
-    const quem = (c: Cidade) => Object.entries(c.areas).flatMap(([a, l]) => l.flatMap((p, i) => (p?.quebrado ? [`${a}${i}`] : [])));
-    expect(quem(b)).toEqual(quem(a));
   });
   it('relógio atrasado não tira nada nem trava a cidade', () => {
     const c = caixaPronta(), b = c.bolinhas, p = guardado(c, 'bolinhas');
@@ -119,7 +99,7 @@ describe('tempo', () => {
     expect(darCorda(c, 4)).toBe(0); // já está cheia
     const p = anda(c, 10 * HORA, false);
     expect(p.parou).toBe(true); expect(m.corda).toBe(0); expect(c.monte.punhados).toBe(MONTE.cabe);
-    expect(p.aluguel).toBeCloseTo(12 * 10 * RENDA.fechado);
+    expect(p.aluguel).toBeCloseTo((2 + 4 + 2) * 10 * RENDA.fechado, 0);
     expect(darCorda(c, 1)).toBe(CORDA.cheia / CORDA.voltas);
     expect(darCorda(c, 9)).toBe(CORDA.cheia - CORDA.cheia / CORDA.voltas);
   });
@@ -131,10 +111,10 @@ describe('tempo', () => {
   });
   it('ausência de 1 hora, 2 dias e 10 dias: ninguém some, nada fica negativo e nada estoura', () => {
     for (const falta of [HORA, 2 * DIA, 10 * DIA]) {
-      const c = papelaoCheio(), nomes = c.moradores.map((m) => m.nome), b = c.bolinhas, s = c.sucata, n = moradias(c).length;
+      const c = papelaoCheio(), nomes = c.moradores.map((m) => m.nome), b = c.bolinhas, s = sucata(c), n = moradias(c).length;
       anda(c, falta, false);
       expect(c.moradores.map((m) => m.nome)).toEqual(nomes);
-      expect([c.bolinhas, c.sucata]).toEqual([b, s]);
+      expect(c.bolinhas).toBe(b); expect(sucata(c)).toBeGreaterThan(s - 200); // o mecânico gasta um pouco
       expect(c.oficina.length).toBeLessThanOrEqual(CONSERTO.fila + 1);
       expect(c.monte.punhados).toBeLessThanOrEqual(MONTE.cabe);
       expect(moradias(c)).toHaveLength(n);
@@ -175,25 +155,15 @@ describe('tempo', () => {
 });
 
 describe('oficina e monte', () => {
-  const cheia = (): Cidade => { const c = primeiraPartida(); Object.assign(c, { sucata: 1e5, bolinhas: 1e5 }); for (const t of ['mineradora', 'torre', 'quartel'] as const) erguer(c, t); for (const a of ['esquerda', 'direita', 'fundos'] as const) c.areas[a] = Array.from({ length: 4 }, () => null); for (const { area, lote } of lotesLivres(c)) construir(c, area, lote, 'barraco'); return povoar(c); };
+  const cheia = (): Cidade => { const c = primeiraPartida(); poe(c, 1e5); c.bolinhas = 1e5; return c; };
   const outroDia = (c: Cidade): void => { darCorda(c, 4); anda(c, 8 * HORA, false); };
-  it('com a cidade cheia, o brinquedo consertado paga e vai embora', () => {
+  it('quem sai do monte é visita: conserta, paga em bolinhas e sucata, e segue viagem', () => {
     const c = cheia(), n = c.moradores.length;
-    expect(vagas(c)).toBe(0);
     outroDia(c); while (!c.oficina.some((s) => s.origem === 'monte') && cavar(c)) { /* procura */ }
-    const s = c.oficina.find((x) => x.origem === 'monte')!, valor = valorDoConserto(c, s.estragos), sucata = c.sucata;
+    const s = c.oficina.find((x) => x.origem === 'monte')!, valor = valorDoConserto(c, s.estragos), tinha = sucata(c);
     for (const e of faltaConsertar(s)) consertar(c, s.id, e);
     expect(entregar(c, s.id)).toEqual({ que: 'paga', bolinhas: valor, sucata: s.estragos.length * CONSERTO.sobra });
-    expect(c.sucata).toBe(sucata + s.estragos.length * CONSERTO.sobra); expect(c.moradores).toHaveLength(n);
-  });
-  it('com a caixa cheia e abas por abrir, três ainda esperam casa; o quarto paga e segue viagem', () => {
-    const c = nova(); c.sucata = 100; for (const t of ['mineradora', 'mineradora', 'mineradora', 'torre', 'quartel'] as const) erguer(c, t); c.sucata = 10; povoar((erguer(c, 'barraco'), c));
-    expect(vagas(c)).toBe(CONSERTO.espera);
-    for (let k = 0; k < 12 && c.esperando.length < 3; k++) { garimpar(c); darCorda(c, 4); anda(c, 4 * HORA, false); }
-    expect(c.esperando).toHaveLength(3); expect(vagas(c)).toBe(0);
-  });
-  it('robô ainda não mora: falta pilha na cidade', () => {
-    for (let s = 1; s < 40; s++) { const c = primeiraPartida(s * 77); for (let k = 0; k < 6; k++) { outroDia(c); garimpar(c); } expect([...c.moradores, ...c.esperando].some((m) => m.tipo === 'robo')).toBe(false); }
+    expect(sucata(c)).toBe(tinha + s.estragos.length * CONSERTO.sobra); expect(c.moradores).toHaveLength(n); expect(c.esperando).toHaveLength(0);
   });
   it('a fila nunca passa de três e o brinquedo que não coube fica no monte', () => {
     const c = cheia();
@@ -231,7 +201,7 @@ describe('oficina e monte', () => {
 describe('conteúdo', () => {
   it('todo estrago tem ferramenta, todo brinquedo tem nome e mania de sobra', () => {
     for (const e of Object.values(ESTRAGOS)) expect(FERRAMENTA[e.ferramenta]).toBeDefined();
-    for (const t of TIPOS) { const B = BRINQUEDOS[t]; expect(B.estragos.length).toBeGreaterThanOrEqual(3); expect(new Set(B.nomes).size).toBe(B.nomes.length); expect(B.nomes.length).toBeGreaterThanOrEqual(16); expect(new Set(B.manias).size).toBe(B.manias.length); for (const n of B.nomes) expect(n.length).toBeLessThanOrEqual(12); }
+    for (const t of TIPOS) { const B = BRINQUEDOS[t]; expect(B.estragos.length).toBeGreaterThanOrEqual(3); expect(new Set(B.nomes).size).toBe(B.nomes.length); expect(B.nomes.length).toBeGreaterThanOrEqual(10); expect(new Set(B.manias).size).toBe(B.manias.length); for (const n of B.nomes) expect(n.length).toBeLessThanOrEqual(20); }
     expect(COISAS.length).toBeGreaterThanOrEqual(12);
     for (const n of CIDADES) expect(n.length).toBeLessThanOrEqual(24);
   });

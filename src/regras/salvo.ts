@@ -1,16 +1,18 @@
-// O progresso salvo: formato com número de versão, até três cidades, álbum único e cópia de segurança.
+// O progresso salvo: formato com número de versão, a cidade aberta, até três cópias guardadas, álbum único e arquivo de segurança.
 // Regra de ouro: uma atualização nunca apaga uma cidade. O que não der para ler fica guardado como estava.
-import { AREAS, CONSERTO, CORDA, DE_SUCATA, FERRAMENTAS, MINUTO, MONTE, QUEBRA, QUINTAL, SNOW, TORRE, type AreaId, type PredioId } from './precos.ts';
-import { BRINQUEDOS, CASAS, ENFEITES, ESTRAGOS, RARIDADES, type Enfeite, type Estrago, type FerramentaId, type ModeloDeCasa, type Raridade, type Tipo } from './conteudo.ts';
-import type { Boneco, Cidade, Montinho, Predio, Servico } from './cidade.ts';
+import { AREAS, CONSERTO, CORDA, DE_SUCATA, FERRAMENTAS, HUMOR, IMPOSTO, MINUTO, MONTE, QUEBRA, QUINTAL, SNOW, TORRE, VAGAS_DE_UTENSILIO, type AreaId, type PredioId } from './precos.ts';
+import { BRINQUEDOS, CASAS, COMODOS, ENFEITES, ESTRAGOS, LISTA_DE_COMODOS, MATERIAIS, MISSOES, PERSONAGENS, RARIDADES, UTENSILIOS, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type Quer, type Raridade, type Tipo, type UtensilioId } from './conteudo/index.ts';
+import type { Boneco, Carta, Cidade, Comodo, Comodos, IndicadorId, Montinho, Morador, Motivo, Predio, Servico } from './cidade.ts';
 import { novaCidade } from './nova.ts';
 
-export const VERSAO = 2, CIDADES_AO_TODO = 3;
+export const VERSAO = 3, VAGAS_DE_COPIA = 3;
 export interface Album { moradores: string[]; animacoes: string[]; raros: string[]; vizinhos: string[]; facanhas: string[] }
-/** `apagadas` lembra as cidades que o jogador apagou de propósito, para nenhuma cópia antiga trazer de volta sozinha. */
-export interface Salvo { versao: number; quando: number; emJogo: string | null; cidades: Cidade[]; apagadas: string[]; album: Album }
+/** Uma cidade guardada como estava naquele instante. Nada anda dentro dela. */
+export interface Copia { id: string; feita: number; cidade: Cidade }
+/** `anterior` é a rede de segurança: a última cidade que saiu da mesa sem ganhar cópia. `apagadas` lembra as cópias que o jogador trocou ou apagou de propósito, para nenhum arquivo antigo trazer de volta sozinho. */
+export interface Salvo { versao: number; quando: number; cidade: Cidade | null; copias: (Copia | null)[]; anterior: Copia | null; apagadas: string[]; album: Album }
 
-export const novoSalvo = (): Salvo => ({ versao: VERSAO, quando: 0, emJogo: null, cidades: [], apagadas: [], album: { moradores: [], animacoes: [], raros: [], vizinhos: [], facanhas: [] } });
+export const novoSalvo = (): Salvo => ({ versao: VERSAO, quando: 0, cidade: null, copias: Array.from({ length: VAGAS_DE_COPIA }, () => null), anterior: null, apagadas: [], album: { moradores: [], animacoes: [], raros: [], vizinhos: [], facanhas: [] } });
 
 /** Cada mudança de formato ganha aqui um passo: da versão N para a N + 1. Nenhum passo antigo é apagado. */
 export const PASSOS: Record<number, (antigo: Record<string, unknown>) => Record<string, unknown>> = {
@@ -21,7 +23,21 @@ export const PASSOS: Record<number, (antigo: Record<string, unknown>) => Record<
     const maquina = ehObjeto(x.maquina) ? { ...x.maquina, rumo: numero(x.maquina.rumo, 0) / (20 * MINUTO) } : x.maquina;
     return { ...x, areas, maquina, sucata: HERANCA, catada: HERANCA };
   }) }),
+  // 2 para 3: a prateleira virou cópias, a sucata ganhou três tipos e os moradores ganharam humor. A cidade da mesa continua na mesa; as outras viram cópias, sem perder nenhuma.
+  2: (s) => {
+    const l = lista(s.cidades).map((x) => (ehObjeto(x) ? modernizar(x) : x)), naMesa = (x: unknown) => ehObjeto(x) && x.id === s.emJogo;
+    return { versao: 3, quando: s.quando, cidade: l.find(naMesa) ?? null, copias: l.filter((x) => !naMesa(x)).map((x) => ({ id: ehObjeto(x) ? `c-${String(x.id)}` : '', feita: ehObjeto(x) ? x.visto : 0, cidade: x })), anterior: null, apagadas: textos(s.apagadas).map((id) => `c-${id}`), album: s.album };
+  },
 };
+/** Uma cidade da versão 2: oficina pronta, sucata dividida por igual, todos com humor 65 e casa no nível 1. A moradia que estava quebrada passa a ter só um cômodo quebrado. */
+function modernizar(x: Record<string, unknown>): Record<string, unknown> {
+  const n = inteiro(x.sucata, 0), parte = Math.floor(n / 3), sobra = n - parte * 3, relogio = numero(x.relogio, 0);
+  const areas = ehObjeto(x.areas) ? Object.fromEntries(Object.entries(x.areas).map(([a, l]) => [a, Array.isArray(l) ? l.map((p: unknown, i) => {
+    if (!ehObjeto(p) || !p.quebrado || (p.tipo !== 'casa' && p.tipo !== 'barraco')) return p;
+    return { ...p, quebrado: false, uso: 0, comodos: { [LISTA_DE_COMODOS[i % LISTA_DE_COMODOS.length]]: { nivel: 1, quebrou: relogio, remendo: 0 } }, abalo: relogio };
+  }) : l])) : x.areas;
+  return { ...x, areas, temOficina: true, recursos: { ...(ehObjeto(x.recursos) ? x.recursos : {}), metal: parte + (sobra > 0 ? 1 : 0), pano: parte + (sobra > 1 ? 1 : 0), plastico: parte } };
+}
 /** Sucata que uma cidade da versão 1 recebe: paga uma aba e as primeiras construções nela. */
 export const HERANCA = 60;
 
@@ -30,16 +46,18 @@ export type Leitura = { ok: true; salvo: Salvo; atualizado: boolean } | { ok: fa
 export function lerSalvo(bruto: unknown): Leitura {
   let s: unknown = bruto;
   if (typeof s === 'string') { try { s = JSON.parse(s); } catch { return { ok: false, motivo: 'ilegivel' }; } }
-  if (!ehObjeto(s) || !Number.isInteger(s.versao) || !Array.isArray(s.cidades)) return { ok: false, motivo: 'ilegivel' };
+  if (!ehObjeto(s) || !Number.isInteger(s.versao)) return { ok: false, motivo: 'ilegivel' };
   let o: Record<string, unknown> = s, v = s.versao as number;
+  if (v <= 2 && !Array.isArray(s.cidades)) return { ok: false, motivo: 'ilegivel' };
   if (v > VERSAO || v < 1) return { ok: false, motivo: v > VERSAO ? 'do futuro' : 'ilegivel' };
   const atualizado = v < VERSAO;
   for (; v < VERSAO; v++) { const passo = PASSOS[v]; if (!passo) return { ok: false, motivo: 'ilegivel' }; o = passo(o); }
-  const cidades = (o.cidades as unknown[]).slice(0, CIDADES_AO_TODO).map(lerCidade);
+  if (!('cidade' in o) || !Array.isArray(o.copias)) return { ok: false, motivo: 'ilegivel' };
+  const cidade = o.cidade === null ? null : lerCidade(o.cidade), copias = (o.copias as unknown[]).slice(0, VAGAS_DE_COPIA).map((x) => (x === null ? null : lerCopia(x))), a = ehObjeto(o.album) ? o.album : {};
   // uma cidade estragada não pode sumir em silêncio
-  if (cidades.some((c) => !c)) return { ok: false, motivo: 'ilegivel' };
-  const boas = cidades as Cidade[], emJogo = typeof o.emJogo === 'string' && boas.some((c) => c.id === o.emJogo) ? o.emJogo : null, a = ehObjeto(o.album) ? o.album : {};
-  return { ok: true, atualizado, salvo: { versao: VERSAO, quando: numero(o.quando, 0), emJogo, cidades: boas, apagadas: textos(o.apagadas), album: { moradores: textos(a.moradores), animacoes: textos(a.animacoes), raros: textos(a.raros), vizinhos: textos(a.vizinhos), facanhas: textos(a.facanhas) } } };
+  if ((o.cidade !== null && !cidade) || copias.some((k, i) => !k && (o.copias as unknown[])[i] !== null)) return { ok: false, motivo: 'ilegivel' };
+  while (copias.length < VAGAS_DE_COPIA) copias.push(null);
+  return { ok: true, atualizado, salvo: { versao: VERSAO, quando: numero(o.quando, 0), cidade, copias, anterior: lerCopia(o.anterior), apagadas: textos(o.apagadas), album: { moradores: textos(a.moradores), animacoes: textos(a.animacoes), raros: textos(a.raros), vizinhos: textos(a.vizinhos), facanhas: textos(a.facanhas) } } };
 }
 
 // ---------- conferência campo a campo ----------
@@ -56,7 +74,7 @@ function lerBoneco(x: unknown): Boneco | null {
   if (!ehObjeto(x) || typeof x.tipo !== 'string' || !Object.hasOwn(BRINQUEDOS, x.tipo)) return null;
   const tipo = x.tipo as Tipo, B = BRINQUEDOS[tipo], cores: Boneco['cores'] = {};
   if (ehObjeto(x.cores)) for (const p of B.pedacos) { const c = x.cores[p]; if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) cores[p] = c; }
-  return { id: inteiro(x.id, 0), tipo, nome: texto(x.nome, B.nomes[0], 16), mania: inteiro(x.mania, 0) % B.manias.length, tom: numero(x.tom, 0, -12, 12), cores, enfeite: um<Enfeite>(x.enfeite, ENFEITES, 'nenhum'), raridade: um<Raridade>(x.raridade, RARIDADES, 'feira') };
+  return { id: inteiro(x.id, 0), tipo, nome: texto(x.nome, B.nomes[0], 20), mania: inteiro(x.mania, 0) % B.manias.length, tom: numero(x.tom, 0, -12, 12), cores, enfeite: um<Enfeite>(x.enfeite, ENFEITES, 'nenhum'), raridade: um<Raridade>(x.raridade, RARIDADES, 'feira') };
 }
 function lerServico(x: unknown): Servico | null {
   if (!ehObjeto(x)) return null;
@@ -64,25 +82,51 @@ function lerServico(x: unknown): Servico | null {
   if (!quem) return null;
   // cada brinquedo só quebra do jeito dele. Um defeito que ele não pode ter vira o primeiro da lista, para o brinquedo não se perder
   const pode = BRINQUEDOS[quem.tipo].estragos, bons = varios<Estrago>(x.estragos, ESTRAGOS).filter((e) => pode.includes(e));
-  return { id: inteiro(x.id, 0), origem: um(x.origem, ['monte', 'morador', 'maquina'] as const, 'monte'), quem, estragos: bons.length ? bons : [pode[0]], feitos: varios<Estrago>(x.feitos, ESTRAGOS) };
+  return { id: inteiro(x.id, 0), origem: um(x.origem, ['monte', 'morador', 'maquina', 'fabrica'] as const, 'monte'), quem, estragos: bons.length ? bons : [pode[0]], feitos: varios<Estrago>(x.feitos, ESTRAGOS) };
 }
+const INDICADORES: readonly IndicadorId[] = ['imposto', 'vizinhos', 'casa', 'conforto', 'rua'], MOTIVOS: readonly Motivo[] = ['humor', 'comodo', 'desejo', 'pirraca'];
+function lerQuer(x: unknown): Quer | null {
+  if (!ehObjeto(x)) return null;
+  if (typeof x.utensilio === 'string' && Object.hasOwn(UTENSILIOS, x.utensilio)) return { utensilio: x.utensilio as UtensilioId };
+  return typeof x.comodo === 'string' && Object.hasOwn(COMODOS, x.comodo) ? { comodo: x.comodo as ComodoId, nivel: x.nivel === 3 ? 3 : 2 } : null;
+}
+function lerMorador(x: unknown): Morador | null {
+  const b = lerBoneco(x);
+  if (!b || !ehObjeto(x)) return null;
+  const quer = ehObjeto(x.desejo) ? lerQuer(x.desejo.quer) : null, s = x.sofreu, o = x.obra;
+  return {
+    ...b, consertado: numero(x.consertado, 0), humor: numero(x.humor, HUMOR.base, 0, 100), greve: x.greve === true, imposto: numero(x.imposto, PERSONAGENS[b.tipo].imposto === 'zero' ? 0 : 1, 0, IMPOSTO.teto),
+    desejo: quer && ehObjeto(x.desejo) ? { quer, desde: numero(x.desejo.desde, 0), inveja: typeof x.desejo.inveja === 'string' ? x.desejo.inveja.slice(0, 24) : null } : null,
+    contente: numero(x.contente, 0), sofreu: ehObjeto(s) && typeof s.de === 'string' && Object.hasOwn(BRINQUEDOS, s.de) ? { de: s.de as Tipo, quando: numero(s.quando, 0) } : null, junta: numero(x.junta, 0, 0, 1e6),
+    obra: ehObjeto(o) && typeof o.area === 'string' && Object.hasOwn(AREAS, o.area) ? { area: o.area as AreaId, lote: inteiro(o.lote, 0), comodo: um<ComodoId>(o.comodo, COMODOS, 'sala'), feito: numero(o.feito, 0, 0, 1) } : null,
+  };
+}
+const lerComodos = (x: unknown): Comodos => Object.fromEntries(LISTA_DE_COMODOS.map((k): [ComodoId, Comodo] => { const q = ehObjeto(x) && ehObjeto(x[k]) ? x[k] : {}; return [k, { nivel: inteiro(q.nivel, 1, 1, 3) as 1 | 2 | 3, quebrou: typeof q.quebrou === 'number' ? numero(q.quebrou, 0) : null, remendo: inteiro(q.remendo, 0, 0, 2) as 0 | 1 | 2 }]; })) as unknown as Comodos;
+function lerCarta(x: unknown): Carta | null {
+  if (!ehObjeto(x) || typeof x.texto !== 'string') return null;
+  return { id: inteiro(x.id, 0), de: inteiro(x.de, 0), elogio: x.elogio === true, motivos: lista(x.motivos).filter((m): m is Motivo => MOTIVOS.includes(m as Motivo)), texto: x.texto.slice(0, 160), culpa: typeof x.culpa === 'string' && Object.hasOwn(BRINQUEDOS, x.culpa) ? (x.culpa as Tipo) : null, causa: um<IndicadorId>(x.causa, INDICADORES, 'casa'), desde: numero(x.desde, 0), lida: x.lida === true, chamou: x.chamou === true, injusta: x.injusta === true, presente: inteiro(x.presente, 0, 0, 99) };
+}
+const horas = <T extends string>(x: unknown, de: Record<T, unknown>): Partial<Record<T, number>> => (ehObjeto(x) ? (Object.fromEntries(Object.entries(x).filter(([k, n]) => Object.hasOwn(de, k) && typeof n === 'number' && Number.isFinite(n))) as Partial<Record<T, number>>) : {});
+function lerCopia(x: unknown): Copia | null { const cidade = ehObjeto(x) ? lerCidade(x.cidade) : null; return cidade && ehObjeto(x) ? { id: texto(x.id, `c-${cidade.id}`, 60), feita: numero(x.feita, 0), cidade } : null; }
+
 export function lerCidade(x: unknown): Cidade | null {
   if (!ehObjeto(x) || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id) || !ehObjeto(x.areas) || !Array.isArray(x.moradores)) return null;
   const c = novaCidade(x.id, texto(x.nome, 'Cidade', 24), numero(x.visto, 0)), v = <T,>(l: unknown, f: (y: unknown) => T | null): T[] => lista(l).map(f).filter((y): y is T => y !== null);
   c.relogio = numero(x.relogio, 0); c.bolinhas = inteiro(x.bolinhas, 0); c.ganhas = inteiro(x.ganhas, c.bolinhas); c.sorte = inteiro(x.sorte, c.sorte, 1, 2147483646); c.proximo = inteiro(x.proximo, 1, 1);
-  c.moradores = v(x.moradores, (y) => { const b = lerBoneco(y); return b ? { ...b, consertado: numero((y as Record<string, unknown>).consertado, 0) } : null; });
-  c.sucata = inteiro(x.sucata, 0); c.catada = inteiro(x.catada, c.sucata);
+  c.moradores = v(x.moradores, lerMorador); c.temOficina = x.temOficina === true;
+  const r = ehObjeto(x.recursos) ? x.recursos : {}; for (const m of [...MATERIAIS, 'pilha'] as const) c.recursos[m] = inteiro(r[m], 0);
+  c.catada = inteiro(x.catada, 0);
   const predio = (y: unknown): Predio | null => {
     if (!ehObjeto(y)) return null;
     const tipo = um<PredioId>(y.tipo, { ...DE_SUCATA, casa: 0 }, 'casa'), m = (tipo === 'casa' || tipo === 'barraco') && typeof y.morador === 'number' && c.moradores.some((b) => b.id === y.morador) ? y.morador : null;
-    return { tipo, modelo: um<ModeloDeCasa>(y.modelo, CASAS, 'papelao'), nivel: inteiro(y.nivel, 1, 1, 99), morador: m, guardado: numero(y.guardado, 0), uso: numero(y.uso, 0), quebrado: y.quebrado === true };
+    return { tipo, modelo: um<ModeloDeCasa>(y.modelo, CASAS, 'papelao'), nivel: inteiro(y.nivel, 1, 1, 99), morador: m, guardado: numero(y.guardado, 0), uso: numero(y.uso, 0), quebrado: y.quebrado === true && tipo !== 'casa' && tipo !== 'barraco', comodos: lerComodos(y.comodos), utensilios: Array.from({ length: VAGAS_DE_UTENSILIO }, (_, i) => { const u = lista(y.utensilios)[i]; return typeof u === 'string' && Object.hasOwn(UTENSILIOS, u) ? (u as UtensilioId) : null; }), abalo: typeof y.abalo === 'number' ? numero(y.abalo, 0) : null };
   };
   for (const a of Object.keys(AREAS) as AreaId[]) { const l = x.areas[a]; if (Array.isArray(l)) c.areas[a] = Array.from({ length: AREAS[a].lotes }, (_, i) => predio(l[i])); }
   c.esperando = v(x.esperando, lerBoneco); c.oficina = v(x.oficina, lerServico).slice(0, CONSERTO.fila + 3);
   if (ehObjeto(x.monte)) c.monte = { punhados: inteiro(x.monte.punhados, 0, 0, MONTE.cabe), cavados: inteiro(x.monte.cavados, 0), seco: inteiro(x.monte.seco, 0) };
   if (ehObjeto(x.maquina)) { const quem = lerBoneco(x.maquina.quem); if (quem) c.maquina = { quem, pronta: x.maquina.pronta === true, corda: numero(x.maquina.corda, 0, 0, CORDA.cheia), rumo: numero(x.maquina.rumo, 0, 0, 1), gasto: numero(x.maquina.gasto, 0) }; }
   if (ehObjeto(x.quintal)) {
-    const l = v(x.quintal.montinhos, (y): Montinho | null => (ehObjeto(y) ? { id: inteiro(y.id, 0), lugar: inteiro(y.lugar, 0, 0, (y.oculto === true ? TORRE : QUINTAL).lugares - 1), vale: inteiro(y.vale, 1, 1, 99), oculto: y.oculto === true } : null));
+    const l = v(x.quintal.montinhos, (y): Montinho | null => (ehObjeto(y) ? { id: inteiro(y.id, 0), lugar: inteiro(y.lugar, 0, 0, (y.oculto === true ? TORRE : QUINTAL).lugares - 1), vale: inteiro(y.vale, 1, 1, 99), oculto: y.oculto === true, feito: um<Material>(y.feito, MATERIAIS, MATERIAIS[inteiro(y.id, 0) % 3]) } : null));
     c.quintal = { montinhos: l.slice(0, QUINTAL.montinhos + TORRE.cabem), peca: numero(x.quintal.peca, QUINTAL.peca, 0, QUINTAL.peca), avista: numero(x.quintal.avista, TORRE.acada[0], 0, TORRE.acada[0]) };
   }
   c.ronda = numero(x.ronda, 0); c.respiro = numero(x.respiro, QUEBRA.respiro, 0, QUEBRA.respiro);
@@ -91,49 +135,72 @@ export function lerCidade(x: unknown): Cidade | null {
   if (ehObjeto(x.snow)) c.snow = { espera: numero(x.snow.espera, 0, 0, SNOW.espera), restam: inteiro(x.snow.restam, 0, 0, SNOW.porVisita) };
   c.marcos = textos(x.marcos); c.foto = typeof x.foto === 'string' && /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(x.foto) && x.foto.length < 120000 ? x.foto : '';
   c.prefeitura = inteiro(x.prefeitura, 1, 1, 99);
-  if (ehObjeto(x.recursos)) for (const r of ['plastico', 'metal', 'pano', 'pilha'] as const) c.recursos[r] = numero(x.recursos[r], 0);
+  c.cartas = v(x.cartas, lerCarta).filter((k) => c.moradores.some((m) => m.id === k.de));
+  if (ehObjeto(x.ditas)) for (const t of Object.keys(BRINQUEDOS) as Tipo[]) if (Array.isArray(x.ditas[t])) c.ditas[t] = lista(x.ditas[t]).filter((f): f is string => typeof f === 'string').slice(-80);
+  if (ehObjeto(x.partida)) c.partida = { cartas: inteiro(x.partida.cartas, 0), elogios: inteiro(x.partida.elogios, 0), pares: textos(x.partida.pares), aberta: numero(x.partida.aberta, 0), proxima: numero(x.partida.proxima, c.partida.proxima, -HUMOR.passo) };
+  if (ehObjeto(x.fora)) c.fora = { tempo: numero(x.fora.tempo, 0), quebras: inteiro(x.fora.quebras, 0) };
+  if (ehObjeto(x.missoes)) c.missoes = { desde: horas<MissaoId>(x.missoes.desde, MISSOES), feitas: horas<MissaoId>(x.missoes.feitas, MISSOES), injustas: inteiro(x.missoes.injustas, 0) };
   if (ehObjeto(x.energia)) c.energia = { paineis: inteiro(x.energia.paineis, 0), baterias: inteiro(x.energia.baterias, 0) };
   for (const r of ['profissoes', 'vizinhos', 'amigos', 'exercito', 'investimentos', 'emprestimos', 'catastrofes'] as const) c[r] = lista(x[r]);
   return c;
 }
 
-// ---------- prateleira ----------
-export const emJogo = (s: Salvo): Cidade | null => s.cidades.find((c) => c.id === s.emJogo) ?? null;
-export const naPrateleira = (s: Salvo): Cidade[] => s.cidades.filter((c) => c.id !== s.emJogo);
-/** Cidade nova na mesa. A que estava em jogo vai para a prateleira como está. */
-export function comecar(s: Salvo, nome: string, agora: number): Cidade | null {
-  if (s.cidades.length >= CIDADES_AO_TODO) return null;
-  let id = agora.toString(36); while (s.cidades.some((c) => c.id === id)) id += 'x';
-  const c = novaCidade(id, nome.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Toy Town', agora);
-  s.cidades.push(c);
-  s.emJogo = c.id;
-  return c;
+// ---------- a mesa e as cópias ----------
+export const copiasDe = (s: Salvo): Copia[] => s.copias.filter((k): k is Copia => !!k);
+/** Todas as cidades que existem, a da mesa primeiro. */
+export const todas = (s: Salvo): Cidade[] => [...(s.cidade ? [s.cidade] : []), ...copiasDe(s).map((k) => k.cidade), ...(s.anterior ? [s.anterior.cidade] : [])];
+export const vagaLivre = (s: Salvo): number => s.copias.indexOf(null);
+/** A cidade viveu mais que uns minutos desde a última cópia dela? */
+export const mudou = (s: Salvo): boolean => { const c = s.cidade; return !!c && !copiasDe(s).some((k) => k.cidade.id === c.id && Math.abs(k.cidade.relogio - c.relogio) < 2 * MINUTO && k.cidade.nome === c.nome); };
+const idNovo = (s: Salvo, agora: number): string => { let id = agora.toString(36); while ([...todas(s).map((c) => c.id), ...copiasDe(s).map((k) => k.id), ...s.apagadas].includes(id)) id += 'x'; return id; };
+const limpo = (nome: string): string => nome.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Toy Town';
+/** Guarda uma cópia da cidade aberta. Sem lugar livre, `vaga` diz qual das três sai; sem escolha, não faz nada. */
+export function copiar(s: Salvo, agora: number, vaga = vagaLivre(s)): Copia | null {
+  if (!s.cidade || vaga < 0 || vaga >= VAGAS_DE_COPIA) return null;
+  const sai = s.copias[vaga], k: Copia = { id: idNovo(s, agora), feita: agora, cidade: structuredClone(s.cidade) };
+  if (sai) s.apagadas = [...s.apagadas.filter((x) => x !== sai.id), sai.id].slice(-50);
+  return (s.copias[vaga] = k);
 }
-/** Tira uma cidade da prateleira. Ela continua do instante em que foi guardada: o relógio volta a contar agora. */
-export function trocar(s: Salvo, id: string, agora: number): Cidade | null {
-  const c = s.cidades.find((x) => x.id === id);
-  if (!c || c.id === s.emJogo) return null;
-  c.visto = agora;
-  s.emJogo = c.id;
-  return c;
+/** O que está na mesa e não tem cópia igual fica na rede de segurança. */
+const segurar = (s: Salvo, agora: number): void => { if (s.cidade && mudou(s)) s.anterior = { id: idNovo(s, agora), feita: agora, cidade: s.cidade }; };
+/** Põe uma cópia na mesa. A cópia continua guardada, do jeito que estava. */
+export function abrirCopia(s: Salvo, id: string, agora: number): Cidade | null {
+  const k = copiasDe(s).find((x) => x.id === id);
+  if (!k) return null;
+  segurar(s, agora);
+  return (s.cidade = { ...structuredClone(k.cidade), visto: agora });
 }
-/** Única forma de uma cidade deixar de existir. A interface pergunta duas vezes antes de chamar. */
-export function apagar(s: Salvo, id: string): boolean {
-  const i = s.cidades.findIndex((c) => c.id === id);
-  if (i < 0) return false;
-  s.cidades.splice(i, 1);
-  s.apagadas = [...s.apagadas.filter((x) => x !== id), id].slice(-50);
-  if (s.emJogo === id) s.emJogo = null;
+/** Volta a cidade que saiu da mesa sem cópia. As duas trocam de lugar, então dá para voltar atrás de novo. */
+export function desfazerTroca(s: Salvo, agora: number): Cidade | null {
+  const k = s.anterior;
+  if (!k) return null;
+  s.anterior = null; segurar(s, agora);
+  return (s.cidade = { ...k.cidade, visto: agora });
+}
+/** Cidade nova na mesa. Quem chama já guardou a atual; se não guardou, ela fica na rede de segurança. */
+export function comecar(s: Salvo, nome: string, agora: number): Cidade {
+  segurar(s, agora);
+  return (s.cidade = novaCidade(idNovo(s, agora), limpo(nome), agora));
+}
+export function renomear(s: Salvo, nome: string): boolean { if (!s.cidade || !nome.trim()) return false; s.cidade.nome = limpo(nome); return true; }
+
+/** Acha lugar para uma cidade que veio de fora: na mesa vazia, numa vaga ou na rede de segurança. */
+function acolher(s: Salvo, k: Copia): boolean {
+  const v = vagaLivre(s);
+  if (v >= 0) s.copias[v] = k; else if (!s.anterior) s.anterior = k; else return false;
   return true;
 }
-
-/** O aparelho pode ter guardado o progresso em dois lugares que se desencontraram. Vale o mais novo, e as cidades que só existem no outro vão para a prateleira. Devolve as que não couberam. */
+/** Cópia se reconhece pelo número dela; cidade da mesa, por já haver aqui uma igual que viveu tanto quanto ou mais. */
+const tenho = (s: Salvo, k: Copia, daMesa: boolean): boolean => s.copias.some((x) => x?.id === k.id) || (daMesa && todas(s).some((c) => c.id === k.cidade.id && c.relogio >= k.cidade.relogio));
+const comoCopias = (s: Salvo): [Copia, boolean][] => [...(s.cidade ? [[{ id: `c-${s.cidade.id}`, feita: s.cidade.visto, cidade: s.cidade }, true] as [Copia, boolean]] : []), ...copiasDe(s).map((k): [Copia, boolean] => [k, false]), ...(s.anterior ? [[s.anterior, true] as [Copia, boolean]] : [])];
+const somarAlbum = (a: Album, b: Album): void => { for (const k of Object.keys(a) as (keyof Album)[]) a[k] = [...new Set([...a[k], ...b[k]])]; };
+/** O aparelho pode ter guardado o progresso em dois lugares que se desencontraram. Vale o mais novo, e as cidades que só existem no outro ganham uma vaga. Devolve as que não couberam. */
 export function unir(novo: Salvo, velho: Salvo): Cidade[] {
-  const faltam = velho.cidades.filter((c) => !novo.cidades.some((x) => x.id === c.id) && !novo.apagadas.includes(c.id)), livres = CIDADES_AO_TODO - novo.cidades.length;
-  novo.cidades.push(...faltam.slice(0, livres));
-  novo.emJogo ??= velho.emJogo && novo.cidades.some((c) => c.id === velho.emJogo) ? velho.emJogo : null;
-  for (const k of Object.keys(novo.album) as (keyof Album)[]) novo.album[k] = [...new Set([...novo.album[k], ...velho.album[k]])];
-  return faltam.slice(livres);
+  const sobram: Cidade[] = [];
+  if (!novo.cidade && velho.cidade && !novo.copias.some(Boolean)) novo.cidade = velho.cidade;
+  for (const [k, daMesa] of comoCopias(velho)) if (!novo.apagadas.includes(k.id) && !tenho(novo, k, daMesa) && !(daMesa && novo.cidade?.id === k.cidade.id) && !acolher(novo, k)) sobram.push(k.cidade);
+  somarAlbum(novo.album, velho.album);
+  return sobram;
 }
 
 // ---------- arquivo de backup ----------
@@ -144,19 +211,15 @@ export function lerBackup(t: string): Leitura {
   try { x = JSON.parse(t); } catch { return { ok: false, motivo: 'ilegivel' }; }
   return ehObjeto(x) && x.tipo === MARCA ? lerSalvo(x.salvo) : { ok: false, motivo: 'ilegivel' };
 }
-/** Traz as cidades de um backup sem perder nenhuma das atuais. As que não couberem ficam de fora e voltam na lista. */
+/** Traz as cidades de um arquivo sem mexer em nenhuma das atuais: elas entram como cópias. As que não couberem ficam de fora e voltam na lista. */
 export function juntarBackup(s: Salvo, b: Salvo, agora: number): { entraram: string[]; iguais: string[]; sobraram: string[] } {
   const saida = { entraram: [] as string[], iguais: [] as string[], sobraram: [] as string[] };
-  for (const c of b.cidades) {
-    const minha = s.cidades.find((x) => x.id === c.id);
-    // mesma cidade nos dois lugares: fica a que viveu mais
-    if (minha && minha.relogio >= c.relogio) { saida.iguais.push(c.nome); continue; }
-    const nova = { ...structuredClone(c), visto: agora };
-    if (minha) { s.cidades[s.cidades.indexOf(minha)] = nova; saida.entraram.push(c.nome); continue; }
-    if (s.cidades.length >= CIDADES_AO_TODO) { saida.sobraram.push(c.nome); continue; }
-    s.cidades.push(nova); s.apagadas = s.apagadas.filter((x) => x !== c.id); saida.entraram.push(c.nome);
+  for (const [k, daMesa] of comoCopias(b)) {
+    if (tenho(s, k, daMesa)) { saida.iguais.push(k.cidade.nome); continue; }
+    if (!s.cidade) s.cidade = { ...structuredClone(k.cidade), visto: agora };
+    else { const v = vagaLivre(s); if (v < 0) { saida.sobraram.push(k.cidade.nome); continue; } s.copias[v] = structuredClone(k); }
+    s.apagadas = s.apagadas.filter((x) => x !== k.id); saida.entraram.push(k.cidade.nome);
   }
-  for (const k of Object.keys(s.album) as (keyof Album)[]) s.album[k] = [...new Set([...s.album[k], ...b.album[k]])];
-  s.emJogo ??= s.cidades[0]?.id ?? null;
+  somarAlbum(s.album, b.album);
   return saida;
 }

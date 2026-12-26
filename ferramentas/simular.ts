@@ -3,7 +3,7 @@ import { simularComeco, simularJogo, type Ritmo } from '../src/regras/simulacao.
 
 const n = (x: number) => Math.round(x).toLocaleString('pt-BR'), col = (x: string | number, t: number) => String(x).padStart(t), min = (x?: number) => (x === undefined ? '   -' : x.toFixed(1)).padStart(5);
 const meio = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
-const ESPERADO: [keyof Ritmo, string, string][] = [['caixa', 'Caixa cheia', '12'], ['aba1', 'Primeira aba', '14'], ['aba2', 'Segunda aba', ''], ['aba3', 'Terceira aba', ''], ['doze', '12 lotes ocupados', '30'], ['varanda', 'Varanda', '40']];
+const ESPERADO: [keyof Ritmo, string, string][] = [['oficina', 'Oficina', '1'], ['robo', 'Robô em casa', '3'], ['mina', 'Mineradora', '5'], ['urso', 'Urso', '9'], ['palhaco', 'Palhaço', '9'], ['carta', 'Primeira carta', '10'], ['quartel', 'Quartel', '13'], ['mecanico', 'Mecânico', '15'], ['caixa', 'Caixa cheia', '13'], ['aba1', 'Primeira aba', '15'], ['aba2', 'Segunda aba', ''], ['aba3', 'Terceira aba', ''], ['doze', '12 lotes ocupados', '30'], ['varanda', 'Varanda', '40']];
 console.log('Minutos de jogo até cada marco (meio de 25 cidades)\n');
 console.log(col('', 20), col('pedido', 7), col('referência', 11), col('apressado', 10), col('distraído', 10), col('sem melhorar', 13), col('em 3 partidas', 14));
 const direto = { dias: 1, horas: [9], primeira: 60 };

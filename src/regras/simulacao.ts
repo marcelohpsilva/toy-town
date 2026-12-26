@@ -1,21 +1,26 @@
 // Joga sozinho para conferir o ritmo antes de um preço ir para a cidade de alguém.
 // `simularComeco` usa as regras de verdade, ação por ação. `simularJogo` faz a conta grossa dos 180 dias, com as áreas que ainda não existem.
 import { ABAS, AREAS, CONSERTO, DIA, FERRAMENTAS, HORA, MINUTO, NIVEL, PREFEITURA, REFORMA, RENDA, SEGUNDO, SUBIR, type AreaId } from './precos.ts';
-import { abriga, lotesLivres, marteladas, moradias, podePagar, precoDaAba, precoDeConstruir, precoDoNivel, precoDoRemendo, predios, rendaDoNivel, rendaPorHora, terraDeSucata, type Cidade, type Erguido, type Preco } from './cidade.ts';
+import { abriga, lotesLivres, marteladas, moradias, podePagar, precoDaAba, precoDeConstruir, precoDoNivel, precoDoRemendo, predios, rendaDoNivel, rendaPorHora, sucata, terraDeSucata, quebradosDaCasa, type Cidade, type Erguido, type Preco } from './cidade.ts';
 import { abrirAba, caixaCheia, construir, melhorar, podeAbrirAba, precoDaMelhoria, quebrados, recolher, reformar, remendar, subirPrefeitura } from './obras.ts';
 import { cavar, comprar, consertar, darCorda, derrubar, entregar, faltaConsertar, filaCheia, snowPronta } from './oficina.ts';
 import { catar } from './quintal.ts';
 import { abrir, passar } from './tempo.ts';
-import { acoes, melhoriaBoa, sugestao } from './guia.ts';
+import { acoes, brinquedoSugerido, melhoriaBoa, sugestao } from './guia.ts';
+import { construirOficina, fabricar, falta, impedimento } from './fabrica.ts';
+import { consertarComodo, instalar } from './casa.ts';
+import { ler } from './correio.ts';
+import { relacao } from './conteudo/index.ts';
+import { vizinhas } from './mapa.ts';
 import { novaCidade } from './nova.ts';
-import type { FerramentaId } from './conteudo.ts';
+import type { FerramentaId, Material } from './conteudo/index.ts';
 
 export interface Visita { dia: number; hora: number; minutos: number; sucata: number; bolinhas: number; predios: number; moradores: number; consertos: number; remendos: number; catada: number; ganhas: number; fez: string[] }
 /** Minutos de jogo aberto em que cada coisa aconteceu, contados desde o primeiro toque. */
-export interface Ritmo { caixa?: number; aba1?: number; aba2?: number; aba3?: number; doze?: number; varanda?: number }
+export interface Ritmo { oficina?: number; robo?: number; mina?: number; urso?: number; palhaco?: number; carta?: number; quartel?: number; mecanico?: number; caixa?: number; aba1?: number; aba2?: number; aba3?: number; doze?: number; varanda?: number }
 export interface Comeco { visitas: Visita[]; ritmo: Ritmo; /** Cada compra, com o minuto de jogo e a sucata que sobrou. */ diario: { minuto: number; nota: string; sucata: number }[]; /** Minutos em que o jogador só esperou, dois segundos cada. */ ocioso: number[]; /** Dia em que as 20.000 bolinhas da prefeitura 3 ficaram juntas. */ prefeitura3: number | null; /** O maior tempo, em segundos, sem nada para fazer antes da varanda. */ vazio: number; cidade: Cidade }
 /** Segundos que cada ação toma do jogador, medidos com folga. */
-const DEMORA = { catar: 2.4, cavar: 1.6, estrago: 16, conserto: 9, recolher: 1.2, construir: 9, melhorar: 5, aba: 8, corda: 7, comprar: 6, martelada: 0.7, olhar: 20, esperar: 2 };
+const DEMORA = { catar: 2.4, cavar: 1.6, estrago: 16, conserto: 9, recolher: 1.2, construir: 9, melhorar: 5, aba: 8, corda: 7, comprar: 6, martelada: 0.7, oficina: 7, fabricar: 8, gesto: 11, escolher: 8, carta: 8, comodo: 4, olhar: 20, esperar: 2 };
 
 /** Partidas nas horas pedidas. `primeira` é quantos minutos dura a primeira; as outras acabam quando não há mais o que valha a pena, ou no `limite`.
  *  `mansa` é a parte do tempo que se vai em ler, olhar e se distrair: 0 é um apressado, 0,35 é o jogador de referência, 0,7 é quem brinca com tudo. */
@@ -31,22 +36,25 @@ export function simularComeco({ dias = 4, horas = [8, 19.5] as readonly number[]
     const gastar = (s: number) => {
       for (let resta = s * (1 + mansa); resta > 0; resta--) { agora += Math.min(1, resta) * SEGUNDO; passar(c, agora, true); if (c.prefeitura === 1) { semNada = acoes(c).length ? 0 : semNada + 1; vazio = Math.max(vazio, semNada); } }
       const abertas = ABAS.filter((a) => c.areas[a]);
+      const mora = (t: string) => c.moradores.some((m) => m.tipo === t), tem = (t: string) => predios(c).some((x) => x.predio.tipo === t);
+      conta('oficina', c.temOficina); conta('robo', mora('robo')); conta('mina', tem('mineradora')); conta('urso', mora('urso')); conta('palhaco', mora('palhaco')); conta('carta', c.marcos.includes('primeiraCarta')); conta('quartel', tem('quartel')); conta('mecanico', mora('mecanico'));
       conta('caixa', caixaCheia(c)); conta('aba1', abertas.length > 0); conta('aba2', abertas.length > 1); conta('aba3', abertas.length > 2); conta('varanda', c.prefeitura > 1);
       conta('doze', abertas.length === ABAS.length && abertas.every((a) => c.areas[a]!.every(Boolean)));
     };
-    const faz = (s: number, nota?: string) => { if (nota) { v.fez.push(nota); diario.push({ minuto: jogado + (agora - inicio) / MINUTO, nota, sucata: c.sucata }); } gastar(s); };
+    const faz = (s: number, nota?: string) => { if (nota) { v.fez.push(nota); diario.push({ minuto: jogado + (agora - inicio) / MINUTO, nota, sucata: sucata(c) }); } gastar(s); };
     gastar(DEMORA.olhar);
     for (let parado = 0; agora < fim && parado < 6; ) {
+      if (gente(c, faz)) { parado = 0; continue; }
       if (compras(c, melhora, faz)) { parado = 0; continue; }
       if (corda && c.maquina?.pronta && c.maquina.corda < 6 * HORA) { darCorda(c, 4); faz(DEMORA.corda); continue; }
       const porta = predios(c).find((x) => x.predio.guardado >= (abriga(x.predio) ? 3 : 8));
       if (porta) { recolher(c, porta.area, porta.lote); faz(DEMORA.recolher); continue; }
       const quebrado = quebrados(c).find((x) => podePagar(c, precoDoRemendo(x.predio)));
       if (quebrado) { const n = marteladas(quebrado.predio); remendar(c, quebrado.area, quebrado.lote); v.remendos++; faz(2 + n * DEMORA.martelada); continue; }
-      const s = conserta ? c.oficina[0] : undefined;
+      const s = conserta ? c.oficina.find((x) => x.origem !== 'fabrica') : undefined;
       if (s) { for (const e of faltaConsertar(s)) { consertar(c, s.id, e); gastar(DEMORA.estrago); } entregar(c, s.id); v.consertos++; faz(DEMORA.conserto); continue; }
-      const m = [...c.quintal.montinhos].sort((a, b) => b.vale - a.vale)[0];
-      if (m && (m.vale > 1 || !c.monte.punhados)) { catar(c, m.id); faz(DEMORA.catar); parado = 0; continue; }
+      const quer = brinquedoSugerido(c), pede = quer ? falta(c, quer) : {}, vale = (x: { vale: number; feito: Material }) => x.vale + (pede[x.feito] ? 3 : 0), m = [...c.quintal.montinhos].sort((a, b) => vale(b) - vale(a))[0];
+      if (m && (vale(m) > 1 || !c.monte.punhados)) { catar(c, m.id); faz(DEMORA.catar); parado = 0; continue; }
       if (snowPronta(c)) { derrubar(c); faz(3); continue; }
       if (c.monte.punhados > 0 && (!filaCheia(c) || !conserta)) { cavar(c); faz(DEMORA.cavar); continue; }
       if (m) { catar(c, m.id); faz(DEMORA.catar); continue; }
@@ -56,15 +64,37 @@ export function simularComeco({ dias = 4, horas = [8, 19.5] as readonly number[]
       faz(DEMORA.esperar);
     }
     jogado = antes + (agora - inicio) / MINUTO;
-    Object.assign(v, { minutos: (agora - inicio) / MINUTO, sucata: c.sucata, bolinhas: c.bolinhas, predios: predios(c).length, moradores: c.moradores.length, catada: v.catada + c.catada, ganhas: v.ganhas + c.ganhas });
+    Object.assign(v, { minutos: (agora - inicio) / MINUTO, sucata: sucata(c), bolinhas: c.bolinhas, predios: predios(c).length, moradores: c.moradores.length, catada: v.catada + c.catada, ganhas: v.ganhas + c.ganhas });
     visitas.push(v);
     if (prefeitura3 === null && c.bolinhas >= PREFEITURA[2].preco) prefeitura3 = 1 + (agora - zero) / DIA;
   }
   return { visitas, ritmo, diario, ocioso, prefeitura3, vazio, cidade: c };
 }
 
+/** Tudo o que é de morador: a oficina, a casa de quem espera, o último gesto, a carta e o brinquedo novo. */
+function gente(c: Cidade, faz: (s: number, nota?: string) => void): boolean {
+  if (!c.temOficina && construirOficina(c)) { faz(DEMORA.oficina, 'oficina'); return true; }
+  const b = c.esperando[0], casas = moradias(c).filter((x) => x.predio.morador === null);
+  if (b && casas.length) {
+    // o jogador atento olha a carinha da casa antes de escolher
+    const briga = (o: Erguido) => vizinhas(c, o).reduce((n, v) => { const q = c.moradores.find((m) => m.id === v.predio.morador); return n + (q ? Math.max(0, relacao(b.tipo, q.tipo)) + Math.max(0, relacao(q.tipo, b.tipo)) : 0); }, 0);
+    // na primeira partida, o tutorial sugere pôr urso e palhaço lado a lado
+    const onde = c.moradores.length < 3 ? casas[0] : casas.sort((x, y) => briga(x) - briga(y))[0];
+    instalar(c, b.id, onde); faz(DEMORA.escolher); return true;
+  }
+  const s = c.oficina.find((x) => x.origem === 'fabrica');
+  if (s) { for (const e of faltaConsertar(s)) consertar(c, s.id, e); entregar(c, s.id); faz(DEMORA.gesto); return true; }
+  const k = c.cartas.find((x) => x.chamou && !x.lida);
+  if (k) { ler(c, k.id); faz(DEMORA.carta); return true; }
+  const t = brinquedoSugerido(c);
+  if (t && !impedimento(c, t) && fabricar(c, t)) { faz(DEMORA.fabricar, t); return true; }
+  for (const x of moradias(c)) for (const q of quebradosDaCasa(x.predio)) if (sucata(c) > 25 && consertarComodo(c, x, q)) { faz(DEMORA.comodo); return true; }
+  return false;
+}
 /** Uma compra por vez, na ordem em que um jogador atento compraria. */
 function compras(c: Cidade, melhora: boolean, faz: (s: number, nota?: string) => void): boolean {
+  // com casa vazia e poucos moradores, a sucata é do próximo brinquedo
+  if (c.moradores.length < 3 && brinquedoSugerido(c)) return false;
   const s = sugestao(c), livre = lotesLivres(c), chao = livre.find((x) => terraDeSucata(x.area)), aba = precoDaAba(c);
   if (s && chao && construir(c, chao.area, chao.lote, s)) { faz(DEMORA.construir, s); return true; }
   if (!chao && aba) { const a = ABAS.find((x) => podeAbrirAba(c, x)); if (a && abrirAba(c, a)) { faz(DEMORA.aba, `aba ${aba.quanto}`); return true; } }

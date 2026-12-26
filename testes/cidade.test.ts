@@ -54,7 +54,7 @@ describe('cidade de sucata em cena', () => {
     bater(em('caixa', 0)); expect(x.quebrado).toBe(false); expect(sons.filter((s) => s === 'martelada')).toHaveLength(marteladas(x));
   });
   it('sem sucata para o conserto, martelar explica o que falta em vez de gastar o braço', () => {
-    const c = caixaPronta(); c.areas.caixa![0]!.quebrado = true; c.sucata = 1;
+    const c = caixaPronta(); c.areas.caixa![0]!.quebrado = true; poe(c, 1);
     const { fichas, sons, bater, c: cidade } = abrir(c);
     bater(em('caixa', 0));
     expect(sons).not.toContain('martelada'); expect(fichas.at(-1)).toEqual({ tipo: 'predio', onde: em('caixa', 0) }); expect(cidade.areas.caixa![0]!.quebrado).toBe(true);
@@ -63,13 +63,13 @@ describe('cidade de sucata em cena', () => {
     const { cena, c, roda, sons } = abrir(caixaPronta());
     for (let i = 0; i < 12 && !c.quintal.montinhos.some((m) => m.oculto); i++) roda(TORRE.acada[0] / 10_000, true);
     const m = c.quintal.montinhos.find((x) => x.oculto)!; expect(m).toBeDefined(); expect(sons).toContain('avista');
-    const tinha = Math.floor(c.sucata); cena.tocar({ quem: 'lugar', parte: 'montinho', ponto: null, objeto: null, dado: m.id });
-    expect(Math.floor(c.sucata) - tinha).toBeGreaterThanOrEqual(TORRE.vale[0]); expect(c.quintal.montinhos.some((x) => x.id === m.id)).toBe(false);
+    const tinha = Math.floor(sucata(c)); cena.tocar({ quem: 'lugar', parte: 'montinho', ponto: null, objeto: null, dado: m.id });
+    expect(Math.floor(sucata(c)) - tinha).toBeGreaterThanOrEqual(TORRE.vale[0]); expect(c.quintal.montinhos.some((x) => x.id === m.id)).toBe(false);
   });
   it('cinco horas fora: cavou, rendeu, e a cidade reaparece igual às regras', () => {
     const { partida, c, dentro, hora, roda, m } = abrir(papelaoCheio());
     hora.agora += 5 * HORA; const p = partida.voltar()!; roda(0.3);
     expect(p.escavada).toBeGreaterThan(90); expect(p.aluguel).toBeGreaterThan(20);
-    for (const [i, l] of LOTES.entries()) { const x = c.areas[l.area]?.[l.lote] ?? null, v = dentro.obras[i]; expect(v?.tipo ?? null).toBe(x?.tipo ?? null); if (x?.tipo === 'mineradora') expect(m.sucata.naPilha(`c${i}`)).toBeGreaterThan(0); }
+    for (const [i, l] of LOTES.entries()) { const x = c.areas[l.area]?.[l.lote] ?? null, v = dentro.obras[i]; expect(v?.tipo ?? null).toBe(x?.tipo ?? null); if (x?.tipo === 'mineradora') expect(sucata(m).naPilha(`c${i}`)).toBeGreaterThan(0); }
   });
 });
