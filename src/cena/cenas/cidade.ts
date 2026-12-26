@@ -106,9 +106,12 @@ export class CenaCidade extends Cena {
   constructor(m: Mundo) {
     super(m);
     const env = m.reflexo;
-    this.maquete = new Maquete(env); this.monte = new Monte(env); this.elenco = new Elenco(m); this.visita = new VisitaDaSnow(m); this.tropa = new Tropa(env); this.bancada = new OficinaDaAba(env); this.rua = new Rua(m, this.elenco); this.oficio = new Oficio(m, this.elenco, (i) => { const v = this.obras[i], p = this.predio(i); return v && p ? LOTES[i].y + TELHADO[p.tipo] * LOTES[i].jeito.tam : 0; });
+    this.maquete = new Maquete(env); this.monte = new Monte(env); this.elenco = new Elenco(m); this.tropa = new Tropa(env); this.bancada = new OficinaDaAba(env); this.rua = new Rua(m, this.elenco); this.visita = new VisitaDaSnow(m, this.elenco, {
+      apronta: (a) => m.partida?.snowApronta(a) ?? null, solta: (id, salvo) => { m.partida?.snowSolta(id, salvo); }, vai: (v) => { m.partida?.snowVai(v); }, sacode: (i) => this.obras[i]?.balancar(), recado: (t) => m.recado(t, 'aviso'),
+      lixo: (de) => { this.monte.tremer(); this.monte.lancar(sorte(['tampinha', 'botao', 'lata', 'bloco', 'rolha', 'engrenagem'] as const), de, 0.8); },
+    }); this.oficio = new Oficio(m, this.elenco, (i) => { const v = this.obras[i], p = this.predio(i); return v && p ? LOTES[i].y + TELHADO[p.tipo] * LOTES[i].jeito.tam : 0; });
     this.placas = LOTES.map((l, i) => { const p = new Plaquinha(env, l.jeito.tam), o = noLote(i, 'placa'); p.raiz.position.set(o.x, l.y, o.z); p.raiz.rotation.y = -l.lado * 0.1; p.raiz.userData.lote = i; p.raiz.visible = false; return p; });
-    this.raiz.add(this.maquete.grupo, this.monte.raiz, this.monte.voadoras, this.elenco.grupo, this.tropa.grupo, this.bancada.raiz, this.bancada.banco, this.rua.grupo, this.oficio.grupo, this.seta.sprite, ...this.placas.map((p) => p.raiz));
+    this.raiz.add(this.maquete.grupo, this.monte.raiz, this.monte.voadoras, this.elenco.grupo, this.tropa.grupo, this.bancada.raiz, this.bancada.banco, this.rua.grupo, this.oficio.grupo, this.visita.grupo, this.seta.sprite, ...this.placas.map((p) => p.raiz));
     this.raiz.visible = false; m.quintal.cena.add(this.raiz);
     this.elenco.aoChegar = (a) => this.chegou(a);
     this.elenco.chama = (a) => this.chamando(a);
@@ -287,6 +290,8 @@ export class CenaCidade extends Cena {
     else if (a.que === 'remendou') this.remendado(indice(a.onde), a.custou);
     else if (a.que === 'aba' || a.que === 'prefeitura') this.terrenoNovo(a.area, a.custou);
     else if (a.que === 'snow') m.estourar('sucata', P.copy(this.caiu), a.quantas);
+    else if (a.que === 'aprontou') { for (const x of a.feito.montinhos) { this.vistos.add(x.id); m.sucata.pular(`m${x.id}`); } this.pilhas(); for (const x of a.feito.montinhos) m.sucata.pular(`m${x.id}`); }
+    else if (a.que === 'soltou') { if (a.sucata) { m.estourar('sucata', P.copy(m.snow.raiz.position).setY(0.7), a.sucata); const x = elenco.ator(a.id); m.recado(`${x?.quem.nome ?? 'Alguém'} está a salvo. Pagou com o que tinha no bolso.`, 'coracao'); } }
     else if (a.que === 'oficina') { const o = OFICINA_EM; this.cobrar(a.custou, P.set(o.x, o.y + 0.2, o.z)); m.dizer('compra', { vol: 0.35 }); this.agendar(0.35, () => { this.bancada.ajustar(true, false); m.dizer('obraBarraco'); this.poeirada(o.x, o.y, o.z, 0.5); }); this.agendar(1.2, () => { m.dizer('consertou', { vol: 0.7 }); for (const q of [-1, 1]) m.sopros.soltar('estrela', P.set(o.x + 0.4 * q, 0.9, o.z), D.set(q, 1, 0.6), 1); }); }
     else if (a.que === 'fabricou') { const o = OFICINA_EM; this.bancada.balancar(); m.dizer('martelada'); m.dizer('martelada', { tom: 3 }, 0.18); this.poeirada(o.x, 0.3, o.z + 0.1, 0.3); elenco.sincronizar(c, false, P.set(o.x, 0.4, o.z)); }
     else if (a.que === 'mudouDeCasa') { elenco.sincronizar(c); this.pilhas(); const x = elenco.ator(a.id); if (x) elenco.comemorar(x, 0.05); m.dizer('mudanca', { vol: 0.5 }); }
@@ -420,9 +425,9 @@ export class CenaCidade extends Cena {
   }
   private caiu = new THREE.Vector3();
   private tocarNaSnow(): void {
-    const { m } = this, q = this.visita.derrubar();
+    const { m } = this, q = this.visita.tocar();
     m.dizer('aperto');
-    if (!q) return;
+    if (!q || q === 'soltou') return;
     m.som?.calar(0.05); m.dizer('panico', { vol: 0.5, tom: -5 }, 0.1);
     this.caiu.copy(q.de); this.monte.lancar(q.forma, q.de, 0.9);
     m.partida!.derrubar();
@@ -774,7 +779,7 @@ export class CenaCidade extends Cena {
     }
     // a Snow só passa quando a calçada está livre
     const passeio = elenco.trambolho.fase;
-    if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && snowPronta(c) && c.monte.cavados > 2 && (passeio === 'fora' || passeio === 'parado')) { this.visita.comecar(); if (this.visita.passando) { m.dizer('latido', { vol: 0.5 }); this.ocioso = 0; } }
+    if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && snowPronta(c) && c.catada > 0 && !this.rua.ocupada && (passeio === 'fora' || passeio === 'parado') && m.snow.pronta && this.visita.comecar(m.partida!.snowChega())) { m.dizer('latido', { vol: 0.5 }); this.olhar(null); this.ocioso = 0; }
     if (this.visita.passando) { this.visita.avancar(dt); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
     this.apontar(dt); this.avisar(dt);
     palco.passo.x = palco.passo.z = 0;

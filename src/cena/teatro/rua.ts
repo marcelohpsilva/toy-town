@@ -396,6 +396,33 @@ export function andaAssim(g: G.Gesto, tipo: Tipo, d: number, humor: 'sonso' | 'b
   passos(g, tipo, d); if (humor === 'bravo') { hunf(g, 1); g.p.cabP = 0.12; } else if (humor === 'sonso') { G.cara(g, 'sonso'); g.p.frente += 0.12; g.p.cabY = 0.4 * Math.sin(d * 1.3); G.maos(g, 0.4, -0.1, -0.25, 0.8); } else G.cara(g, humor === 'feliz' ? 'feliz' : 'normal', 0.8);
 }
 
+// ---------- a Snow passou por aqui ----------
+export type Defesa = 'morto' | 'cataloga' | 'susta' | 'papel' | 'esconde' | 'foge';
+/** Como cada um encara uma poodle do tamanho de um prédio. */
+export const DEFESA: Record<Tipo, Defesa> = { robo: 'cataloga', urso: 'morto', palhaco: 'susta', soldado: 'papel', mecanico: 'papel', articulado: 'papel', boneca: 'esconde', massinha: 'esconde', dinossauro: 'esconde', carrinho: 'foge' };
+/** `t` conta desde que ela chegou perto. `lado` é para que lado da tela ela está. O papel sai da mão no instante `ARREMESSO` de cada volta. */
+export const ARREMESSO = { volta: 1.7, sai: 0.62 } as const;
+export function defende(e: Ensaio, g: G.Gesto, tipo: Tipo, como: Defesa, t: number, lado: number): void {
+  const { p } = g, olha = 0.8 * lado;
+  if (como === 'morto') { // deita, prende a respiração, espia com um olho. Nove segundos depois, já é sono de verdade
+    const u = suave(t / 0.35), dormiu = t > 5; p.tombaZ = -1.45 * u; p.y = 0.3 * u; if (dormiu) { dorme(e, g, 0); return; } G.cara(g, 'dorme'); G.maos(g, 0.35, 0.1, -0.35, u); const espia = j(t, 2.2, 3.6, 0.1); if (espia) { p.palpD = 0.9 * espia; p.olhoX = lado * 0.8; p.riso = -0.2; } return;
+  }
+  if (como === 'cataloga') { // mede, confere e carimba: sucata, gênero peludo
+    p.giro = olha; const mede = j(t, 0.2, 1.8, 0.2), anota = j(t, 1.8, 3.8, 0.2), u = t % 5; G.cara(g, 'desconfiado', mede); G.mao(g, 0, 0.6, 0.75 * mede, 0.2, mede); G.mao(g, 1, 0.6, -0.5, 0.2, mede); G.cara(g, 'orgulho', anota); if (t > 1.8) { G.mao(g, 0, 0.6, 0, -0.3); G.mao(g, 1, 0.6, 0.06 + 0.06 * Math.sin(t * 22), -0.3); const [x, y, z] = e.mao(g, 0, 0); e.mostra('papel', 'sucata', x, y + 0.08, z + 0.08, { tam: 0.42 }); } if (t > 4) { G.encara(g, j(u, 4, 5, 0.15)); G.cara(g, 'feliz'); } return;
+  }
+  if (como === 'susta') { // BÓING! Ela adora. Ele tenta de novo
+    p.giro = olha; const u = t % 2.2; p.fecha = trilha(u, 0, 0, 0.35, 1, 1, 1, 1.08, 0); p.mola = u > 1.08 ? 1.2 * Math.exp(-(u - 1.08) * 3) * Math.abs(Math.cos((u - 1.08) * 10)) : 0; G.cara(g, u > 1.08 && u < 1.7 ? 'furioso' : 'desconfiado'); G.maos(g, 0.3, 0.85, 0.4, u > 1.08 ? 1 : 0); return;
+  }
+  if (como === 'papel') { const u = t % ARREMESSO.volta, arma = j(u, 0.1, ARREMESSO.sai, 0.18), joga = j(u, ARREMESSO.sai - 0.08, 1.1, 0.08); p.giro = olha; G.cara(g, 'bravo'); G.mao(g, 1, -0.45, 0.8, 0.15, arma); G.mao(g, 1, 0.95, 0.2, 0, joga); p.frente = -0.2 * arma + 0.3 * joga; p.gira = 0.3 * (arma - joga); G.mao(g, 0, 0.5, 0.1, -0.2); if (arma > 0.3 && u < ARREMESSO.sai) { const [x, y, z] = e.mao(g, 0, 1); e.poe('bolaDePapel', x, y, z, { tam: 1.4 }); } return; }
+  // atrás do vizinho de quem não gosta: se alguém tiver de ser levado, que seja ele
+  G.cara(g, 'susto'); p.abaixa = 0.35; p.treme = 0.7; G.maos(g, 0.6, 0.1, -0.2); const espia = j(t % 2.4, 1.2, 2.2, 0.12); p.rola = 0.34 * espia * lado; p.cabY = 0.5 * lado * espia; if (espia > 0.5) G.cara(g, t > 5 ? 'sonso' : 'susto'); if (tipo === 'dinossauro') p.rabo = 0.5 * Math.sin(t * 9);
+}
+/** Pendurado na boca dela. Cada um viaja do seu jeito. */
+export function naBoca(e: Ensaio, g: G.Gesto, tipo: Tipo): void {
+  const { t } = e, { p } = g, s = Math.sin(t * 7); p.rola = 0.32 * s; p.p1x = 0.3 * Math.sin(t * 9); p.p2x = -0.3 * Math.sin(t * 9);
+  if (tipo === 'urso') { G.cara(g, 'dorme'); p.bolha = 0.8; G.maos(g, 0.1, -0.8, 0.2); p.p1x *= 0.2; p.p2x *= 0.2; } else if (tipo === 'robo') { G.cara(g, 'orgulho'); G.mao(g, 0, 0.6, 0, -0.3); G.mao(g, 1, 0.6, 0.06 + 0.06 * Math.sin(t * 22), -0.3); const [x, y, z] = e.mao(g, 0, 0); e.mostra('papel', 'sucata', x, y, z + 0.1, { tam: 0.42 }); } else if (tipo === 'palhaco') { gargalhar(g, t); G.maos(g, 0, 0.8, 0.6); p.mola = 0.4 * Math.abs(s); } else if (tipo === 'boneca' || tipo === 'articulado') { G.cara(g, 'susto'); G.mao(g, 0, 0.1, 0.9, 0.2); G.mao(g, 1, 0.2, 0.5, 0.7); G.encara(g, 0.7); } else { G.cara(g, 'susto'); G.maos(g, 0.2 * s, 0.85, 0.5 + 0.2 * Math.sin(t * 13)); p.roda = t * 20; p.rabo = Math.sin(t * 8); }
+}
+
 // ---------- o mecânico em serviço ----------
 /** O conserto na rua, em voltas de catorze segundos. `feito` vai de 0 a 1. Na casa de um desafeto ele resmunga, faz corpo mole e escolhe a pior cor. */
 export const CORES_DO_REMENDO = { bom: [1, 2, 3, 5], ruim: [6, 7, 6, 4] } as const;

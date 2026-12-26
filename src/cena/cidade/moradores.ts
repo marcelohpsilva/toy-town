@@ -67,6 +67,8 @@ export interface Ator {
   posto?: Posto | null; naPose?: ((g: G.Gesto, dt: number) => void) | null;
   /** Quanto a pose o afastou do lugar, para o dedo achar o corpo onde ele está. */
   dx?: number; dz?: number; dg?: number;
+  /** Na boca da Snow: o ponto do mundo de onde ele balança. */
+  boca?: THREE.Vector3 | null;
   /** Passeando: quanto tempo ainda fica parado olhando a vista. */
   fora?: number | null;
   /** O que o balão dele pede, além do conserto e da casa. */
@@ -198,7 +200,7 @@ export class Elenco {
     if (i < 0) return;
     this.gente.splice(i, 1);
     if (a.papo) this.encerrar(a);
-    a.atua = a.posto = a.naPose = null;
+    a.atua = a.posto = a.naPose = a.boca = null;
     if (this.parado === a) this.parado = null;
     this.largarMala(a); this.grupo.remove(a.balao.sprite);
     a.b.raiz.visible = false; if ('solta' in a.b) a.b.solta.cabeca = null;
@@ -291,6 +293,15 @@ export class Elenco {
     if (q && fala) a.b.falar(planejarFala(fala, q.variacao), quando, 2 ** (n / 12));
   }
   pular(a: Ator, atraso: number, forca: number, soa = false, alegre = false): void { Object.assign(a, { pulo: -atraso, forca, soou: !soa, alegre }); }
+  /** A Snow chegou: quem estava na rua corre para casa. */
+  recolherse(): void { for (const a of this.gente) if (a.papel === 'mora' && !a.atua && !a.posto && !a.voo && a !== this.parado && (a.fora != null || a.anda || a.papo)) { if (a.papo) this.encerrar(a); this.voltar(a, 2); } }
+  /** Ela pegou alguém pela roupa. Null solta: ele cai em pé ali perto ou voa até a porta de casa. */
+  naBocaDela(a: Ator, boca: THREE.Vector3 | null, pose: Ator['atua'] = null, salvo = false): void {
+    if (boca) { if (a.papo) this.encerrar(a); Object.assign(a, { boca, atua: pose, anda: null, fora: null, aoChegar: null }); return; }
+    if (!a.boca) return; const de = a.b.raiz.position.clone(), l = this.lugarDe(a), z = Math.min(4.3, Math.max(a.z, a.z > 3 ? 3.95 : a.z)), x = limitar(a.x, -2.1, 2.1); a.boca = null; a.atua = null;
+    const para: Posto = salvo || !caminho({ x, z }, l) ? l : { x, z, giro: FRENTE }; a.voo = { de, t: 0, dura: salvo ? 0.95 : 0.5, alto: salvo ? 1.6 : 0.25, para };
+    a.aoChegar = () => { if (salvo) { a.gira = l.giro; this.comemorar(a, 0.2); } else this.paraCasa(a, 'bravo'); };
+  }
   comemorar(a: Ator, atraso = 0): void { this.pular(a, atraso, 1.3, true, true); this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.8, atraso + 0.05); }
   assustar(a: Ator, atraso = 0): void { this.pular(a, atraso, 0.9); this.dizer(a, sorte(VOZES[a.tipo].susto), 0.7, atraso); a.olha = -atraso; }
   /** Todos em volta olham para um ponto. */
@@ -334,6 +345,7 @@ export class Elenco {
     if (a.papel === 'maquina' && !a.voo) { this.trambolho.mover(a, dt, anim); this.mostrarBalao(a, dt); return; }
     if (a.posto?.y !== undefined && !a.anda && !a.voo) chao = a.posto.y;
     if (a.fora != null && !a.anda && !a.voo && !a.papo && a !== this.parado && (a.fora -= dt) < 0) { a.fora = null; if (!a.atua && !a.posto) this.voltar(a); }
+    if (a.boca) { a.x = a.boca.x; a.z = a.boca.z; chao = Math.max(chaoEm(a), a.boca.y - ALTURA[tipo] * b.escala * 0.86); a.giro = a.gira = FRENTE; }
     // no ar, saindo do monte
     if (a.voo) {
       const v = a.voo, u = limitar((v.t += dt) / v.dura, 0, 1), l = v.para ?? this.lugar(a.papel, a.vaga);
@@ -363,7 +375,7 @@ export class Elenco {
     b.casa.x = a.x; b.casa.z = a.z; b.casa.giro = misturar(a.giro, volta(FRENTE - a.giro) + a.giro, k) + Math.PI * vira;
     if (coro) y += 0.2 * Math.sin(Math.PI * limitar((t - R.bate + 0.24) / 0.24, 0, 1));
     const e = { t: coro ? t : tonto ? Math.max(0, t - 0.3 * ((a.quem.id * 0.618) % 1)) : a.t, camera, outro: a.papo ? P.set(a.papo.com.x, chaoEm(a.papo.com) + ALTURA[a.papo.com.tipo] * a.papo.com.b.escala * 0.8, a.papo.com.z) : a.vendo };
-    const pose = !coro && !tonto && !a.voo ? (a.atua ?? (passo ? null : a.naPose)) : null;
+    const pose = !a.voo && (a.boca || (!coro && !tonto)) ? (a.atua ?? (passo ? null : a.naPose)) : null;
     if (pose) { b.casa.giro = a.giro; if ('solta' in b) b.solta.cabeca = null; mover(b, dt, { t: a.t, camera, outro: a.vendo, pose: (g) => pose(g, dt) }); }
     else if (b instanceof Figura) { this.soltarCabeca(a, b, quebrado === 'desmontado'); mover(b, dt, { t: e.t, camera, outro: e.outro, pose: (g) => this.poseNova(a, g, q, t, tonto) }); }
     else if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
