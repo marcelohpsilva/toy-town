@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { cavar, construir, darCorda, passar, type Cidade } from '../src/regras/cidade';
+import { DIA, HORA } from '../src/regras/precos';
+import { VERSAO, apagar, comecar, emJogo, escreverBackup, juntarBackup, lerBackup, lerSalvo, naPrateleira, novoSalvo, trocar, type Salvo } from '../src/regras/salvo';
+
+const T0 = 1_800_000_000_000, ler = (x: unknown): Salvo => { const r = lerSalvo(x); if (!r.ok) throw new Error(r.motivo); return r.salvo; };
+function comCidade(nome = 'Vila'): [Salvo, Cidade] { const s = novoSalvo(), c = comecar(s, nome, T0)!; for (let i = 0; i < 9; i++) cavar(c); c.bolinhas = 300; construir(c, 'caixa', 1, 'carretel'); c.maquina!.pronta = true; darCorda(c, 3); passar(c, T0 + HORA, true); return [s, c]; }
+
+describe('formato', () => {
+  it('ida e volta não muda nada', () => { const [s] = comCidade(); expect(ler(JSON.stringify(s))).toEqual(JSON.parse(JSON.stringify(s))); expect(ler(s)).toEqual(JSON.parse(JSON.stringify(s))); });
+  it('já tem lugar para tudo o que vem depois', () => {
+    const [, c] = comCidade();
+    for (const k of ['prefeitura', 'recursos', 'energia', 'profissoes', 'vizinhos', 'amigos', 'exercito', 'investimentos', 'emprestimos', 'catastrofes'] as const) expect(c[k]).toBeDefined();
+    expect(Object.keys(novoSalvo().album)).toEqual(['moradores', 'animacoes', 'raros', 'vizinhos', 'facanhas']);
+    // o que uma etapa futura guardar nesses lugares sobrevive a esta versão
+    c.vizinhos = [{ nome: 'x', amizade: 12 }]; expect(ler(JSON.stringify({ ...novoSalvo(), cidades: [c] })).cidades[0].vizinhos).toEqual([{ nome: 'x', amizade: 12 }]);
+  });
+  it('o que não dá para ler é recusado, nunca trocado por uma cidade vazia', () => {
+    const [s] = comCidade();
+    for (const ruim of ['', 'oi', '{}', 'null', '[]', '{"versao":1}', { versao: 1, cidades: [{}] }, { versao: 1, cidades: [{ ...s.cidades[0], areas: 3 }] }, { ...s, versao: 0 }]) expect(lerSalvo(ruim).ok).toBe(false);
+    expect(lerSalvo({ ...s, versao: VERSAO + 1 })).toEqual({ ok: false, motivo: 'do futuro' });
+  });
+  it('valores absurdos são aparados e os bons ficam', () => {
+    const [s] = comCidade(), c = JSON.parse(JSON.stringify(s.cidades[0]));
+    Object.assign(c, { bolinhas: -50, foto: 'javascript:alert(1)', nome: 'x'.repeat(200) }); c.monte.punhados = 9999; c.maquina.corda = 1e30; c.areas.caixa.push({}, {}, {}); c.areas.lua = [{}]; c.moradores.push({ tipo: 'dragao' }); c.oficina[0].quem.cores = { corpo: 'url(x)', cabeca: '#ff0000' };
+    const l = ler({ ...s, cidades: [c] }).cidades[0];
+    expect(l).toMatchObject({ bolinhas: 0, foto: '' });
+    expect(l.nome).toHaveLength(24); expect(l.monte.punhados).toBe(12); expect(l.maquina!.corda).toBe(8 * HORA); expect(l.areas.caixa).toHaveLength(6); expect(Object.keys(l.areas)).toEqual(['caixa']); expect(l.moradores.every((m) => m.tipo !== ('dragao' as string))).toBe(true); expect(l.oficina[0].quem.cores).toEqual({ cabeca: '#ff0000' });
+  });
+});
+
+describe('prateleira', () => {
+  it('recomeçar guarda a cidade atual e cabem três ao todo', () => {
+    const [s, c] = comCidade('Primeira'), b = c.bolinhas;
+    expect(comecar(s, 'Segunda', T0 + DIA)).not.toBeNull(); expect(comecar(s, 'Terceira', T0 + DIA)).not.toBeNull(); expect(comecar(s, 'Quarta', T0 + DIA)).toBeNull();
+    expect(new Set(s.cidades.map((x) => x.id)).size).toBe(3);
+    expect(emJogo(s)!.nome).toBe('Terceira'); expect(naPrateleira(s).map((x) => x.nome)).toEqual(['Primeira', 'Segunda']); expect(s.cidades[0].bolinhas).toBe(b);
+  });
+  it('cidade guardada fica parada no tempo', () => {
+    const [s, c] = comCidade(), antes = JSON.parse(JSON.stringify(c)) as Cidade;
+    comecar(s, 'Outra', T0 + HORA);
+    expect(trocar(s, c.id, T0 + 30 * DIA)!.id).toBe(c.id);
+    expect(passar(c, T0 + 30 * DIA, false)).toMatchObject({ tempo: 0, aluguel: 0, punhados: 0 });
+    expect({ ...c, visto: 0 }).toEqual({ ...antes, visto: 0 });
+    expect(trocar(s, c.id, T0)).toBeNull(); expect(trocar(s, 'nada', T0)).toBeNull();
+  });
+  it('apagar só mexe na cidade pedida', () => { const [s, c] = comCidade(); comecar(s, 'Outra', T0 + 5); expect(apagar(s, 'nada')).toBe(false); expect(apagar(s, c.id)).toBe(true); expect(s.cidades.map((x) => x.nome)).toEqual(['Outra']); expect(emJogo(s)!.nome).toBe('Outra'); });
+});
+
+describe('backup', () => {
+  it('o arquivo traz tudo de volta num aparelho vazio', () => { const [s] = comCidade(); s.album.animacoes.push('espirro'); const l = lerBackup(escreverBackup(s, T0)), novo = novoSalvo(); if (!l.ok) throw new Error(); expect(juntarBackup(novo, l.salvo, T0 + DIA)).toEqual({ entraram: ['Vila'], iguais: [], sobraram: [] }); expect({ ...novo.cidades[0], visto: 0 }).toEqual({ ...JSON.parse(JSON.stringify(s.cidades[0])), visto: 0 }); expect(novo.cidades[0].visto).toBe(T0 + DIA); expect(novo.emJogo).toBe(s.cidades[0].id); expect(novo.album.animacoes).toEqual(['espirro']); });
+  it('importar nunca apaga: a mais vivida fica e a que não cabe é avisada', () => {
+    const [s, c] = comCidade('Velha'), copia = lerBackup(escreverBackup(s, T0)); if (!copia.ok) throw new Error();
+    passar(c, c.visto + DIA, true); const vivida = c.relogio;
+    expect(juntarBackup(s, copia.salvo, T0).iguais).toEqual(['Velha']); expect(s.cidades[0].relogio).toBe(vivida);
+    comecar(s, 'B', T0 + 1); comecar(s, 'C', T0 + 2);
+    const [outro] = comCidade('De fora'); outro.cidades[0].id = 'fora1';
+    expect(juntarBackup(s, outro, T0)).toEqual({ entraram: [], iguais: [], sobraram: ['De fora'] }); expect(s.cidades).toHaveLength(3);
+  });
+  it('arquivo de outra coisa é recusado', () => { for (const t of ['', '{}', '{"tipo":"outro","salvo":{}}', '<html>']) expect(lerBackup(t).ok).toBe(false); });
+});

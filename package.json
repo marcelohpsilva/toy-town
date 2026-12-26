@@ -10,7 +10,8 @@
     "build:artefato": "tsc --noEmit && vite build --mode artefato",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "tipos": "tsc --noEmit"
+    "tipos": "tsc --noEmit",
+    "simular": "node ferramentas/simular.ts"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "6.0.0",
