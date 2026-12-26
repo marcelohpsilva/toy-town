@@ -5,10 +5,11 @@ import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha } from '../partida';
 import { faltaConsertar, podeMorar, precoDaCasa, rendaDoNivel, type Cidade, type Entrega, type Passagem, type Servico } from '../regras/cidade';
 import { BRINQUEDOS, CASAS, CIDADES, ESTRAGOS, FERRAMENTA, type FerramentaId, type ModeloDeCasa } from '../regras/conteudo';
-import { CORDA, DIA, FERRAMENTAS, HORA, PREFEITURA } from '../regras/precos';
+import { AREAS, CORDA, DIA, FERRAMENTAS, HORA, PREFEITURA } from '../regras/precos';
 import { CIDADES_AO_TODO, naPrateleira } from '../regras/salvo';
 import { Motor } from '../som/motor';
 import { bolinhas, CaraDe, duracao, Figura, numero, Valor } from './Figura';
+import { IconeVolume } from './icones';
 import { Chave, Volumes } from './Paineis';
 
 type Props = { jogo: Jogo; c: Cidade };
@@ -104,7 +105,7 @@ function DoPortao({ jogo }: { jogo: Jogo }) {
   const n = jogo.bolinhas, falta = META - n;
   return (
     <>
-      <div className="quem"><span className="cara"><Figura nome="portao" tam={40} /></span><span><h2>Varanda</h2><small>Mais seis lotes, do outro lado do portão</small></span></div>
+      <div className="quem"><span className="cara"><Figura nome="portao" tam={40} /></span><span><h2>Varanda</h2><small>Mais {AREAS.varanda.lotes} lotes, do outro lado do portão</small></span></div>
       <div className="barra"><i style={{ width: `${Math.min(100, (100 * n) / META)}%` }} /></div>
       {falta > 0 ? <p>Abre com {bolinhas(META)}. Faltam <b>{numero(falta)}</b>.</p> : <p><b>Você já tem as {numero(META)}.</b> O portão está em obras e abre na próxima etapa do jogo. Tudo o que você juntou espera com você.</p>}
     </>
@@ -136,7 +137,7 @@ function Menu({ jogo }: { jogo: Jogo }) {
       <div className="lista-de-botoes">
         <button onClick={ir({ tipo: 'prateleira' })}><Figura nome="prateleira" />Prateleira de cidades</button>
         <button onClick={ir({ tipo: 'backup' })}><Figura nome="guardar" />Cópia de segurança</button>
-        <button onClick={ir({ tipo: 'som' })}><Figura nome="relogio" />Sons</button>
+        <button onClick={ir({ tipo: 'som' })}><IconeVolume mudo={jogo.caderno.pref.mudo} />Sons</button>
         <button onClick={() => { jogo.motor.tocar('clique'); jogo.verBastidores(); }}><Figura nome="palco" />Bastidores</button>
         <button onClick={ir({ tipo: 'ausencia' })}><Figura nome="sono" />Testar uma ausência</button>
       </div>
@@ -156,7 +157,7 @@ function Prateleira({ jogo }: { jogo: Jogo }) {
     </>
   );
   const Tampa = ({ c, mesa }: { c: Cidade; mesa?: boolean }) => (
-    <li className={mesa ? 'tampa mesa' : 'tampa'}>
+    <li className={mesa ? 'tampa posta' : 'tampa'}>
       <span className="retrato" style={c.foto ? { backgroundImage: `url(${c.foto})` } : undefined}>{!c.foto && <Figura nome="caixa" tam={44} />}</span>
       <span><b>{c.nome}</b><small>{c.moradores.length === 1 ? '1 morador' : `${c.moradores.length} moradores`}, {bolinhas(c.bolinhas)}</small>
         <span className="acoes">{mesa ? <i>Na mesa</i> : <button className="tecla pequena principal" onClick={() => jogo.trocarDeCidade(c.id)}>Pôr na mesa</button>}{!mesa && <button className="apagar" onClick={() => setApagando({ id: c.id, vez: 1 })}>Apagar</button>}</span></span>
@@ -178,7 +179,7 @@ function Backup({ jogo }: { jogo: Jogo }) {
     <>
       <h2>Cópia de segurança</h2>
       <p>Um arquivo com todas as suas cidades. Guarde fora do jogo: se o aparelho apagar tudo, ele traz de volta.</p>
-      <div className="acoes"><button className="tecla principal" onClick={() => void jogo.guardarCopia().then(setAviso)}><Figura nome="guardar" />Guardar cópia</button><button className="tecla" onClick={() => entrada.current?.click()}><Figura nome="abrir" />Trazer cópia</button></div>
+      <div className="acoes"><button className="tecla principal" onClick={() => void jogo.guardarCopia().then(setAviso)}><Figura nome="guardar" />Guardar</button><button className="tecla" onClick={() => entrada.current?.click()}><Figura nome="abrir" />Trazer</button></div>
       <input ref={entrada} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => setAviso(jogo.trazerCopia(t))); e.target.value = ''; }} />
       <p className="miudo" role="status">{aviso || 'Trazer uma cópia nunca apaga o que já está aqui.'}</p>
     </>
@@ -251,7 +252,7 @@ export function PapelAberto({ jogo }: { jogo: Jogo }) {
   }, [jogo, tipo, presa]);
   if (!f) return null;
   return (
-    <div ref={ref} className={`papel ${tipo}`} role="dialog" aria-modal={presa}>
+    <div ref={ref} className={`papel de-${tipo}`} role="dialog" aria-modal={presa}>
       <Conteudo jogo={jogo} f={f} c={jogo.partida.cidade} />
       {!semFechar && <button className="tecla redonda fecha" aria-label="Fechar" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha(null); }}><Figura nome="fechar" tam={20} /></button>}
     </div>

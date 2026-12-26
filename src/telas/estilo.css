@@ -193,7 +193,7 @@ nav button:active svg{transform:scale(1.12,.86)}
 .cara svg{width:36px;height:36px}
 .quem{padding-right:46px}
 .quem h2{padding:0}
-.pronto .quem{padding:0}
+.de-pronto .quem{padding:0}
 .mania{font-size:16.5px;font-weight:800}
 .papel dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px}
 .papel dd{font-weight:900;font-variant-numeric:tabular-nums}
@@ -213,15 +213,15 @@ nav button:active svg{transform:scale(1.12,.86)}
 .ideias button{min-height:40px;padding:0 13px;border:2.5px solid var(--tinta);border-radius:20px;background:var(--branco);font-weight:800;font-size:15px}
 .ideias button[aria-pressed=true]{background:var(--sol)}
 /* o teclado do iPhone cobre a metade de baixo */
-.papel.batizar{bottom:auto;top:max(calc(76px + var(--cima)),23dvh)}
-.papel.batizar h2{padding-right:0}
+.de-batizar{bottom:auto;top:max(calc(76px + var(--cima)),23dvh)}
+.de-batizar h2{padding-right:0}
 .lista-de-botoes{display:grid}
 .lista-de-botoes button{display:flex;align-items:center;gap:13px;min-height:52px;font-family:var(--titulo);font-size:19px;text-align:left}
 .lista-de-botoes button+button{border-top:2px solid var(--areia)}
 .lista-de-botoes button:active{transform:translateX(4px)}
 .prateleira{list-style:none;display:grid;gap:12px}
 .tampa{display:flex;gap:12px;align-items:center;padding:9px;border:3px solid var(--tinta);border-radius:16px;background:#dcb27c;box-shadow:0 7px 0 -1px #a9713a,0 9px 0 0 var(--tinta)}
-.tampa.mesa{background:var(--sol)}
+.tampa.posta{background:var(--sol)}
 .tampa>span:last-child{flex:1;min-width:0;display:grid;gap:3px}
 .tampa b{font-family:var(--titulo);font-weight:400;font-size:20px;line-height:1.05;overflow-wrap:anywhere}
 .tampa .acoes{align-items:center;padding-top:3px}
@@ -282,5 +282,5 @@ nav button:active svg{transform:scale(1.12,.86)}
 @media (max-width:350px){nav button{font-size:10.5px}.balao{font-size:14px;padding:8px 12px}}
 @media (max-width:350px){.contador{min-width:0}.contador b{font-size:20px}.meta small{display:none}.larga{font-size:19px}}
 @media (max-height:460px){.potes{grid-template-columns:repeat(10,1fr)}.pote{width:42px;height:42px}.potes .tecla{height:40px;font-size:18px}.atos.muitos{grid-template-columns:repeat(8,1fr)}}
-@media (max-height:460px){.papel{max-width:520px;right:auto;left:calc(10px + var(--esq));max-height:calc(100dvh - 24px)}.papel.batizar{top:12px}}
+@media (max-height:460px){.papel{max-width:520px;right:auto;left:calc(10px + var(--esq));max-height:calc(100dvh - 24px)}.de-batizar{top:12px}}
 @media (prefers-reduced-motion:reduce){.enorme,.painel,.balao,.cena,.papel,.recado,.etiqueta li.agora{animation:none}}
