@@ -47,6 +47,8 @@ export class Figura extends Boneco {
   /** Peças fora do lugar, como no robô: a cena diz onde estão. */
   readonly solta: { cabeca: { m: THREE.Matrix4; local: boolean } | null; bracos: [BracoSolto | null, BracoSolto | null] } = { cabeca: null, bracos: [null, null] };
 
+  private caiu = false;
+
   constructor(readonly tipo: TipoNovo, envMap: THREE.Texture | null = null, readonly leve = false) {
     super();
     const k = `${tipo}|${leve}`, n = leve ? 0.52 : 1, mat = plastico(envMap);
@@ -88,6 +90,9 @@ export class Figura extends Boneco {
     const voz = this.voz(); if (voz.abre > 0) { p.boca = Math.max(p.boca * 0.4, 0.1 + 0.75 * voz.abre); p.larga *= misturar(1, voz.larga, 0.6); }
     const s = this.atual, a = this.novo ? 1 : aproximar(24, dt);
     for (const k in p) { const i = k as keyof Pose; s[i] = DIRETO.has(i) ? p[i] : misturar(s[i], p[i], a); }
+    if (g.fora.cabeca || this.caiu) { const c = g.fora.cabeca; this.solta.cabeca = c ? { m: new THREE.Matrix4().compose(v1.set(c[0], c[1], c[2]), q1.setFromEuler(new THREE.Euler(c[3], c[4], 0, 'YXZ')), v2.set(1, 1, 1)), local: true } : null; }
+    if (g.fora.bracos[0] || g.fora.bracos[1] || this.caiu) for (const i of [0, 1] as const) { const b = g.fora.bracos[i]; this.solta.bracos[i] = b ? { ombro: new THREE.Vector3(b[0], b[1], b[2]), pulso: new THREE.Vector3(b[3], b[4], b[5]), polo: new THREE.Vector3(0, 1, 0), local: true } : null; }
+    this.caiu = !!(g.fora.cabeca || g.fora.bracos[0] || g.fora.bracos[1]);
     Object.assign(this.passeio, { x: s.x, y: s.y, z: s.z, giro: s.giro });
     this.posicionar();
     if (s.treme) { const w = this.relogio; this.raiz.position.x += 0.012 * s.treme * Math.sin(w * 61); this.raiz.position.z += 0.012 * s.treme * Math.sin(w * 73 + 1); }

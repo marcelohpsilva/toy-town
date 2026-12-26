@@ -41,8 +41,11 @@ export interface Gesto {
   p: Pose; m: [MaoG, MaoG]; cara: Cara; forca: number;
   /** Para onde fica o jogador e o outro brinquedo: para o lado +Z e para cima. */
   olhoY: number; olhoP: number; outroY: number; outroP: number;
+  /** Peças que caíram, em palmos do tronco: a cabeça (lugar e tombo) e cada braço (ombro e pulso). Só os sete novos se desmontam assim. */
+  fora: { cabeca: readonly [x: number, y: number, z: number, rola: number, vira: number] | null; bracos: [BracoFora | null, BracoFora | null] };
 }
-export const novoGesto = (): Gesto => ({ p: { ...POSE }, m: [{ em: 'ombro', x: 0, y: -1, z: 0.1, k: 0 }, { em: 'ombro', x: 0, y: -1, z: 0.1, k: 0 }], cara: 'normal', forca: 1, olhoY: 0, olhoP: 0, outroY: 0, outroP: 0 });
+export type BracoFora = readonly [ox: number, oy: number, oz: number, px: number, py: number, pz: number];
+export const novoGesto = (): Gesto => ({ p: { ...POSE }, m: [{ em: 'ombro', x: 0, y: -1, z: 0.1, k: 0 }, { em: 'ombro', x: 0, y: -1, z: 0.1, k: 0 }], cara: 'normal', forca: 1, olhoY: 0, olhoP: 0, outroY: 0, outroP: 0, fora: { cabeca: null, bracos: [null, null] } });
 
 export const CARAS: Record<Cara, Partial<Pose>> = {
   normal: {},
