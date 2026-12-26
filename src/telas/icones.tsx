@@ -27,10 +27,38 @@ export const IconePalhaco = () => (
     <circle cx="16" cy="18.4" r="2.8" fill="#d7263d" stroke={T} strokeWidth="1.6" />
   </svg>
 );
-export const IconeJuntos = () => (
+export const IconeRobo = () => (
   <svg {...base}>
-    <path d="M16 2.6l3.1 5 5.6-1.9-.3 5.9 5.8 1.2-3.9 4.4 3.9 4.4-5.8 1.2.3 5.9-5.6-1.9-3.1 5-3.1-5-5.6 1.9.3-5.9-5.8-1.2 3.9-4.4L1.8 12.8l5.8-1.2-.3-5.9 5.6 1.9z" fill="#ffd23c" stroke={T} strokeWidth="2" strokeLinejoin="round" />
-    <path d="M16 10v8" stroke="#d7263d" strokeWidth="4.4" strokeLinecap="round" /><circle cx="16" cy="23" r="2.3" fill="#d7263d" />
+    <path d="M16 8V3.6" stroke={T} strokeWidth="2.2" /><circle cx="16" cy="3.6" r="2.2" fill="#d7263d" stroke={T} strokeWidth="1.6" />
+    <rect x="2.6" y="13.4" width="5" height="8.4" rx="2" fill="#1fb0a8" stroke={T} strokeWidth="2" /><rect x="24.4" y="13.4" width="5" height="8.4" rx="2" fill="#1fb0a8" stroke={T} strokeWidth="2" />
+    <rect x="5.4" y="7.6" width="21.2" height="20" rx="4.6" fill="#f08a24" stroke={T} strokeWidth="2" />
+    <rect x="8.2" y="11.4" width="15.6" height="12.8" rx="3.4" fill={T} />
+    <circle cx="12.4" cy="16.2" r="2.9" fill="#fff" /><circle cx="19.6" cy="16.2" r="2.9" fill="#fff" /><circle cx="12.9" cy="16.5" r="1.3" fill={T} /><circle cx="19.1" cy="16.5" r="1.3" fill={T} />
+    <path d="M12 21.4h8" stroke="#ffd23c" strokeWidth="1.9" strokeDasharray="1.6 1" />
+  </svg>
+);
+export const IconeUrso = () => (
+  <svg {...base}>
+    <g fill="#a9672f" stroke={T} strokeWidth="2"><circle cx="6.8" cy="13.4" r="4.2" /><circle cx="25.2" cy="13.4" r="4.2" /><circle cx="16" cy="19" r="10" /></g>
+    <path d="M8.4 11.8Q11 4.4 21.6 3.4q-.6 3.4 2 8.4z" fill="#2f62d9" stroke={T} strokeWidth="2" strokeLinejoin="round" /><circle cx="22.4" cy="4.2" r="2.7" fill="#fff" stroke={T} strokeWidth="1.6" />
+    <path d="M7.8 12.4q8.2-2.6 16.4 0" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+    <ellipse cx="16" cy="23" rx="5" ry="3.9" fill="#f3dcb8" /><ellipse cx="16" cy="21.2" rx="2.1" ry="1.5" fill={T} />
+    <path d="M9.8 18.4q1.8 1.7 3.6 0M18.6 18.4q1.8 1.7 3.6 0" stroke={T} strokeWidth="1.9" strokeLinecap="round" fill="none" />
+  </svg>
+);
+export const IconeCenas = () => (
+  <svg {...base}>
+    <rect x="4" y="6" width="24" height="21.4" rx="2.4" fill="#7fc4ee" stroke={T} strokeWidth="2" />
+    <path d="M4 23.4h24v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#58b548" stroke={T} strokeWidth="2" />
+    <path d="M4.2 7h7.6q.4 9.4-5.6 14.4H4.2zM27.8 7h-7.6q-.4 9.4 5.6 14.4h2z" fill="#d7263d" stroke={T} strokeWidth="1.8" strokeLinejoin="round" />
+    <path d="M2.8 4.4h26.4v4.4q-2.2 2.4-4.4 0-2.2 2.4-4.4 0-2.2 2.4-4.4 0-2.2 2.4-4.4 0-2.2 2.4-4.4 0-2.2 2.4-4.4 0z" fill="#ffd23c" stroke={T} strokeWidth="1.8" strokeLinejoin="round" />
+  </svg>
+);
+export const IconeOficina = () => (
+  <svg {...base}>
+    <path d="M16 14.6c-3.6 0-4-2.6-6.6-2.6a5 5 0 1 1 0-8.6c2.6 1.6 4 4.4 6.6 4.4s4-2.8 6.6-4.4a5 5 0 1 1 0 8.6c-2.6 0-3 2.6-6.6 2.6z" transform="translate(0 1.4)" fill="#ffd23c" stroke={T} strokeWidth="2" strokeLinejoin="round" />
+    <circle cx="8.2" cy="9.1" r="1.9" fill={T} /><circle cx="23.8" cy="9.1" r="1.9" fill={T} />
+    <rect x="13.2" y="15" width="5.6" height="12.6" rx="1.6" fill="#f3ab00" stroke={T} strokeWidth="2" /><path d="M10.6 28.6h10.8" stroke={T} strokeWidth="2.6" strokeLinecap="round" />
   </svg>
 );
 export const IconeSons = () => (

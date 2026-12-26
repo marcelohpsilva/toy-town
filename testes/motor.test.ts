@@ -15,10 +15,10 @@ vi.stubGlobal('document', { hidden: false });
 const { MAXIMO, Motor, ordemDeFabricacao } = await import('../src/som/motor');
 
 let m: InstanceType<typeof Motor>;
-beforeEach(async () => { m = new Motor(); for (const n of ['boing', 'sapato', 'musica'] as const) for (let v = 1; v <= 8; v++) m.guardar(n, v, new Float32Array(44100)); await m.ligar(); });
+beforeEach(async () => { m = new Motor(); for (const n of ['boing', 'sapato', 'musica'] as const) for (let v = 1; v <= 8; v++) m.guardar(n, v, new Int16Array(44100)); await m.ligar(); });
 
 describe('tocador', () => {
-  it('não toca nada antes do primeiro toque na tela', () => { const mudo = new Motor(); mudo.guardar('boing', 1, new Float32Array(10)); expect(mudo.tocar('boing')).toBeNull(); });
+  it('não toca nada antes do primeiro toque na tela', () => { const mudo = new Motor(); mudo.guardar('boing', 1, new Int16Array(10)); expect(mudo.tocar('boing')).toBeNull(); });
   it('nunca passa de oito sons ao mesmo tempo, contando a música', () => {
     m.musica(true);
     for (let i = 0; i < 30; i++) { m.tocar(i % 3 ? 'boing' : 'sapato'); expect(m.quantos).toBeLessThanOrEqual(MAXIMO); }

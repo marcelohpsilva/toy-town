@@ -1,47 +1,58 @@
-// Faz pedidos à oficina. Se o aparelho não deixar abrir um worker, trabalha na própria página, um pouquinho por vez.
+// Faz pedidos à oficina. Dois trabalhadores dividem a fila; se o aparelho não deixar abrir nenhum, a própria página trabalha, um pouquinho por vez.
 import Trabalhador from './oficina.worker?worker&inline';
 import { fabricar, type Entrega, type Pedido } from './oficina';
 
 type Quem = (e: Entrega) => void;
 
 export class Encomendas {
-  private w: Worker | null = null;
+  private equipe: Worker[] = [];
+  private livres: Worker[] = [];
+  private fazendo = new Map<Worker, Pedido>();
   private fila: Pedido[] = [];
-  private ocupado = false;
+  private naPagina = false;
   /** Tempo de trabalho da oficina, em milissegundos. */
   gasto = 0;
 
-  constructor(private readonly aoEntregar: Quem) {
-    try {
-      this.w = new Trabalhador();
-      this.w.onmessage = (e: MessageEvent<Entrega>) => this.receber(e.data);
-      this.w.onerror = () => { this.w?.terminate(); this.w = null; this.ocupado = false; this.seguir(); };
-    } catch { this.w = null; }
+  constructor(private readonly aoEntregar: Quem, quantos = (navigator.hardwareConcurrency ?? 2) > 2 ? 2 : 1) {
+    for (let i = 0; i < quantos; i++) {
+      try {
+        const w = new Trabalhador();
+        w.onmessage = (e: MessageEvent<Entrega>) => { this.fazendo.delete(w); this.livres.push(w); this.receber(e.data); };
+        w.onerror = () => this.dispensar(w);
+        this.equipe.push(w); this.livres.push(w);
+      } catch { /* sem worker: a página faz */ }
+    }
+  }
+  /** Um trabalhador quebrou: o pedido dele volta para o começo da fila. */
+  private dispensar(w: Worker): void {
+    const p = this.fazendo.get(w);
+    w.terminate();
+    this.fazendo.delete(w);
+    this.equipe = this.equipe.filter((x) => x !== w); this.livres = this.livres.filter((x) => x !== w);
+    if (p) this.fila.unshift(p);
+    this.seguir();
   }
 
-  /** Um pedido por vez: assim um pedido urgente consegue furar a fila. */
+  /** Cada trabalhador leva um pedido por vez: assim um pedido urgente consegue furar a fila. */
   pedir(p: Pedido, urgente = false): void {
     if (urgente) this.fila.unshift(p); else this.fila.push(p);
     this.seguir();
   }
 
-  private atual: Pedido | null = null;
   private seguir(): void {
-    if (this.ocupado) return;
-    const p = this.atual ?? this.fila.shift();
+    if (this.equipe.length) {
+      while (this.livres.length && this.fila.length) { const w = this.livres.pop()!, p = this.fila.shift()!; this.fazendo.set(w, p); w.postMessage(p); }
+      return;
+    }
+    const p = this.naPagina ? undefined : this.fila.shift();
     if (!p) return;
-    this.ocupado = true;
-    this.atual = p;
-    if (this.w) this.w.postMessage(p);
-    else setTimeout(() => this.receber(fabricar(p)), 12);
+    this.naPagina = true;
+    setTimeout(() => { const e = fabricar(p); this.naPagina = false; this.receber(e); }, 12);
   }
-
   private receber(e: Entrega): void {
     this.gasto += e.ms;
-    this.ocupado = false;
-    this.atual = null;
     this.aoEntregar(e);
     this.seguir();
   }
-  get faltam(): number { return this.fila.length + (this.ocupado ? 1 : 0); }
+  get faltam(): number { return this.fila.length + this.fazendo.size + (this.naPagina ? 1 : 0); }
 }

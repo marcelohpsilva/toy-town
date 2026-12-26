@@ -3,6 +3,10 @@ import { limitar, sorteio, suave, TAU } from '../nucleo/matematica';
 
 export const TAXA = 44100;
 export type Onda = Float32Array;
+/** Som guardado à espera de tocar: ocupa metade da memória. */
+export type OndaCurta = Int16Array;
+export const encurtar = (y: Onda): OndaCurta => { const z = new Int16Array(y.length); for (let i = 0; i < y.length; i++) z[i] = Math.round(Math.max(-1, Math.min(1, y[i])) * 32767); return z; };
+export const esticar = (z: OndaCurta): Onda => { const y = new Float32Array(z.length); for (let i = 0; i < z.length; i++) y[i] = z[i] / 32767; return y; };
 /** Um valor que muda com o tempo, em segundos. */
 export type Curva = (t: number) => number;
 

@@ -36,6 +36,13 @@ h2,h3,p,ul,dl,dd,fieldset{margin:0;padding:0}
 .fps i{width:11px;height:11px;border-radius:50%;border:2px solid var(--tinta);background:#4fc06a}
 .fps i[data-nivel=medio]{background:var(--sol)}
 .fps i[data-nivel=ruim]{background:var(--vermelho)}
+.placar{gap:12px;height:auto;padding:7px 16px 8px 13px;border-radius:18px;text-align:left;justify-content:flex-start}
+.placar b{font-weight:400;font-size:44px;line-height:.95;min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+.placar span{font-size:16px;line-height:1.1}
+.placar small{display:block;margin-top:3px;font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;font-size:12.5px}
+.placar[data-nivel=bom]{background:#c9f0c4}
+.placar[data-nivel=medio]{background:var(--sol)}
+.placar[data-nivel=ruim]{background:#ffb3a5}
 .painel{position:fixed;z-index:6;left:calc(14px + var(--esq));right:calc(14px + var(--dir));top:calc(66px + var(--cima));max-width:400px;margin:0 auto;padding:14px 16px;background:var(--creme);border:3px solid var(--tinta);border-radius:20px;box-shadow:0 6px 0 var(--tinta);display:grid;gap:12px;font-weight:700;font-size:16px;max-height:calc(100dvh - 240px);overflow-y:auto;animation:brotar .16s ease-out}
 @keyframes brotar{from{transform:translateY(-10px) scale(.96);opacity:0}}
 .painel p{font-size:14px;font-weight:600;line-height:1.35}
@@ -61,19 +68,28 @@ h2,h3,p,ul,dl,dd,fieldset{margin:0;padding:0}
 .base{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;padding-bottom:calc(10px + var(--baixo));pointer-events:none}
 .base>*{pointer-events:auto}
 .balao{align-self:center;margin-bottom:8px;padding:8px 16px;border-radius:16px;background:var(--creme);font-weight:800;font-size:15px;pointer-events:none;animation:brotar .2s ease-out}
+.palpite{margin:0 calc(12px + var(--dir)) 6px calc(12px + var(--esq));padding:9px 11px 14px;background:var(--creme);border:3px solid var(--tinta);border-radius:20px;box-shadow:0 5px 0 var(--tinta)}
+.palpite p{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 4px 8px;font-family:var(--titulo);font-size:19px}
+.palpite small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;font-size:14px;white-space:nowrap}
+.palpite div{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.palpite .tecla{height:66px;background:var(--branco)}
+.palpite svg{width:46px;height:46px}
+.palpite .certo{background:#a9e59f}
+.palpite .errado{background:#ffb3a5}
+.palpite .fora{opacity:.45}
 .atos{display:grid;grid-template-columns:repeat(6,1fr);gap:9px 8px;padding:6px calc(13px + var(--dir)) 14px calc(13px + var(--esq))}
-.atos.um{display:flex;justify-content:center}
 .ato{grid-column:span 2;height:44px;padding:0 6px;font-size:17px;overflow:hidden;box-shadow:0 4px 0 var(--tinta)}
-.um .ato{padding:0 26px}
-/* cinco botões: três em cima, dois embaixo */
-.ato:nth-child(4):nth-last-child(2),.ato:nth-child(5):last-child{grid-column:span 3}
+/* cinco botões: três em cima e dois embaixo. Quatro: dois e dois */
+.ato:nth-child(4):nth-last-child(2),.ato:nth-child(5):last-child,.ato:first-child:nth-last-child(4),.ato:first-child:nth-last-child(4)~.ato{grid-column:span 3}
 .ato span{position:relative}
 .ato[aria-pressed=true]{background:var(--sol)}
 .ato i{position:absolute;inset:0;background:var(--sol2);transform-origin:0 50%;animation:encher linear forwards}
 @keyframes encher{from{transform:scaleX(0)}}
-nav{display:grid;grid-template-columns:repeat(4,1fr);margin:0 calc(12px + var(--dir)) 0 calc(12px + var(--esq));background:var(--creme);border:3px solid var(--tinta);border-radius:22px;box-shadow:0 5px 0 var(--tinta);overflow:hidden}
-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:62px;font-family:var(--titulo);font-size:14px}
+nav{display:grid;grid-template-columns:repeat(7,1fr);margin:0 calc(8px + var(--dir)) 0 calc(8px + var(--esq));background:var(--creme);border:3px solid var(--tinta);border-radius:22px;box-shadow:0 5px 0 var(--tinta);overflow:hidden}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;font-family:var(--titulo);font-size:12px;letter-spacing:-.01em;min-width:0}
 nav button+button{border-left:2px solid var(--areia)}
+/* de um lado quem mora aqui, do outro os lugares */
+nav button:nth-child(5){border-left:3px solid var(--tinta)}
 nav button[aria-current=page]{background:var(--sol)}
 nav button svg{transition:transform .1s}
 nav button:active svg{transform:scale(1.12,.86)}
@@ -89,7 +105,28 @@ nav button:active svg{transform:scale(1.12,.86)}
 .dica{padding:0 16px 8px;font-weight:600;font-size:14px;line-height:1.4}
 .colunas,.som{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px);align-items:center;padding-right:8px}
 .colunas{position:sticky;top:0;z-index:1;background:var(--creme);border-bottom:2px solid var(--tinta);font-weight:800;font-size:11.5px;text-align:center;line-height:1.05;padding-top:4px;padding-bottom:5px}
-.mesa h3{font-family:var(--titulo);font-weight:400;font-size:17px;padding:14px 16px 4px}
+.mesa h3{margin:0;font-weight:400;border-top:1.5px solid var(--areia)}
+.mesa h3 button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 16px;font-family:var(--titulo);font-size:18px;text-align:left}
+.mesa h3 span::before{content:"";display:inline-block;width:0;height:0;margin-right:10px;border:6px solid transparent;border-left:9px solid var(--tinta);border-right:0;transition:transform .12s}
+.mesa h3 button[aria-expanded=true] span::before{transform:rotate(90deg)}
+.mesa h3 small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;font-size:13.5px;font-variant-numeric:tabular-nums}
+.convite{display:flex;flex-direction:column;gap:4px;width:calc(100% - 28px);margin:2px 14px 13px;padding:13px;font-size:21px;background:var(--vermelho);color:var(--creme)}
+.convite small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;font-size:14px}
+.rodada{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:8px;padding:4px 14px 10px;overflow-y:auto}
+.rodada>p{font-weight:800;font-size:14px}
+.rodada.fim{justify-content:center;gap:18px;font-size:19px}
+.tocar.grande{width:auto;max-width:100%;min-height:72px;padding:4px 12px;gap:14px}
+.tocar.grande i{width:64px;height:64px;border-width:3px;box-shadow:0 4px 0 var(--tinta)}
+.tocar.grande i svg{width:32px;height:32px}
+.tocar.grande b{font-family:var(--titulo);font-weight:400;font-size:24px;line-height:1.1}
+.urna{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:100%;max-width:420px}
+.opcao{flex-direction:column;gap:5px;padding:10px 4px 11px;font-size:15px;background:var(--branco)}
+.opcao svg{width:44px;height:44px}
+.opcao .rosto{fill:var(--sol)}
+.opcao.semgraca .rosto{fill:#bcd3e6}
+.opcao.irritante .rosto{fill:#ff8d7a}
+.saida{display:flex;gap:10px}
+.saida button{min-height:44px;padding:0 16px;font-weight:800;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 .mesa ul{list-style:none}
 .som{min-height:60px;border-bottom:1.5px solid var(--areia)}
 .som.atual{background:#fff0bf}
@@ -109,5 +146,5 @@ nav button:active svg{transform:scale(1.12,.86)}
 
 /* telas baixas e aparelho deitado */
 @media (max-height:640px){.enorme{height:60px;font-size:28px}.entrada{gap:10px}.mesa{height:56dvh}nav button{height:54px}}
-@media (max-height:460px){.atos{grid-template-columns:repeat(12,1fr)}.ato{height:38px;font-size:15px}.balao{display:none}nav button{height:44px;flex-direction:row;gap:8px}nav button svg{width:24px;height:24px}.cubos{--u:calc(34dvh/318)}.entrada{padding-bottom:calc(10px + var(--baixo))}.cartao,.nota{display:none}.mesa{height:50dvh}}
+@media (max-height:460px){.atos{grid-template-columns:repeat(12,1fr)}.ato{height:38px;font-size:15px}.balao{display:none}nav button{height:44px;flex-direction:row;gap:6px}nav button svg{width:22px;height:22px}.placar b{font-size:30px}.cubos{--u:calc(34dvh/318)}.entrada{padding-bottom:calc(10px + var(--baixo))}.cartao,.nota{display:none}.mesa{height:50dvh}}
 @media (prefers-reduced-motion:reduce){.enorme,.painel,.balao,.cena{animation:none}}

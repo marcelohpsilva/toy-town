@@ -1,5 +1,5 @@
 // Toca os sons: três volumes separados, no máximo oito ao mesmo tempo e nunca a mesma variação duas vezes seguidas.
-import { TAXA, type Onda } from './dsp';
+import { TAXA, esticar, type OndaCurta } from './dsp';
 import { NOMES, receita, sortearVariacao, type Canal, type NomeSom } from './receitas';
 
 export interface Pedido {
@@ -24,7 +24,7 @@ export class Motor {
   private mestre: GainNode | null = null;
   private canais = {} as Record<Canal, GainNode>;
   private prontos = new Map<string, AudioBuffer>();
-  private crus = new Map<string, Onda>();
+  private crus = new Map<string, OndaCurta>();
   private ultima: Partial<Record<NomeSom, number>> = {};
   private tocando: Tocando[] = [];
   private musicaG: GainNode | null = null;
@@ -76,7 +76,7 @@ export class Motor {
   }
 
   // ---------- estoque ----------
-  guardar(nome: NomeSom, variacao: number, onda: Onda): void {
+  guardar(nome: NomeSom, variacao: number, onda: OndaCurta): void {
     this.crus.set(`${nome}:${variacao}`, onda);
     if (nome === 'musica' && this.querMusica) this.musica(true);
   }
@@ -90,7 +90,7 @@ export class Motor {
     const o = this.crus.get(k);
     if (!o || !this.ctx) return null;
     const n = this.ctx.createBuffer(1, o.length, TAXA);
-    n.copyToChannel(o as Float32Array<ArrayBuffer>, 0);
+    n.copyToChannel(esticar(o) as Float32Array<ArrayBuffer>, 0);
     this.prontos.set(k, n);
     this.crus.delete(k);
     return n;

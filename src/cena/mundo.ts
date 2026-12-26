@@ -8,9 +8,10 @@ import { Urso, type AnimUrso } from '../bonecos/urso/modelo';
 import type { Boneco } from '../bonecos/boneco';
 import { TAU } from '../nucleo/matematica';
 import { planejarFala, type Fala } from '../som/fala';
-import type { Motor } from '../som/motor';
+import type { Motor, Toque } from '../som/motor';
 import { partitura, type Evento } from '../som/partituras';
 import { receita, type Dono, type NomeSom } from '../som/receitas';
+import { CenaAdivinha } from './cenas/adivinha';
 import { CenaBolinhas } from './cenas/bolinhas';
 import { CenaCaixa } from './cenas/caixa';
 import { CenaConsertos } from './cenas/consertos';
@@ -27,13 +28,13 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao';
+export type Tela = 'bolinhas' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
 /** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
 export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda';
-export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro';
+export type Anim = AnimBolinhas | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { bolinhas: CenaBolinhas, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
 
 export class Mundo {
   readonly palco: Palco;
@@ -181,9 +182,10 @@ export class Mundo {
     return b?.raiz.visible ? b : null;
   }
   /** Toca um som; se for fala, a boca do dono acompanha. */
-  dizer(nome: NomeSom, { vol = 1, tom = 0, abafado = false }: Partial<Evento> = {}, quando = 0): void {
-    const q = this.som?.tocar(nome, { vol, tom, abafado, quando }), { fala, dono } = receita(nome);
+  dizer(nome: NomeSom, { vol = 1, tom = 0, abafado = false, variacao }: Partial<Evento> & { variacao?: number } = {}, quando = 0): Toque | null {
+    const q = this.som?.tocar(nome, { vol, tom, abafado, quando, variacao }) ?? null, { fala, dono } = receita(nome);
     if (q && fala) this.dono(dono)?.falar(planejarFala(fala, q.variacao), quando, 2 ** (tom / 12));
+    return q;
   }
 
   // ---------- quadro a quadro ----------

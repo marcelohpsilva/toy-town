@@ -1,5 +1,6 @@
 // Painéis do topo: volumes e desempenho.
 import { useEffect, useState } from 'react';
+import { QUANTOS, type CenaMultidao } from '../cena/cenas/multidao';
 import type { Jogo } from '../jogo';
 import type { Preferencias } from '../nucleo/caderno';
 import { Motor } from '../som/motor';
@@ -39,6 +40,16 @@ function useMedida(jogo: Jogo) {
 export function Fps({ jogo, aberto, aoTocar }: { jogo: Jogo; aberto: boolean; aoTocar: () => void }) {
   const q = Math.round(useMedida(jogo).qps);
   return <button className="tecla pequena fps" aria-expanded={aberto} aria-label={`Desempenho: ${q} quadros por segundo`} onClick={aoTocar}><i data-nivel={q >= 50 ? 'bom' : q >= 28 ? 'medio' : 'ruim'} />{q || '…'} fps</button>;
+}
+/** O número grande da cena dos quarenta: só vale depois que o último boneco cai no gramado. */
+export function Placar({ jogo, aberto, aoTocar }: { jogo: Jogo; aberto: boolean; aoTocar: () => void }) {
+  const m = useMedida(jogo), c = jogo.mundo.cena('multidao') as CenaMultidao, vale = c.completa && jogo.mundo.palco.medidaValida, q = Math.round(m.qps), pior = Math.round(m.pior);
+  return (
+    <button className="tecla placar" aria-expanded={aberto} aria-label="Desempenho com quarenta bonecos" onClick={aoTocar} data-nivel={!vale ? undefined : q >= 50 ? 'bom' : q >= 30 ? 'medio' : 'ruim'}>
+      <b>{vale ? q : '…'}</b>
+      <span>quadros por segundo<small>{c.completa ? (vale ? `${QUANTOS} bonecos, pior momento ${pior}` : 'medindo') : `${c.quantos} de ${QUANTOS} bonecos`}</small></span>
+    </button>
+  );
 }
 export function PainelDeDesempenho({ jogo }: { jogo: Jogo }) {
   const m = useMedida(jogo), e = jogo.estado;

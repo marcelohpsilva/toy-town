@@ -7,8 +7,8 @@ const ANIMS = (Object.keys(DURACAO_PALHACO) as AnimPalhaco[]).filter((a) => a !=
 const camera = new THREE.Vector3(0.4, 0.7, 2.4), outro = new THREE.Vector3(-0.8, 1.4, 0);
 
 describe('palhaço de mola', () => {
-  it('mexe em todas as animações sem quebrar nenhuma peça', () => {
-    const p = new Palhaco(new THREE.Texture());
+  it.each([['completo', false], ['leve', true]])('mexe em todas as animações sem quebrar nenhuma peça (%s)', (_, leve) => {
+    const p = new Palhaco(new THREE.Texture(), leve);
     for (const anim of ANIMS) {
       p.reiniciar();
       for (let t = 0; t <= DURACAO_PALHACO[anim] * 2; t += 1 / 30) {

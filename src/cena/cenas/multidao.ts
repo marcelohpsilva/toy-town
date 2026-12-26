@@ -182,12 +182,13 @@ export class CenaMultidao extends Cena {
 
   // ---------- quadro a quadro ----------
   avancar(dt: number, t: number, anim: Anim): void {
-    const { palco, quintal: q } = this.m, livre = anim === 'parado';
+    const { palco, quintal: q } = this.m, livre = anim === 'parado', faltava = !this.completa;
     this.ondaT += dt;
     if (livre && this.gente.length < QUANTOS && t > chegada(this.gente.length, QUANTOS) - QUEDA - 0.05) { this.montar(); const g = this.gente[this.gente.length - 1]; g.chega = Math.max(g.chega, t + QUEDA); }
     if (livre && this.completa) this.conversar(dt);
     if (anim === 'coro' && this.perdido) this.seguirPerdido(dt, t);
     for (const g of this.gente) this.mover(g, dt, t, anim);
+    if (faltava) palco.zerarMedida();
     for (const k in this.turmas) this.turmas[k as Tipo]!.atualizar();
     palco.passo.x = palco.passo.z = 0;
     q.animar(dt, t, false);
