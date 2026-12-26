@@ -22,6 +22,7 @@ import { CenaAdivinha } from './cenas/adivinha';
 import { CenaSnow } from './cenas/snow';
 import { CenaCaixa } from './cenas/caixa';
 import { CenaCidade } from './cenas/cidade';
+import { CenaCasa } from './cenas/casa';
 import { CenaConsertos, fazerGesto } from './cenas/consertos';
 import type { Gesto } from './cenas/consertos/gesto';
 import type { Alvo, Cena } from './cenas/cena';
@@ -41,7 +42,7 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'cidade' | 'oficina' | 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
+export type Tela = 'cidade' | 'casa' | 'oficina' | 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
 /** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
 export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda' | 'limpar' | 'martelar' | 'pintar' | 'chave';
 export type Anim = AnimSnow | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
@@ -49,7 +50,7 @@ type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: n
 
 const DONO_NOVO: Partial<Record<Dono, TipoNovo>> = { Soldado: 'soldado', 'Mecânico': 'mecanico', Boneca: 'boneca', Carrinho: 'carrinho', Articulado: 'articulado', Massinha: 'massinha', Dinossauro: 'dinossauro' };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { cidade: CenaCidade, oficina: CenaOficina, snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { cidade: CenaCidade, casa: CenaCasa, oficina: CenaOficina, snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
 
 export class Mundo {
   readonly palco: Palco;
