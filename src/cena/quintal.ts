@@ -16,6 +16,7 @@ export class Quintal {
   /** A casa que a Snow rouba. */
   readonly vitima = casinha();
   private cidade = new THREE.Group();
+  private capim: { m: THREE.InstancedMesh; inteiro: Float32Array }[] = [];
   private nevoa = new THREE.Fog('#a9def5', 14, 42);
 
   constructor() {
@@ -28,7 +29,8 @@ export class Quintal {
     cena.add(sol, sol.target);
     this.focarSombra(0, 0, 6);
     const R = sorteio(5);
-    cena.add(this.gramado(), this.folhas(R), this.margaridas(R), this.cerca(), this.nuvens(), this.cidade);
+    this.capim = [this.folhas(R), this.margaridas(R)].map((m) => ({ m, inteiro: (m.instanceMatrix.array as Float32Array).slice() }));
+    cena.add(this.gramado(), ...this.capim.map((c) => c.m), this.cerca(), this.nuvens(), this.cidade);
     this.montarCidade(R);
     this.tufoSolto.visible = false;
     this.tufoSolto.frustumCulled = false;
@@ -146,6 +148,18 @@ export class Quintal {
       g.add(m);
     });
     return g;
+  }
+
+  /** Tira de cena as casinhas e os robozinhos de enfeite, quando o quintal vai receber uma cidade de verdade. */
+  esconderCidade(sim: boolean): void { this.cidade.visible = !sim; }
+  /** Abaixa o capim e as margaridas onde `dentro` disser. Com null, tudo cresce de volta. */
+  cortarGrama(dentro: ((x: number, z: number) => boolean) | null): void {
+    for (const { m, inteiro } of this.capim) {
+      const a = m.instanceMatrix.array as Float32Array;
+      a.set(inteiro);
+      if (dentro) for (let i = 0; i < a.length; i += 16) if (dentro(a[i + 12], a[i + 14])) a.fill(0, i, i + 12);
+      m.instanceMatrix.needsUpdate = true;
+    }
   }
 
   // casinhas: uma malha só, mas cada uma sabe quais pontos são seus, para balançar quando alguém toca

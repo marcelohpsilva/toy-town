@@ -3,8 +3,7 @@ import { TAU, janela, limitar, misturar, suave, trilha } from '../../nucleo/mate
 import { fazer, salto } from '../boneco';
 import { CABO, FOLHAS } from './aderecos';
 import { caixa, guarda, levado, solto } from './cenas';
-import { amassar, balanco, fumf, mao, olhar, ronco, roncos, type Quadro } from './gestos';
-import type { CtxUrso } from './modelo';
+import { amassar, balanco, fumf, mao, olhar, passada, ronco, roncos, type Quadro } from './gestos';
 import { CARAS_URSO as CARA } from './rosto';
 import { ABRACO, BOCEJO, COCHILO, PENA, QUEIXA, RONCO, SONAMBULO, TONTO_URSO, VARRE, type AnimUrso } from './tempos';
 
@@ -83,12 +82,6 @@ const bocejo: Quadro = (x) => {
 };
 
 // ---------- andando: sonâmbulo ----------
-function passada({ p }: CtxUrso, n: number, u: number, S: number, k = 1, alto = 0.13): void {
-  const e = suave(u), par = n % 2 === 0, lado = par ? 1 : -1, ar = Math.sin(Math.PI * u), vai = S * (e - 0.5) * k, fica = S * (0.5 - e) * k;
-  p.p1x += par ? fica : vai; p.p2x += par ? vai : fica;
-  if (par) { p.p2y += alto * ar * k; p.p2r += 0.35 * ar * k; } else { p.p1y += alto * ar * k; p.p1r += 0.35 * ar * k; }
-  p.rola -= lado * 0.13 * ar * k; p.cz += lado * 0.05 * ar * k; p.cabT += lado * 0.13 * ar * k; p.cy -= 0.02 * (1 - ar) * k;
-}
 const andando: Quadro = (x) => {
   const { p, m, c, b } = x, R = SONAMBULO, P = b.passeio, q = (c - R.sai) / R.D, n = Math.max(0, Math.floor(q)), u = limitar(q - n, 0, 1), chao = c >= R.chao;
   fazer(p, CARA.dormindo); p.riso = 0.8;

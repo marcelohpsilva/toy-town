@@ -7,6 +7,10 @@ export interface Enquadro {
   x: number; y: number; z: number; meiaLargura: number; meiaAltura: number;
   /** Altura e lado de onde a câmera olha, em radianos. */
   elevacao: number; lado?: number;
+  /** Quanto o dedo pode girar para cada lado, em radianos. Sem isto, a câmera dá a volta inteira. */
+  folga?: number;
+  /** Com a câmera perto, um dedo passeia pela cena, até esta distância do centro, em vez de girar. */
+  passeia?: { x: number; z: number };
 }
 
 export interface Medida { qps: number; pior: number; ms: number; triangulos: number; chamadas: number; nitidez: number }
@@ -81,11 +85,13 @@ export class Palco {
       if (this.dedos.size === 1) {
         this.andou += Math.abs(dx) + Math.abs(dy);
         if (this.andou < 6) return;
+        if (this.enquadro.passeia && this.zoom < 0.97) { this.passear(dx, dy); return; }
         this.lado -= dx * 0.009; this.alto += dy * 0.006; this.vLado = -dx * 0.009; this.aoGirar(dx * 0.009);
       } else if (this.dedos.size === 2) {
         const m = meio();
-        if (this.pinca > 0) this.zoom = limitar(this.zoom * (this.pinca / m), 0.5, 1.7);
+        if (this.pinca > 0) this.zoom = limitar(this.zoom * (this.pinca / m), 0.5, this.enquadro.folga ? 1.15 : 1.7);
         this.pinca = m;
+        if (this.enquadro.passeia) this.passear(dx / 2, dy / 2);
       }
     });
     const solta = (e: PointerEvent) => {
@@ -95,11 +101,20 @@ export class Palco {
     };
     cv.addEventListener('pointerup', solta);
     cv.addEventListener('pointercancel', solta);
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = limitar(this.zoom * Math.exp(e.deltaY * 0.001), 0.5, 1.7); }, { passive: false });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = limitar(this.zoom * Math.exp(e.deltaY * 0.001), 0.5, this.enquadro.folga ? 1.15 : 1.7); }, { passive: false });
   }
+
+  /** Arrasta a cena com o dedo: o ponto que ele tocou fica embaixo dele. */
+  private passear(dx: number, dy: number): void {
+    const u = (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.atual.d) / this.H, az = this.lado + (this.enquadro.lado ?? 0), c = Math.cos(az), s = Math.sin(az), fundo = (dy * u) / Math.max(0.35, Math.sin(this.atual.el + this.alto));
+    this.desvio.x -= c * dx * u + s * fundo; this.desvio.z -= -s * dx * u + c * fundo;
+  }
+  /** Quanto o dedo já arrastou a cena para fora do centro. */
+  private desvio = { x: 0, z: 0 };
 
   enquadrar(e: Enquadro, voltar = true): void {
     this.enquadro = e;
+    if (voltar || !e.passeia) this.desvio.x = this.desvio.z = 0;
     if (voltar) { this.lado = Math.atan2(Math.sin(this.lado), Math.cos(this.lado)); this.voltando = true; this.zoom = 1; }
   }
   get enquadroAtual(): Enquadro { return this.enquadro; }
@@ -122,10 +137,17 @@ export class Palco {
       if (this.girar) this.lado += dt * 0.5;
     }
     this.alto = limitar(this.alto, 0.03 - e.elevacao, 1.15 - e.elevacao);
+    // câmera com cerca: passa um pouco do limite enquanto o dedo puxa e volta quando ele solta
+    let lado = this.lado;
+    if (e.folga && Math.abs(lado) > e.folga) {
+      const s = Math.sign(lado), sobra = Math.abs(lado) - e.folga;
+      if (!this.dedos.size) { this.vLado = 0; this.lado = lado = s * (e.folga + sobra * (1 - aproximar(9, dt))); } else lado = s * (e.folga + 0.2 * (1 - Math.exp(-sobra / 0.35)));
+    }
+    if (e.passeia) { const k = limitar((1 - this.zoom) / 0.5, 0, 1); this.desvio.x = limitar(this.desvio.x, -e.passeia.x * k, e.passeia.x * k); this.desvio.z = limitar(this.desvio.z, -e.passeia.z * k, e.passeia.z * k); }
     const tv = Math.tan((this.camera.fov * Math.PI) / 360), th = tv * this.camera.aspect;
     const d = Math.max(e.meiaLargura / th, e.meiaAltura / (tv * util)) * this.zoom, a = this.atual, k = dt ? aproximar(7, dt) : 1;
-    a.x = misturar(a.x, e.x + this.passo.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, e.z + this.passo.z, k); a.d = misturar(a.d, d, k); a.el = misturar(a.el, e.elevacao, k);
-    const el = a.el + this.alto, az = this.lado + (e.lado ?? 0);
+    a.x = misturar(a.x, e.x + this.passo.x + this.desvio.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, e.z + this.passo.z + this.desvio.z, k); a.d = misturar(a.d, d, k); a.el = misturar(a.el, e.elevacao, k);
+    const el = a.el + this.alto, az = lado + (e.lado ?? 0);
     this.distancia = a.d;
     this.tremor *= Math.exp(-dt * 6);
     const tr = this.tremor * a.d * 0.012, tt = performance.now();

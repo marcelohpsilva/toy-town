@@ -29,6 +29,13 @@ export function roncos(x: CtxUrso, quando: readonly number[], k = 1): boolean {
   for (const q of quando) { const u = (x.c - q) / RONCO; if (u >= 0 && u < 1) { ronco(x, u, k); sim = true; } }
   return sim;
 }
+/** Um passo de urso: `n` conta os passos, `u` vai de 0 a 1 dentro dele. O corpo inteiro cai de um pé para o outro. */
+export function passada({ p }: CtxUrso, n: number, u: number, S: number, k = 1, alto = 0.13): void {
+  const e = suave(u), par = n % 2 === 0, lado = par ? 1 : -1, ar = Math.sin(Math.PI * u), vai = S * (e - 0.5) * k, fica = S * (0.5 - e) * k;
+  p.p1x += par ? fica : vai; p.p2x += par ? vai : fica;
+  if (par) { p.p2y += alto * ar * k; p.p2r += 0.35 * ar * k; } else { p.p1y += alto * ar * k; p.p1r += 0.35 * ar * k; }
+  p.rola -= lado * 0.13 * ar * k; p.cz += lado * 0.05 * ar * k; p.cabT += lado * 0.13 * ar * k; p.cy -= 0.02 * (1 - ar) * k;
+}
 /** Queda de pano: bate, amassa e assenta sem quicar. */
 export function amassar({ p }: CtxUrso, v: number, forca = 1): void { if (v > 0) p.amassa *= 1 - 0.24 * forca * Math.exp(-v * 7) * Math.cos(v * 17); }
 /** Poeira e um tufo de algodão por alguma costura. */
