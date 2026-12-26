@@ -1,11 +1,14 @@
 import { DURACAO_PALHACO, type AnimPalhaco } from '../../bonecos/palhaco/modelo';
+import { BRONCA } from '../../bonecos/palhaco/tempos';
 import type { Anim } from '../mundo';
+import type { Motivo } from '../paciencia';
 import type { Enquadro } from '../palco';
 import { Cena } from './cena';
 
 const ENQUADRO: Partial<Record<Anim, Partial<Enquadro>>> = {
   andando: { x: -0.04, y: 0.42, meiaLargura: 0.64, elevacao: 0.24 },
   piada: { y: 0.56, meiaAltura: 0.66 },
+  tonto: { y: 0.53, meiaLargura: 0.54 },
   reclamando: { y: 0.52, meiaAltura: 0.62 },
 };
 
@@ -21,11 +24,17 @@ export class CenaPalhaco extends Cena {
     if (trocou) p.reiniciar();
   }
   override sair(): void { this.m.palhaco.raiz.visible = false; }
+  private bravo = false;
+  /** Alterna: ou vai até o vidro dar bronca, ou fecha a caixa para o público. */
+  override queixa(motivo: Motivo): Anim | null { if (motivo === 'giro') return 'tonto'; if (motivo === 'abandono') return 'reclamando'; this.bravo = !this.bravo; return this.bravo || motivo === 'volta' ? 'bronca' : 'placa'; }
   duracao(anim: Anim): number { return DURACAO_PALHACO[anim as AnimPalhaco] ?? DURACAO_PALHACO.parado; }
   avancar(dt: number, t: number, anim: Anim): void {
     const { palhaco: p, quintal: q, palco } = this.m, segue = anim === 'andando' ? 0.75 : 0;
     palco.passo.x = p.raiz.position.x * segue; palco.passo.z = p.raiz.position.z * segue * 0.6;
     p.atualizar(dt, { anim: anim as AnimPalhaco, t, camera: palco.camera.position });
+    if (anim === 'bronca' && t >= BRONCA.vidro && t - dt < BRONCA.vidro) { this.m.vidro.por('toc', 0, 0.02); palco.tremer(1.4); }
+    if (anim === 'bronca') for (const k of BRONCA.toques) if (t >= k && t - dt < k) { this.m.vidro.por('toc', 0.42, -0.4, 5, { tamanho: 0.5 }); palco.tremer(0.25); }
+    if (anim === 'bronca' && t >= BRONCA.solta && t - dt < BRONCA.solta) this.m.vidro.por('nariz', 0, 0, 5, { tamanho: 0.75 });
     q.animar(dt, t, false);
   }
 }

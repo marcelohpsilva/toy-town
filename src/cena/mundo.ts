@@ -75,6 +75,7 @@ export class Mundo {
     this.bolinhas = new Bolinhas(malhas);
     this.vidro = new Vidro(palco.camera);
     this.vidro.aoSair = (tipo, arrancado) => { if (tipo === 'bilhete') this.dizer(arrancado ? 'rasga' : 'papelCai'); else if (arrancado) this.dizer('esfrega'); };
+    this.palhaco.pontoDoVidro = (x, y, longe, em) => this.vidro.noMundo(x, y, longe, em);
     this.palhaco.raiz.userData.quem = 'palhaco';
     this.bolinhas.raiz.userData.quem = 'bolinhas';
     this.palhaco.raiz.visible = this.bolinhas.raiz.visible = quintal.vitima.visible = false;

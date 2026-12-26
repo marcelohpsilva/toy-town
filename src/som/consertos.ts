@@ -2,6 +2,7 @@
 import { suave, TAU } from '../nucleo/matematica';
 import { acabar, bater, chiado, estalo, filtrar, juntar, oscilar, silencio, somar, type Onda } from './dsp';
 import { apito, mola, placa, semitons, sorte, varia } from './efeitos';
+import { corda } from './musica';
 import { lata } from './robo';
 
 /** Peça que entra no lugar: um clique de cada lado da trava e a lata respondendo. */
@@ -19,11 +20,16 @@ export const salta = (s: number): Onda => {
     [lata(R, { f: 760 * k, t60: 0.08, treme: 0, n: 8 }), 0.004, 0.4],
   ));
 };
-/** Um oitavo de volta de um parafuso apertando na madeira: guincho curto que gruda e solta. */
+/** Um oitavo de volta de um parafuso apertando: a rosca gruda e solta muitas vezes, com um guincho fino por cima. */
 export const rosca = (s: number): Onda => {
-  const R = sorte(s, 142), d = 0.105 * varia(R, 0.12), f0 = 690 * varia(R, 0.05), treme = 38 * varia(R, 0.2);
-  const g = apito(d, (t) => f0 * (1 + 0.28 * suave(t / d) + 0.025 * Math.sin(TAU * treme * t)), (t) => suave(t / 0.008) * (1 - suave((t - d + 0.03) / 0.03)) * (0.72 + 0.28 * Math.sign(Math.sin(TAU * treme * t))), s, { largura: 0.22, ar: 0.1, corpo: [900, 2100, 3600], raspa: 0.35 });
-  return acabar(juntar([g, 0, 0.8], [estalo(0.0016, 1900 * varia(R, 0.15), 1, s + 7, 0.9)], [placa(R, { de: 420, ate: 2400, n: 7, t60: 0.035 }), 0.001, 0.35]));
+  const R = sorte(s, 142), d = 0.125 * varia(R, 0.14), k = varia(R, 0.06), y = silencio(d + 0.03), treme = 55 * varia(R, 0.2);
+  let f = 205 * varia(R, 0.12);
+  for (let t = 0.003; t < d; t += varia(R, 0.1) / f) {
+    const u = t / d; f *= 1.034;
+    somar(y, bater([[1480 * k * (1 + 0.5 * u), 0.9, 0.007], [2700 * k * (1 + 0.4 * u), 0.8, 0.005], [4300 * k, 0.4, 0.003]]), t, suave((u + 0.1) / 0.25) * (1 - 0.45 * u));
+  }
+  const guincho = apito(d, (t) => 1420 * k * (1 + 0.35 * suave(t / d) + 0.03 * Math.sin(TAU * treme * t)), (t) => suave(t / 0.006) * (1 - suave((t - d + 0.03) / 0.03)) * (0.6 + 0.4 * Math.sin(TAU * treme * t)), s, { largura: 0.2, ar: 0.16, corpo: [1500, 2900, 4300], raspa: 0.5 });
+  return acabar(juntar([y, 0, 0.8], [guincho, 0.004, 0.22], [estalo(0.0016, 1700 * k, 1, s + 7, 0.8)], [placa(R, { de: 420, ate: 2400, n: 7, t60: 0.035 }), 0.001, 0.4]));
 };
 /** Deu o aperto certo: um tranco e um sininho. */
 export const apertou = (s: number): Onda => {
@@ -42,13 +48,17 @@ export const linha = (s: number): Onda => {
   for (let t = 0.004; t < d; t += 1 / (190 + 420 * (t / d))) somar(grao, estalo(0.0009, k * (1600 + 2800 * (t / d)), 1.4, 1 + Math.floor(R() * 9999), 0.32), t);
   return acabar(juntar([ruido, 0, 0.8], [grao]));
 };
-const plic = (R: () => number, f: number): Onda => juntar([bater([[f, 0.8, 0.12], [f * 2.02, 0.35, 0.07], [f * 3.05, 0.2, 0.04]])], [estalo(0.0009, f * 3, 1, 1 + Math.floor(R() * 9999), 0.5)]);
+/** Linha esticada que alguém puxa: o tom escorrega para baixo como elástico, com um estalinho no começo. */
+const plic = (R: () => number, f: number, d = 0.2): Onda => juntar(
+  [oscilar(d, (t) => f * (1 + 0.55 * Math.exp(-t / 0.016)), (t) => suave(t / 0.0015) * Math.exp(-t / (d * 0.26)), 'triangulo'), 0, 0.9],
+  [corda(f * 2, d * 0.7, 1 + Math.floor(R() * 9999)), 0.001, 0.35], [estalo(0.0011, 2900, 1.1, 1 + Math.floor(R() * 9999), 0.5)],
+);
 /** Nó bem dado: a linha esticada responde como corda. */
-export const no = (s: number): Onda => { const R = sorte(s, 146), k = varia(R, 0.05); return acabar(juntar([plic(R, 784 * k), 0, 0.8], [plic(R, 1175 * k), 0.09, 1])); };
+export const no = (s: number): Onda => { const R = sorte(s, 146), k = varia(R, 0.05); return acabar(juntar([plic(R, 392 * k), 0, 0.8], [plic(R, 587 * k, 0.32), 0.1, 1])); };
 /** Pontos arrebentando, um atrás do outro. */
 export const descostura = (s: number): Onda => {
   const R = sorte(s, 147), y = silencio(0.75);
-  for (let i = 0, t = 0; i < 7; i++, t += 0.085 * 0.88 ** i * varia(R, 0.2)) somar(y, plic(R, 880 * semitons(-2 * i) * varia(R, 0.04)), t, 0.9);
+  for (let i = 0, t = 0; i < 7; i++, t += 0.085 * 0.88 ** i * varia(R, 0.2)) somar(y, juntar([plic(R, 620 * semitons(-2.5 * i) * varia(R, 0.05), 0.13)], [filtrar(chiado(0.05, (u) => Math.exp(-u / 0.011), s * 9 + i), 'faixa', 2400 * varia(R, 0.2), 0.9), 0, 0.9]), t, 0.9);
   return acabar(y);
 };
 /** Consertou: fanfarra de três notas num xilofone de brinquedo, com uma cornetinha por cima. */

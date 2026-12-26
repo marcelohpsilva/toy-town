@@ -12,7 +12,7 @@ export const hertz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 export const CAIXINHA = [79, 76, 72, 76, 79, 81, 79, 76, 77, 74, 71, 74, 79, 74, 71];
 
 /** Corda dedilhada: um estalo girando num anel que perde agudos. */
-function corda(f: number, dur: number, semente: number): Onda {
+export function corda(f: number, dur: number, semente: number): Onda {
   const y = silencio(dur), L = TAXA / f - 0.5, N = Math.floor(L), fr = L - N, anel = new Float32Array(N + 2), R = sorteio(semente);
   for (let i = 0; i < N; i++) anel[i] = (R() * 2 - 1) * 0.8;
   const queda = Math.pow(0.001, 1 / (f * dur * 0.9));

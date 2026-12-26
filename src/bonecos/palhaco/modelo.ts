@@ -8,6 +8,7 @@ import type { Fala } from '../../som/fala';
 import { bocaDaFala } from '../../som/fala';
 import { ANIMACOES, DURACAO_PALHACO, type AnimPalhaco } from './animacoes';
 import { ALTURA, cabelo, caixa, gola, manivela, mao, roupa, sapato, tampa, type Mao } from './partes';
+import { aviso } from './placa';
 import { NEUTRO, Rosto, chapeu, type Expressao } from './rosto';
 
 export { DURACAO_PALHACO, type AnimPalhaco };
@@ -44,6 +45,8 @@ export interface Pose extends Expressao {
   vib: number;
   /** 1 = alguém segura a mola, e ela para de balançar. */
   freio: number;
+  /** 1 = rosto de frente para a câmera, aconteça o que acontecer com a mola. */
+  vidro: number;
 }
 
 const POSE: Pose = {
@@ -51,7 +54,7 @@ const POSE: Pose = {
   bx: 0, by: 0, bz: 0, bGira: 0, bRola: 0, bInclina: 0, bAperta: 1, tampa: 1, manivela: 0,
   s1x: 0, s1y: 0, s1r: 0, s2x: 0, s2y: 0, s2r: 0,
   alt: REPOUSO, lx: 0, lz: 0, gira: 0, inclina: 0, rola: 0, cabP: 0, cabY: 0, cabT: 0, cabX: 0, cabAperta: 1,
-  chY: 0, chT: 0, chS: 1, vib: 0, freio: 0,
+  chY: 0, chT: 0, chS: 1, vib: 0, freio: 0, vidro: 0,
 };
 const semSuavizar = new Set<keyof Pose>(['alt', 'lx', 'lz', 'tampa', 'manivela', 'vib', 'freio', 'chY', 'by']);
 
@@ -72,7 +75,7 @@ export interface Contexto {
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), cima = new THREE.Vector3(0, 1, 0);
 // pontas da mola: ficam reservadas durante todo o quadro
 const topo = new THREE.Vector3(), base = new THREE.Vector3(), eixo = new THREE.Vector3();
-const q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(), olha = new THREE.Matrix4();
 
 export class Palhaco {
   readonly raiz = grupo();
@@ -93,6 +96,8 @@ export class Palhaco {
   private maos: Mao[];
   private bracos: { t: Tubo; m: THREE.Mesh }[] = [];
   readonly bolinhas: THREE.Mesh[] = [];
+  /** Placa de aberto e fechado, pendurada na frente da caixa. */
+  readonly aviso = aviso();
 
   /** Tamanho do boneco no mundo. */
   escala = 0.33;
@@ -111,6 +116,7 @@ export class Palhaco {
   private bal = new THREE.Vector2(); private balV = new THREE.Vector2();
   private florA = new THREE.Vector2(); private florV = new THREE.Vector2();
   private inversa = new THREE.Matrix4();
+  private camera: THREE.Vector3 | null = null;
   private relogio = 0; private novo = true; private ultima = ''; private cAnt = 0;
   private fala: { f: Fala; t0: number; vel: number } | null = null;
   private cutucao = 9; private cutucouOnde = '';
@@ -124,7 +130,7 @@ export class Palhaco {
     this.tampaG.add(tampa(brilho));
     this.man = manivela(brilho);
     this.man.grupo.position.set(0.02, 0.5, 0.492);
-    this.caixa.add(this.man.grupo);
+    this.caixa.add(this.man.grupo, this.aviso);
     raiz.add(this.caixa);
 
     for (const s of [1, -1]) {
@@ -181,6 +187,16 @@ export class Palhaco {
   /** Alguém segura o nariz dele neste ponto da cena; a mola estica até lá. Com null, solta. */
   prender(ponto: THREE.Vector3 | null): void { if (ponto) (this.preso ??= new THREE.Vector3()).copy(ponto); else this.preso = null; }
   private preso: THREE.Vector3 | null = null;
+  /** A cena diz onde fica, no quintal, um lugar do vidro da tela. */
+  pontoDoVidro: (x: number, y: number, longe: number, em: THREE.Vector3) => THREE.Vector3 = (_x, _y, _l, em) => em;
+  private encosta = new THREE.Vector3(); private partida = new THREE.Vector3(); private indo = false;
+  /** Leva o nariz até um lugar do vidro. `k` vai de 0, onde ele estava, a 1, encostado; a mola solta sozinha quando ninguém chama. */
+  encostar(x: number, y: number, longe: number, k: number): void {
+    if (!this.indo && !this.pontaDoNariz(this.partida)) this.raiz.getWorldPosition(this.partida);
+    this.indo = true; this.encostou = true;
+    this.prender(this.encosta.lerpVectors(this.partida, this.pontoDoVidro(x, y, longe, this.encosta), k));
+  }
+  private encostou = false;
   /** Resposta ao toque em uma parte do corpo. */
   cutucar(parte: string): void {
     this.cutucao = 0;
@@ -189,7 +205,7 @@ export class Palhaco {
     this.empurrar(-f, parte === 'chapeu' || parte === 'cabeca' ? -5 : 2.5, (Math.random() - 0.5) * f);
   }
   /** Recomeça sem carregar o balanço da cena anterior. */
-  reiniciar(): void { this.novo = true; this.fala = null; this.preso = null; }
+  reiniciar(): void { this.novo = true; this.fala = null; this.preso = null; this.indo = false; }
   get escondido(): boolean { return !this.corpo.visible; }
   /** Onde está o nariz no mundo. Falso se ele estiver escondido ou sem nariz. */
   pontaDoNariz(em: THREE.Vector3): boolean {
@@ -207,6 +223,7 @@ export class Palhaco {
     const p: Pose = { ...POSE }, m: [PoseMao, PoseMao] = [maoNaBorda(1), maoNaBorda(-1)];
     this.passeio.x = this.passeio.z = this.passeio.giro = 0;
     for (const b of this.bolinhas) b.visible = false;
+    this.aviso.visible = false; this.encostou = false;
 
     this.raiz.scale.setScalar(this.escala);
     this.raiz.updateMatrixWorld();
@@ -221,6 +238,8 @@ export class Palhaco {
     ANIMACOES[anim](ctx);
     ajuste?.(ctx);
     this.cAnt = c;
+    if (this.indo && !this.encostou) { this.indo = false; this.preso = null; }
+    this.camera = camera;
 
     // piscada
     const pisca = (t + 0.7) % 3.4;
@@ -313,6 +332,13 @@ export class Palhaco {
     cabeca.position.set(s.cabX - 0.15 * abaixo, 0.27 * pano + 0.36, 0);
     cabeca.rotation.set(s.cabT - this.bal.y * 0.62, -s.cabY, s.cabP + this.bal.x * 0.62, 'YZX');
     cabeca.scale.set(1 / Math.sqrt(s.cabAperta), s.cabAperta, 1 / Math.sqrt(s.cabAperta));
+    if (s.vidro > 0.01 && this.camera) {
+      // rosto de frente para a tela, em pé, qualquer que seja a curva da mola
+      raiz.updateMatrixWorld(); corpo.updateMatrixWorld();
+      const para = v1.copy(this.camera).sub(v2.copy(cabeca.position).applyMatrix4(corpo.matrixWorld)).normalize(), lado = v2.crossVectors(para, cima).normalize(), alto = v3.crossVectors(lado, para);
+      q1.setFromRotationMatrix(olha.makeBasis(para, alto, lado)).multiply(q2.setFromEuler(e1.set(s.cabT, -s.cabY * (1 - s.vidro), 0, 'YZX')));
+      cabeca.quaternion.slerp(q1.premultiply(corpo.getWorldQuaternion(q2).invert()), s.vidro);
+    }
     this.cabelos.forEach((k, i) => {
       const lado = i ? -1 : 1;
       k.position.set(misturar(-0.075, -0.02, dentro), 0.05 + limitar(-this.vn.y * 0.006, -0.05, 0.05), lado * misturar(0.375, 0.235, dentro));

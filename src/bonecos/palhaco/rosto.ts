@@ -94,10 +94,12 @@ export interface Expressao {
   lingua: number;
   /** Tamanho do nariz: 1 é o normal, 0 é quando alguém levou embora. */
   nariz: number;
+  /** Nariz achatado contra o vidro: 0 redondo, 1 panqueca. */
+  narizP: number;
 }
 
 export const NEUTRO: Expressao = {
-  olhoX: 0, olhoY: 0, vesgo: 0, palpE: 0.92, palpD: 0.92, aperta: 0, pupila: 1, sobE: 0, sobD: 0, raiva: 0, boca: 0.08, riso: 0.65, larga: 1, torta: 0, lingua: 0, nariz: 1,
+  olhoX: 0, olhoY: 0, vesgo: 0, palpE: 0.92, palpD: 0.92, aperta: 0, pupila: 1, sobE: 0, sobD: 0, raiva: 0, boca: 0.08, riso: 0.65, larga: 1, torta: 0, lingua: 0, nariz: 1, narizP: 0,
 };
 
 /** Expressões prontas. Cada uma muda só o que precisa. */
@@ -238,7 +240,7 @@ export class Rosto {
 
   atualizar(e: Expressao): void {
     this.nariz.visible = e.nariz > 0.02;
-    this.nariz.scale.setScalar(Math.max(0.02, e.nariz));
+    { const n = Math.max(0.02, e.nariz), a = 1 + 0.55 * e.narizP; this.nariz.scale.set(n * (1 - 0.68 * e.narizP), n * a, n * a); }
     this.toco.visible = e.nariz < 0.6;
     for (const o of this.olhos) {
       const abre = o.s > 0 ? e.palpE : e.palpD, sb = this.sobr[o.s > 0 ? 0 : 1], alt = o.s > 0 ? e.sobE : e.sobD;

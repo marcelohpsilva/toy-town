@@ -2,35 +2,16 @@
 import { TAU, janela, limitar, misturar, suave, trilha } from '../../nucleo/matematica';
 import { CARAS, fazerCara } from './rosto';
 import { ENCONTRO as E } from '../../cena/encontro';
-import type { Contexto, PoseMao } from './modelo';
+import { aberto, cruzar, encarar, levar, mao } from './gestos';
+import type { Contexto } from './modelo';
+import { bronca, placa, tonto } from './queixas';
+import { BRONCA, PLACA, TONTO_PALHACO } from './tempos';
 
-export type AnimPalhaco = 'parado' | 'andando' | 'trabalhando' | 'reclamando' | 'piada' | 'encontro' | 'guardado' | 'surpresa' | 'solto';
+export type AnimPalhaco = 'parado' | 'andando' | 'trabalhando' | 'reclamando' | 'piada' | 'encontro' | 'guardado' | 'surpresa' | 'solto' | 'bronca' | 'placa' | 'tonto';
 
-export const DURACAO_PALHACO: Record<AnimPalhaco, number> = { parado: 11, andando: 7.6, trabalhando: 11.6, reclamando: 12, piada: 15.5, encontro: E.fim, guardado: 7, surpresa: 3.2, solto: 1e9 };
+export const DURACAO_PALHACO: Record<AnimPalhaco, number> = { parado: 11, andando: 7.6, trabalhando: 11.6, reclamando: 12, piada: 15.5, encontro: E.fim, guardado: 7, surpresa: 3.2, solto: 1e9, bronca: BRONCA.fim, placa: PLACA.fim, tonto: TONTO_PALHACO.fim };
 
 const ALTURA_CAIXA = 0.92, REPOUSO = 1.3;
-
-const mao = (o: Partial<PoseMao>): PoseMao => ({ esp: 'corpo', x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, dobra: 0.1, aponta: 0, abre: 0.4, polegar: 0.1, ...o });
-/** Passa de uma pose de mão para outra. Se os espaços forem diferentes, troca no meio; a mão desliza sozinha. */
-function levar(a: PoseMao, b: PoseMao, k: number): PoseMao {
-  if (k <= 0) return a;
-  if (k >= 1) return b;
-  if (a.esp !== b.esp) return k < 0.5 ? a : b;
-  const r = { ...b };
-  for (const n of ['x', 'y', 'z', 'rx', 'ry', 'rz', 'dobra', 'aponta', 'abre', 'polegar'] as const) r[n] = misturar(a[n], b[n], k);
-  return r;
-}
-
-/** Olha para a câmera, dividindo entre cabeça e pupilas. */
-function encarar(x: Contexto, k = 1): void {
-  x.p.cabY = misturar(x.p.cabY, x.olhoY * 0.62, k);
-  x.p.cabP = misturar(x.p.cabP, x.olhoP * 0.5, k);
-  x.p.olhoX = misturar(x.p.olhoX, limitar(x.olhoY * 0.7, -1, 1), k);
-  x.p.olhoY = misturar(x.p.olhoY, limitar(x.olhoP * 0.7, -1, 1), k);
-}
-
-/** Braços abertos ao lado do corpo, palmas para a câmera. */
-const aberto = (s: number, alto = 0.25, largo = 0.78): PoseMao => mao({ x: 0.16, y: alto, z: s * largo, rx: s * 1.05, rz: -0.1, abre: 0.9, dobra: 0.02, polegar: 0 });
 
 // ---------- 1. parado ----------
 // Balança, cantarola e bate o pé. Numa volta a mola vai cedendo sem ele perceber, até só sobrarem os olhos.
@@ -272,11 +253,6 @@ function reclamando(x: Contexto): void {
     if (tomba > 0.5) p.olhoY = 0.4;
   }
 }
-function cruzar(m: PoseMao[], k: number): void {
-  m[0] = levar(m[0], mao({ x: 0.36, y: 0.13, z: -0.17, rx: -1.5, rz: -0.25, dobra: 0.7, polegar: 0.7 }), k);
-  m[1] = levar(m[1], mao({ x: 0.42, y: 0.05, z: 0.17, rx: 1.5, rz: -0.25, dobra: 0.7, polegar: 0.7 }), k);
-}
-
 // ---------- 5. a piada só dele ----------
 // Dá corda em si mesmo, a música chega na hora do susto e... nada. A mola dispara na hora errada.
 export const CORDA = [1.35, 4.75], SEGUNDO = 5.35, ESPIA = 7.35, SAI = 8.75, BOING = 10.55, AGARRA = 12.0, SOLTA = 12.75, RECOLHE = 13.6;
@@ -447,4 +423,4 @@ function encontro(x: Contexto): void {
   }
 }
 
-export const ANIMACOES: Record<AnimPalhaco, (x: Contexto) => void> = { parado, andando, trabalhando, reclamando, piada, encontro, guardado, surpresa, solto: () => {} };
+export const ANIMACOES: Record<AnimPalhaco, (x: Contexto) => void> = { parado, andando, trabalhando, reclamando, piada, encontro, guardado, surpresa, solto: () => {}, bronca, placa, tonto };
