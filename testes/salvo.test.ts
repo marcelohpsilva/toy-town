@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cavar, construir, darCorda, passar, type Cidade } from '../src/regras/cidade';
 import { DIA, HORA } from '../src/regras/precos';
-import { VERSAO, apagar, comecar, emJogo, escreverBackup, juntarBackup, lerBackup, lerSalvo, naPrateleira, novoSalvo, trocar, type Salvo } from '../src/regras/salvo';
+import { VERSAO, apagar, comecar, emJogo, escreverBackup, juntarBackup, lerBackup, lerSalvo, naPrateleira, novoSalvo, trocar, unir, type Salvo } from '../src/regras/salvo';
 
 const T0 = 1_800_000_000_000, ler = (x: unknown): Salvo => { const r = lerSalvo(x); if (!r.ok) throw new Error(r.motivo); return r.salvo; };
 function comCidade(nome = 'Vila'): [Salvo, Cidade] { const s = novoSalvo(), c = comecar(s, nome, T0)!; for (let i = 0; i < 9; i++) cavar(c); c.bolinhas = 300; construir(c, 'caixa', 1, 'carretel'); c.maquina!.pronta = true; darCorda(c, 3); passar(c, T0 + HORA, true); return [s, c]; }
@@ -45,6 +45,22 @@ describe('prateleira', () => {
     expect(trocar(s, c.id, T0)).toBeNull(); expect(trocar(s, 'nada', T0)).toBeNull();
   });
   it('apagar só mexe na cidade pedida', () => { const [s, c] = comCidade(); comecar(s, 'Outra', T0 + 5); expect(apagar(s, 'nada')).toBe(false); expect(apagar(s, c.id)).toBe(true); expect(s.cidades.map((x) => x.nome)).toEqual(['Outra']); expect(emJogo(s)!.nome).toBe('Outra'); });
+});
+
+describe('dois lugares que se desencontraram', () => {
+  it('a cidade que só existe no mais velho vai para a prateleira', () => {
+    const [velho, c] = comCidade('Antiga'), novo = novoSalvo(); velho.album.animacoes.push('espirro'); comecar(novo, 'Nova', T0 + 9);
+    expect(unir(novo, velho)).toEqual([]); expect(emJogo(novo)!.nome).toBe('Nova'); expect(naPrateleira(novo).map((x) => x.id)).toEqual([c.id]); expect(novo.album.animacoes).toEqual(['espirro']);
+  });
+  it('cidade apagada de propósito não volta sozinha, só por um arquivo de cópia', () => {
+    const [s, c] = comCidade('Apagada'), velho = ler(JSON.stringify(s)); apagar(s, c.id);
+    expect(unir(s, velho)).toEqual([]); expect(s.cidades).toEqual([]); expect(ler(JSON.stringify(s)).apagadas).toEqual([c.id]);
+    expect(juntarBackup(s, velho, T0).entraram).toEqual(['Apagada']); expect(s.apagadas).toEqual([]);
+  });
+  it('mesma cidade nos dois: vale a do mais novo. A que não couber é devolvida', () => {
+    const [velho, c] = comCidade('Uma'), novo = ler(JSON.stringify(velho)); novo.cidades[0].bolinhas = 7; comecar(novo, 'B', T0 + 1); comecar(novo, 'C', T0 + 2);
+    c.id = 'outra'; expect(unir(novo, velho).map((x) => x.id)).toEqual(['outra']); expect(novo.cidades).toHaveLength(3); expect(novo.cidades[0].bolinhas).toBe(7);
+  });
 });
 
 describe('backup', () => {

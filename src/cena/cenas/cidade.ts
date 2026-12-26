@@ -98,12 +98,15 @@ export class CenaCidade extends Cena {
     this.m.palco.enquadrar(e, voltar);
   }
 
+  /** A próxima cidade que aparecer acabou de ganhar nome: um giz escreve na hora. */
+  aEscrever = false;
   // ---------- a cidade das regras aparece aqui ----------
   /** Confere casa por casa e brinquedo por brinquedo. `ja`: tudo no lugar de uma vez, sem cerimônia. */
   private refazer(ja: boolean): void {
     const c = this.cidade, m = this.m;
     this.quem = c?.id ?? '';
-    this.maquete.batizar(c?.nome ?? '');
+    if (c && this.aEscrever) { const dura = this.maquete.escrever(c.nome); for (let q = 0; q < dura; q += 0.62) m.dizer('giz', { vol: 0.9 }, q); m.dizer('achado', { tom: 2 }, dura + 0.1); this.ocioso = 0; } else this.maquete.batizar(c?.nome ?? '');
+    this.aEscrever = false;
     this.maquete.escreverPlaca(PREFEITURA[1].preco.toLocaleString('pt-BR'));
     LOTES.forEach((_, i) => {
       const casa = c?.areas.caixa?.[i] ?? null, v = this.casas[i];

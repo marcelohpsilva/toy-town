@@ -1,6 +1,6 @@
 // Guarda o progresso no aparelho e, quando o jogo roda dentro do Claude, também no banco da página.
 // Duas regras: nunca gravar por cima do que não deu para ler, e sempre manter a cópia anterior.
-import { lerSalvo, type Salvo } from '../regras/salvo';
+import { lerSalvo, unir, type Salvo } from '../regras/salvo';
 
 interface Registro { texto: string; quando: number; vez: number }
 interface Foto { exists: boolean; data(): Record<string, unknown> | undefined; metadata?: { fromCache?: boolean } }
@@ -44,8 +44,8 @@ export class Guarda {
       if (separar) { this.separou = true; await this.por(`ilegivel-${r.quando}`, { ...r, vez: 0 }).catch(() => {}); }
     };
     try {
-      this.banco = await prazo(abrirBanco(), 4000);
-      const [atual, anterior] = await Promise.all([this.ler('atual'), this.ler('anterior')]);
+      this.banco = await abrirComCalma();
+      const [atual, anterior] = await prazo(Promise.all([this.ler('atual'), this.ler('anterior')]), 9000);
       this.vez = atual?.vez ?? 0; this.onde = 'aparelho';
       await avaliar(atual, true);
       // a cópia anterior só vale quando a atual não serve
@@ -53,23 +53,24 @@ export class Guarda {
     } catch { this.banco = null; }
     // o que foi salvo às pressas, na hora de fechar
     try { const r = JSON.parse(localStorage.getItem(SOCORRO) ?? 'null') as Registro | null; await avaliar(r, false); if (!this.banco) { localStorage.setItem(SOCORRO + ':teste', '1'); localStorage.removeItem(SOCORRO + ':teste'); this.onde = 'aparelho'; } } catch { /* sem localStorage */ }
-    if (__ARTEFATO__) await this.abrirNuvem(avaliar);
     if (this.travada) return null;
     this.situacao = 'pronta';
-    return achados.sort((a, b) => b.quando - a.quando)[0]?.salvo ?? null;
+    const [novo, ...outros] = achados.sort((a, b) => b.quando - a.quando);
+    for (const o of outros) { const sobra = unir(novo.salvo, o.salvo); if (sobra.length) await this.por(`sobra-${o.quando}`, { texto: JSON.stringify(o.salvo), quando: o.quando, vez: 0 }).catch(() => {}); }
+    return novo?.salvo ?? null;
   }
   get travada(): boolean { return this.situacao === 'do futuro'; }
-  private async abrirNuvem(avaliar: (r: { texto: string; quando: number } | null, separar: boolean) => Promise<void>): Promise<void> {
+  /** Dentro do Claude, a página tem um banco só dela, que pode demorar. O jogo não espera: quando ele chega, devolve o que estava lá. */
+  async abrirNuvem(): Promise<Salvo | null> {
     try {
-      const b = (await prazo(Promise.resolve((window as ComClaude).claude?.use?.('db')), 8000)) as Banco | null | undefined;
-      if (!b) return;
-      const f = await prazo(b.doc(NUVEM).get(), 8000), d = f.exists ? f.data() : undefined;
-      if (d && typeof d.texto === 'string') await avaliar({ texto: d.texto, quando: Number(d.quando) || 0 }, false);
+      const b = (await prazo(Promise.resolve((window as ComClaude).claude?.use?.('db')), 90_000)) as Banco | null | undefined;
+      if (!b) return null;
+      const f = await prazo(b.doc(NUVEM).get(), 30_000), d = f.exists ? f.data() : undefined, l = d ? lerSalvo(d.texto) : null;
       // sem certeza do que está lá, não escreve por cima
-      if (!d && f.metadata?.fromCache) return;
-      if (d && !lerSalvo(d.texto).ok) return;
+      if ((!d && f.metadata?.fromCache) || (l && !l.ok) || this.travada) return null;
       this.nuvem = b; this.onde = 'nuvem';
-    } catch { /* sem banco: fica no aparelho */ }
+      return l?.ok ? l.salvo : null;
+    } catch { return null; }
   }
   private ler(chave: string): Promise<Registro | undefined> {
     return new Promise((ok, nao) => { const r = this.banco!.transaction(LOJA).objectStore(LOJA).get(chave) as IDBRequest<Registro | undefined>; r.onsuccess = () => ok(r.result); r.onerror = () => nao(r.error); });
@@ -119,6 +120,10 @@ export class Guarda {
   }
 }
 
+/** O aparelho pode estar ocupado, e o Safari às vezes se perde na primeira tentativa. */
+async function abrirComCalma(): Promise<IDBDatabase> {
+  for (let i = 0; ; i++) try { return await prazo(abrirBanco(), 5000 + 3000 * i); } catch (e) { if (i > 1) throw e; }
+}
 function abrirBanco(): Promise<IDBDatabase> {
   return new Promise((ok, nao) => {
     const r = indexedDB.open('toy-town', 1);

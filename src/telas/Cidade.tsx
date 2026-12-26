@@ -22,7 +22,7 @@ export function Contador({ jogo, c }: { jogo: Jogo; c: Cidade }) {
   }, [n]);
   return (
     <div className="contador" aria-label={`${numero(n)} bolinhas de gude, ${numero(renda)} por hora`}>
-      <i ref={ref}><Figura nome="gude" tam={34} /></i><b>{numero(n)}</b><small>{renda ? `+${numero(renda)} por hora` : 'aluguel: nada ainda'}</small>
+      <i ref={ref}><Figura nome="gude" tam={34} /></i><b>{numero(n)}</b><small>{renda ? `+${numero(renda)} por hora` : 'sem aluguel'}</small>
     </div>
   );
 }

@@ -6,9 +6,10 @@ import { novaCidade, type Boneco, type Casa, type Cidade, type Servico } from '.
 
 export const VERSAO = 1, CIDADES_AO_TODO = 3;
 export interface Album { moradores: string[]; animacoes: string[]; raros: string[]; vizinhos: string[]; facanhas: string[] }
-export interface Salvo { versao: number; quando: number; emJogo: string | null; cidades: Cidade[]; album: Album }
+/** `apagadas` lembra as cidades que o jogador apagou de propósito, para nenhuma cópia antiga trazer de volta sozinha. */
+export interface Salvo { versao: number; quando: number; emJogo: string | null; cidades: Cidade[]; apagadas: string[]; album: Album }
 
-export const novoSalvo = (): Salvo => ({ versao: VERSAO, quando: 0, emJogo: null, cidades: [], album: { moradores: [], animacoes: [], raros: [], vizinhos: [], facanhas: [] } });
+export const novoSalvo = (): Salvo => ({ versao: VERSAO, quando: 0, emJogo: null, cidades: [], apagadas: [], album: { moradores: [], animacoes: [], raros: [], vizinhos: [], facanhas: [] } });
 
 /** Cada mudança de formato ganha aqui um passo: da versão N para a N + 1. Nenhum passo antigo é apagado. */
 export const PASSOS: Record<number, (antigo: Record<string, unknown>) => Record<string, unknown>> = {};
@@ -27,7 +28,7 @@ export function lerSalvo(bruto: unknown): Leitura {
   // uma cidade estragada não pode sumir em silêncio
   if (cidades.some((c) => !c)) return { ok: false, motivo: 'ilegivel' };
   const boas = cidades as Cidade[], emJogo = typeof o.emJogo === 'string' && boas.some((c) => c.id === o.emJogo) ? o.emJogo : null, a = ehObjeto(o.album) ? o.album : {};
-  return { ok: true, atualizado, salvo: { versao: VERSAO, quando: numero(o.quando, 0), emJogo, cidades: boas, album: { moradores: textos(a.moradores), animacoes: textos(a.animacoes), raros: textos(a.raros), vizinhos: textos(a.vizinhos), facanhas: textos(a.facanhas) } } };
+  return { ok: true, atualizado, salvo: { versao: VERSAO, quando: numero(o.quando, 0), emJogo, cidades: boas, apagadas: textos(o.apagadas), album: { moradores: textos(a.moradores), animacoes: textos(a.animacoes), raros: textos(a.raros), vizinhos: textos(a.vizinhos), facanhas: textos(a.facanhas) } } };
 }
 
 // ---------- conferência campo a campo ----------
@@ -97,8 +98,18 @@ export function apagar(s: Salvo, id: string): boolean {
   const i = s.cidades.findIndex((c) => c.id === id);
   if (i < 0) return false;
   s.cidades.splice(i, 1);
+  s.apagadas = [...s.apagadas.filter((x) => x !== id), id].slice(-50);
   if (s.emJogo === id) s.emJogo = null;
   return true;
+}
+
+/** O aparelho pode ter guardado o progresso em dois lugares que se desencontraram. Vale o mais novo, e as cidades que só existem no outro vão para a prateleira. Devolve as que não couberam. */
+export function unir(novo: Salvo, velho: Salvo): Cidade[] {
+  const faltam = velho.cidades.filter((c) => !novo.cidades.some((x) => x.id === c.id) && !novo.apagadas.includes(c.id)), livres = CIDADES_AO_TODO - novo.cidades.length;
+  novo.cidades.push(...faltam.slice(0, livres));
+  novo.emJogo ??= velho.emJogo && novo.cidades.some((c) => c.id === velho.emJogo) ? velho.emJogo : null;
+  for (const k of Object.keys(novo.album) as (keyof Album)[]) novo.album[k] = [...new Set([...novo.album[k], ...velho.album[k]])];
+  return faltam.slice(livres);
 }
 
 // ---------- arquivo de backup ----------
@@ -119,7 +130,7 @@ export function juntarBackup(s: Salvo, b: Salvo, agora: number): { entraram: str
     const nova = { ...structuredClone(c), visto: agora };
     if (minha) { s.cidades[s.cidades.indexOf(minha)] = nova; saida.entraram.push(c.nome); continue; }
     if (s.cidades.length >= CIDADES_AO_TODO) { saida.sobraram.push(c.nome); continue; }
-    s.cidades.push(nova); saida.entraram.push(c.nome);
+    s.cidades.push(nova); s.apagadas = s.apagadas.filter((x) => x !== c.id); saida.entraram.push(c.nome);
   }
   for (const k of Object.keys(s.album) as (keyof Album)[]) s.album[k] = [...new Set([...s.album[k], ...b.album[k]])];
   s.emJogo ??= s.cidades[0]?.id ?? null;

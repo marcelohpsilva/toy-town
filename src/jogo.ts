@@ -64,6 +64,12 @@ export class Jogo {
   medidas: Record<string, MedidaDaCena> = {};
   private antes = 0;
   private rodando = true;
+  /** O banco da página chegou depois: as cidades de lá entram sem apagar as daqui. */
+  private receberDaNuvem(s: Salvo): void {
+    if (!this.partida.salvo.cidades.length) { this.partida.carregar(s); return; }
+    const { apagadas } = this.partida.salvo, r = this.partida.juntar({ ...s, cidades: s.cidades.filter((c) => !apagadas.includes(c.id)) });
+    if (r.entraram.length) this.recado(`${r.entraram.join(' e ')}: cidade guardada nesta página, agora na prateleira.`);
+  }
   private faltaParaAbrir = new Set<NomeSom>(ABERTURA);
   private primeiroQuadro = 0;
   private lido: Promise<void>;
@@ -81,6 +87,7 @@ export class Jogo {
     this.partida.ouvir((a) => this.naOficina(a));
     this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
     this.lido = this.guarda.abrir().then((s) => { if (s) this.partida.carregar(s); this.avisar(); });
+    if (__ARTEFATO__) void this.lido.then(() => this.guarda.abrirNuvem()).then((s) => { if (s?.cidades.length) this.receberDaNuvem(s); });
     this.mundo.escolher('palhaco', 'guardado');
     const ordem = ordemDeFabricacao();
     this.estado = { fase: 'carregando', lugar: 'cidade', ficha: null, recado: null, cortina: false, aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, snowEm: 0, sonsEm: 0 };
@@ -197,6 +204,7 @@ export class Jogo {
   private estrear(): void { const dura = this.cidadeEmCena.estrear(); setTimeout(() => { if (!this.partida.cidade) this.abrirFicha({ tipo: 'batizar' }); }, dura * 1000); }
   comecarCidade(nome: string): void {
     this.mudar({ ficha: null });
+    if (this.mundo.tela === 'cidade') this.cidadeEmCena.aEscrever = true;
     this.partida.comecar(nome);
     void this.guarda.firmar();
   }

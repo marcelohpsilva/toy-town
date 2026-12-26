@@ -11,21 +11,23 @@ export const ABA = 0.5;
 const L = C.x * 2, P = C.z1 - C.z0, PX = 250, CORES = ['#d7263d', '#2f62d9', '#2f9a35', '#f0a800', '#8a4be0', '#ee6a1f'];
 type Ctx = CanvasRenderingContext2D;
 
-/** Texto grosso de giz de cera: cada letra torta, com falhas por onde aparece o papelão. */
-export function escritaDeGiz(x: Ctx, texto: string, cx: number, cy: number, corpo: number, largura: number, cores = CORES, semente = 4): void {
+/** Texto grosso de giz de cera: cada letra torta, com falhas por onde aparece o papelão. `ate` diz quantas letras já foram escritas. Devolve onde a última delas ficou. */
+export function escritaDeGiz(x: Ctx, texto: string, cx: number, cy: number, corpo: number, largura: number, cores = CORES, semente = 4, ate = Infinity): number {
   const c = document.createElement('canvas'), R = sorteio(semente + texto.length * 7), y = c.getContext('2d')!;
   c.width = x.canvas.width; c.height = Math.ceil(corpo * 1.7);
   y.font = `400 ${corpo}px "Lilita One","Arial Black",sans-serif`; y.textBaseline = 'middle'; y.lineJoin = 'round';
   const letras = [...texto], w = letras.map((l) => y.measureText(l).width + corpo * 0.045), total = w.reduce((s, v) => s + v, 0), k = Math.min(1, largura / total);
-  let u = cx - (total * k) / 2;
+  let u = cx - (total * k) / 2, onde = u;
   letras.forEach((l, i) => {
+    if (i < ate) onde = u + (w[i] * k) / 2;
     y.save(); y.translate(u + (w[i] * k) / 2, c.height / 2 + (R() - 0.5) * corpo * 0.07); y.rotate((R() - 0.5) * 0.13); y.scale(k, Math.min(1, k * 1.25)); y.textAlign = 'center';
-    y.fillStyle = y.strokeStyle = cores[i % cores.length]; y.lineWidth = corpo * 0.035; y.fillText(l, 0, 0); y.strokeText(l, 0, 0); y.restore();
+    y.fillStyle = y.strokeStyle = cores[i % cores.length]; y.lineWidth = corpo * 0.035; if (i < ate) { y.fillText(l, 0, 0); y.strokeText(l, 0, 0); } y.restore();
     u += w[i] * k;
   });
   y.globalCompositeOperation = 'destination-out'; y.lineCap = 'round';
   for (let i = 0; i < (total * k) / 3.2; i++) { y.globalAlpha = 0.16 + 0.42 * R(); y.lineWidth = 0.7 + 1.7 * R(); const a = cx - (total * k) / 2 + R() * total * k, b = c.height * (0.1 + 0.8 * R()), t = corpo * (0.12 + 0.3 * R()); y.beginPath(); y.moveTo(a, b); y.lineTo(a + t, b - t * (0.55 + 0.3 * R())); y.stroke(); }
   x.drawImage(c, 0, cy - c.height / 2);
+  return onde;
 }
 /** Preenche uma área com rabiscos de giz, como criança pintando dentro da linha. */
 function pintarDeGiz(x: Ctx, cor: string, x0: number, y0: number, w: number, h: number, R: () => number, forca = 0.5): void {
@@ -65,8 +67,11 @@ function letreiro(x: Ctx, w: number, h: number, nome: string): void {
   const R = sorteio(12), b = h * 0.085;
   giz(x, '#fff8e7', 9, [[b, b], [w - b, b + 2], [w - b, h - b], [b, h - b - 2], [b, b]], R);
   for (const [cx, cor] of [[b * 2.6, '#f0a800'], [w - b * 2.6, '#f0a800']] as const) { x.fillStyle = cor; caminhoEstrela(x, cx, h / 2, h * 0.17); x.fill(); }
-  if (nome) escritaDeGiz(x, nome.toUpperCase(), w / 2, h * 0.52, h * 0.72, w * 0.8, ['#d7263d', '#2f62d9', '#fff8e7', '#7a3fc6', '#ffcb2e', '#2f9a35'], 8);
+  if (nome) nomeNaAba(x, w, h, nome);
 }
+const nomeNaAba = (x: Ctx, w: number, h: number, nome: string, ate?: number): number => escritaDeGiz(x, nome.toUpperCase(), w / 2, h * 0.52, h * 0.72, w * 0.8, ['#d7263d', '#2f62d9', '#fff8e7', '#7a3fc6', '#ffcb2e', '#2f9a35'], 8, ate);
+/** Segundos por letra, quando alguém escreve o nome na hora. */
+const LETRA = 0.095;
 function lateral(x: Ctx, w: number, h: number, vira: number): void {
   const R = sorteio(15 + vira);
   pintarDeGiz(x, '#7cc7ee', 0, 0, w, h * 0.66, R, 0.34);
@@ -90,6 +95,9 @@ export class Maquete {
   private tranco = 9;
   private placaDoFundo: THREE.MeshStandardMaterial;
   private nome = '';
+  /** O nome sendo escrito agora: a aba ainda lisa, o tempo e quantas letras já saíram. */
+  private escrita: { lisa: HTMLCanvasElement; t: number; letras: number } | null = null;
+  private toco: THREE.Mesh;
   private bandeiras: THREE.InstancedMesh;
 
   constructor(env: THREE.Texture | null) {
@@ -121,6 +129,7 @@ export class Maquete {
     const fita = new THREE.MeshStandardMaterial({ color: '#e8cf9a', roughness: 0.25, transparent: true, opacity: 0.72 }), tira = new Cola();
     for (const s of [1, -1]) { tira.por(new THREE.PlaneGeometry(0.16, 0.34), '#ffffff', encaixe(s * (C.x - 0.07), C.alto - 0.16, C.z0 + 0.004)); tira.por(new THREE.PlaneGeometry(0.16, 0.34), '#ffffff', encaixe(s * (C.x - 0.004), C.alto - 0.16, C.z0 + 0.08, 0, -s * Math.PI / 2)); }
     const fm = malha(tira.geometria(), fita); fm.castShadow = false; G.add(fm);
+    this.toco = malha(new THREE.CapsuleGeometry(0.034, 0.2, 4, 12).rotateZ(-0.7).translate(0.09, 0.09, 0), material('#fff4dd', 0.95), -L / 2, C.alto + ABA / 2, C.z0 + 0.1); this.toco.visible = false; G.add(this.toco);
     // varal de bandeirinhas por cima do nome
     const tri = new THREE.Shape([[-0.065, 0], [0.065, 0], [0, -0.13]].map(([a, b]) => new THREE.Vector2(a, b))), n = 21, M = new THREE.Object3D(), cor = new THREE.Color();
     this.bandeiras = new THREE.InstancedMesh(new THREE.ShapeGeometry(tri), material('#ffffff', 0.9, { side: THREE.DoubleSide }), n);
@@ -177,12 +186,29 @@ export class Maquete {
   /** Escreve o nome da cidade na aba do fundo. */
   batizar(nome: string): void {
     if (nome === this.nome) return;
+    this.escrita = null; this.toco.visible = false;
     this.placaDoFundo.map?.dispose();
     this.placaDoFundo.map = this.pintarLetreiro(nome); this.placaDoFundo.needsUpdate = true;
+  }
+  /** Um giz escreve o nome na hora, letra por letra. Devolve quantos segundos leva. */
+  escrever(nome: string): number {
+    this.batizar(''); this.nome = nome;
+    const c = this.placaDoFundo.map!.image as HTMLCanvasElement, lisa = document.createElement('canvas'); lisa.width = c.width; lisa.height = c.height; lisa.getContext('2d')!.drawImage(c, 0, 0);
+    this.escrita = { lisa, t: 0, letras: 0 };
+    return [...nome].length * LETRA;
+  }
+  private correrGiz(dt: number): void {
+    const e = this.escrita!, n = [...this.nome].length, mapa = this.placaDoFundo.map!, c = mapa.image as HTMLCanvasElement;
+    e.t += dt;
+    const k = Math.min(n, 1 + Math.floor(e.t / LETRA));
+    if (k > e.letras) { e.letras = k; const x = c.getContext('2d')!; x.drawImage(e.lisa, 0, 0); this.toco.userData.x = (nomeNaAba(x, c.width, c.height, this.nome, k) / c.width - 0.5) * L; mapa.needsUpdate = true; this.toco.visible = true; }
+    this.toco.position.x += (this.toco.userData.x + 0.05 * Math.sin(e.t * 47) - this.toco.position.x) * (1 - Math.exp(-dt * 34)); this.toco.position.y = C.alto + ABA * (0.52 + 0.3 * Math.sin(e.t * 61));
+    if (e.t > n * LETRA + 0.05) { this.escrita = null; this.toco.visible = false; }
   }
   /** Alguém tentou abrir o portão trancado. */
   sacudirPortao(): void { this.tranco = 0; }
   avancar(dt: number, t: number): void {
+    if (this.escrita) this.correrGiz(dt);
     this.tranco += dt;
     const k = this.tranco < 1.2 ? Math.exp(-this.tranco * 4) * Math.sin(this.tranco * 38) : 0;
     this.portao.rotation.y = 0.035 * k; this.portao.position.x = -0.58 + 0.018 * k;
