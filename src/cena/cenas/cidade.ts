@@ -770,7 +770,7 @@ export class CenaCidade extends Cena {
     this.monte.avancar(dt, this.vitrine);
     if (c) { this.oficio.avancar(dt, livre && !this.ensaio, c); this.aRua(dt, c, livre); }
     this.rua.avancar(dt, livre && !this.ensaio && !this.visita.passando, c);
-    elenco.avancar(dt, t, anim); this.rua.fechar(); this.oficio.fechar(); this.seguirARua();
+    elenco.caseiros = !!this.ensaio; elenco.avancar(dt, t, anim); this.rua.fechar(); this.oficio.fechar(); this.seguirARua();
     if (c) {
       const q = achar(c, 'quartel')?.predio, falta = c.ronda - (this.ronda += q && !this.ensaio ? dt * 1000 * forca(q) : 0);
       this.ronda += Math.abs(falta) > 1500 ? falta : falta * (1 - Math.exp(-2 * dt));

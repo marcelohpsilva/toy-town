@@ -240,8 +240,11 @@ export class Elenco {
     a.posto = posto; const l = this.lugarDe(a), chega = () => { a.gira = l.giro; a.naPose = posto ? pose : null; };
     if (posto?.y !== undefined) { if (a.papo) this.encerrar(a); a.fora = null; a.aoChegar = chega; this.saltar(a, posto); } else this.levar(a, l, humor, chega);
   }
+  /** Na demonstração do tutorial ninguém sai andando: o cartão fala de quem está na tela. */
+  caseiros = false;
   /** De vez em quando alguém atravessa a rua para conversar. */
   private passear(dt: number): void {
+    if (this.caseiros) return;
     if ((this.proximaVisita -= dt) > 0) return;
     const casa = this.gente.filter((a) => this.noLar(a)), todos = this.gente.filter((a) => a.papel === 'mora').length, naRua = todos - casa.length;
     this.proximaVisita = (3 + 4 * Math.random()) * (todos > 5 ? 0.6 : 1);

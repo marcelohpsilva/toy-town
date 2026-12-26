@@ -35,18 +35,23 @@ const ATOS: Record<Exclude<Aba, 'sons'>, Ato[]> = {
 const instalado = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const ehIPhone = () => /iPhone|iPad/.test(navigator.userAgent);
 
-/** Avisa a câmera de quanto espaço os botões ocupam. `noCanto`: com o aparelho deitado eles vão para o canto e não tomam altura. */
-function useMargem(jogo: Jogo, qual: 'topo' | 'base', depende: unknown, noCanto = false) {
+/** Avisa a câmera de quanto espaço os botões ocupam. Com o aparelho deitado, `canto` não toma altura nenhuma, e `lado` toma a esquerda da tela em vez da base. */
+function useMargem(jogo: Jogo, qual: 'topo' | 'base', depende: unknown, deitadoVai: 'fica' | 'canto' | 'lado' = 'fica') {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     // escondidos por um papel aberto, os botões não ocupam nada: quem manda na margem é o papel
-    const deitado = matchMedia('(max-height:460px)'), medir = () => { if (!el.hidden) jogo.mundo.palco.margem[qual] = noCanto && deitado.matches ? 14 : el.offsetHeight; };
+    const deitado = matchMedia('(max-height:460px)'), { margem } = jogo.mundo.palco;
+    const medir = () => {
+      if (el.hidden) return;
+      margem[qual] = deitadoVai !== 'fica' && deitado.matches ? 14 : el.offsetHeight;
+      if (deitadoVai === 'lado' && qual === 'base') margem.esquerda = deitado.matches ? el.offsetLeft + el.offsetWidth : 0;
+    };
     const o = new ResizeObserver(medir);
     o.observe(el); medir();
-    return () => o.disconnect();
-  }, [jogo, qual, depende, noCanto]);
+    return () => { o.disconnect(); if (deitadoVai === 'lado') margem.esquerda = 0; };
+  }, [jogo, qual, depende, deitadoVai]);
   return ref;
 }
 
@@ -129,7 +134,7 @@ function Dica({ jogo }: { jogo: Jogo }) {
 }
 
 function NaCidade({ jogo }: { jogo: Jogo }) {
-  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0, true), { ficha } = jogo.estado, c = jogo.partida.cidade;
+  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0, 'canto'), { ficha } = jogo.estado, c = jogo.partida.cidade;
   // no tutorial os contadores só chegam junto com a sucata
   const aula = ficha?.tipo === 'tutorial', conta = aula && ficha.passo > 0, guardado = !conta && (aula || (!!c && semComeco(c)));
   return (
@@ -153,7 +158,7 @@ function NaOficina({ jogo }: { jogo: Jogo }) {
 }
 
 function NaCasa({ jogo }: { jogo: Jogo }) {
-  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado;
+  const topo = useMargem(jogo, 'topo', 0, 'lado'), base = useMargem(jogo, 'base', 0, 'lado'), { ficha } = jogo.estado;
   return (
     <>
       <div className="topo cidade casa" ref={topo}><TopoDaCasa jogo={jogo} /><CofreDaCasa jogo={jogo} /></div>

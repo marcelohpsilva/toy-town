@@ -71,7 +71,7 @@ export class Bancada {
     const cl = malha(clipes.geometria(), v); cl.raycast = () => {}; G.add(cl);
     this.pendurar(v);
     // miudezas pelo chão, só do lado em que nenhuma ferramenta descansa
-    for (const [f, cor, x, z, g, k] of [['botao', '#ff6fae', -0.62, 0.2, 0.4, 0.8], ['engrenagem', '#cfd8e1', -0.72, -0.12, 1.2, 0.9], ['clipe', '#2f7de1', 0.62, -0.42, 2.1, 0.9], ['tampinha', '#d7263d', 0.72, -0.2, 0, 0.8], ['roda', '#ffc629', -0.4, 0.56, 0.8, 0.8], ['mola', '#cfd8e1', 0.5, 0.62, 2.6, 0.8]] as const) { const m = malha(pecinha(f, cor), v, x, 0.006, z); m.rotation.y = g; m.scale.setScalar(k); m.userData.solta = this.soltas.length; this.soltas.push({ m, t: 9 }); G.add(m); }
+    for (const [f, cor, x, z, g, k] of [['botao', '#ff6fae', -0.62, 0.2, 0.4, 0.8], ['engrenagem', '#cfd8e1', -0.72, -0.12, 1.2, 0.9], ['clipe', '#2f7de1', 0.62, -0.42, 2.1, 0.9], ['tampinha', '#d7263d', 0.72, -0.2, 0, 0.8], ['roda', '#ffc629', -0.53, 0.68, 0.8, 0.7], ['mola', '#cfd8e1', 0.56, 0.7, 2.6, 0.65]] as const) { const m = malha(pecinha(f, cor), v, x, 0.006, z); m.rotation.y = g; m.scale.setScalar(k); m.userData.solta = this.soltas.length; this.soltas.push({ m, t: 9 }); G.add(m); }
     G.visible = false;
   }
   private pendurar(v: THREE.Material): void {
