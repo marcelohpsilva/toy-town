@@ -469,7 +469,7 @@ em.para{opacity:.45}
 .comodos .pedido:not(.quebrado){box-shadow:0 4px 0 var(--tinta),0 0 0 3px #ff5fa8}
 .do-comodo{display:flex;align-items:center;gap:10px;min-height:50px;padding-top:2px}
 .do-comodo>span{flex:1;min-width:0}
-.do-comodo b{font-family:var(--titulo);font-weight:400;font-size:16px;line-height:1.1}
+.do-comodo>span{text-align:left}.do-comodo b{display:block;font-family:var(--titulo);font-weight:400;font-size:16px;line-height:1.1}
 .do-comodo small{display:block;font-weight:700;font-size:13px;line-height:1.2}
 .do-comodo .tecla{flex:none;flex-direction:column;gap:3px;padding:5px 12px 7px;border-radius:14px}
 .do-comodo .tecla>b{font-size:17px}

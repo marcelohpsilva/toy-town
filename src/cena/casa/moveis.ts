@@ -20,7 +20,7 @@ export const LUGAR: Record<ComodoId, { x: number; y: number; z: number; giro: nu
   sala: { x: 0.12, y: 0, z: -1.95, giro: 0, ve: { x: 0.12, y: 0.95, z: -1.9, l: 1.35, a: 1.15 } },
   quarto: { x: -2.05, y: 0, z: -1.15, giro: 0.5, ve: { x: -1.85, y: 0.75, z: -1.1, l: 1.3, a: 1.1 } },
   cozinha: { x: 2.05, y: 0, z: -1.05, giro: -0.42, ve: { x: 1.85, y: 0.8, z: -1, l: 1.3, a: 1.1 } },
-  telhado: { x: 0, y: 4.05, z: -0.75, giro: 0, ve: { x: 0, y: 3.75, z: -0.8, l: 2.1, a: 1.15 } },
+  telhado: { x: 0, y: 4.05, z: -0.75, giro: 0, ve: { x: 0, y: 4.15, z: -0.6, l: 2.3, a: 1.3 } },
   cerca: { x: -1.75, y: 1.55, z: -4.1, giro: 0, ve: { x: -1.75, y: 2.45, z: -2.6, l: 0.86, a: 0.8 } },
   quintal: { x: -1.75, y: 1.55, z: -3.3, giro: 0, ve: { x: -1.75, y: 2.25, z: -2.6, l: 0.86, a: 0.8 } },
 };

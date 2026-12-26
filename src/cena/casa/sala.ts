@@ -102,9 +102,12 @@ export function sala(t: Tipo, env: THREE.Texture | null): THREE.Group {
   const k = new Cola(), T: Acabamento = PAPEL, B = '#c9995c', C = '#dcb27c', w = frente * 2 + 0.36;
   k.por(caixa(w, 0.3, boca - fundo + 0.3), B, [0, -0.16, (boca + fundo) / 2], T);
   for (const l of [-1, 1]) { k.por(caixa(0.2, alto + 0.3, 0.16), s.moldura, [l * (frente + 0.1), alto / 2 - 0.02, boca + 0.02], T).por(caixa(0.09, alto + 0.24, 0.17), C, [l * (frente + 0.2), alto / 2, boca - 0.02], T); }
-  k.por(caixa(w, 0.24, 0.18), s.moldura, [0, alto + 0.1, boca + 0.02], T).por(caixa(w, 0.2, 0.2), s.moldura, [0, -0.02, boca + 0.1], T);
-  for (const l of [-1, 1]) for (let i = 0; i < 3; i++) k.por(caixa(3.72, 0.1, 1.5), i % 2 ? '#fff4dd' : s.telha, e(l * 1.62, alto + 0.86, boca - 0.6 - i * 1.42, 0, 0, -l * 0.42), T);
-  k.por(caixa(5.4, 1.5, 0.08), C, e(0, alto + 0.2, boca - 0.1), T);
+  k.por(caixa(w, 0.2, 0.2), s.moldura, [0, -0.02, boca + 0.1], T);
+  // a testeira sai da frente quando o jogador mexe no telhado
+  const cima = new Cola().por(caixa(w, 0.24, 0.18), s.moldura, [0, alto + 0.1, boca + 0.02], T);
+  for (const l of [-1, 1]) for (let i = 0; i < 3; i++) cima.por(caixa(3.72, 0.1, 1.5), i % 2 ? '#fff4dd' : s.telha, e(l * 1.62, alto + 0.86, boca - 0.6 - i * 1.42, 0, 0, -l * 0.42), T);
+  cima.por(caixa(5.4, 1.5, 0.08), C, e(0, alto + 0.2, boca - 0.1), T);
+  const testeira = malha(cima.geometria(), materialDeCena(env)); testeira.castShadow = false; testeira.name = 'testeira'; testeira.userData.parte = 'parede'; g.add(testeira);
   // caixilho da janela, feito de palitos de picolé
   for (const [x, y, a, b] of [[0, ja2 / 2 + 0.06, jl + 0.34, 0.14], [0, -ja2 / 2 - 0.08, jl + 0.44, 0.16], [-jl / 2 - 0.07, 0, 0.13, ja2 + 0.12], [jl / 2 + 0.07, 0, 0.13, ja2 + 0.12]]) k.por(caixa(a, b, 0.14, 0.05), '#f0d2a0', [jx + x, jy + y, fundo + 0.04], T);
   // rodapé de régua e pedaços de fita

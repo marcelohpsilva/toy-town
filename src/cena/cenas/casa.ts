@@ -54,6 +54,8 @@ export class CenaCasa extends Cena {
   /** Reação curta por cima da cena: um toque, um imposto que mudou, um conserto. */
   private reage = { t: 9, tom: 'feliz' as Tom, forca: 1 };
   private toques = 0; private quietoHa = 0; private calou = 0; private tempo = 0; private forca = 1; private corDaLuz: string | null = null; private pisca = 0;
+  /** De 0 a 1: o telhado levanta como tampa de caixa para o jogador ver o que está reformando. */
+  private tampa = 0;
   private hemi: THREE.HemisphereLight | null = null;
   private luzes: THREE.InstancedMesh; private confete: THREE.InstancedMesh; private espuma: THREE.InstancedMesh; private formigas: THREE.InstancedMesh; private cd: THREE.Mesh; private gota: THREE.Mesh;
   private latiu = false; private late = -1;
@@ -229,7 +231,8 @@ export class CenaCasa extends Cena {
     const qc = this.quebrado('cozinha'); this.espuma.visible = qc;
     if (qc) { const l = LUGAR.cozinha; for (let i = 0; i < 26; i++) { const u = (t * 0.16 + i / 26) % 1, a = i * 2.4, r = 0.25 + 1.25 * u; O.position.set(l.x - 0.15 + r * Math.cos(a) * 0.8, Math.max(0.12, 0.95 * (1 - u * 1.5) + 0.35 * Math.sin(u * 9 + i)), l.z + 0.45 + r * 0.75 * Math.abs(Math.sin(a))); O.rotation.set(0, 0, 0); O.scale.setScalar((0.5 + (i % 5) * 0.16) * Math.sin(Math.PI * Math.min(1, u * 1.05)) + 0.02); O.updateMatrix(); this.espuma.setMatrixAt(i, O.matrix); } this.espuma.instanceMatrix.needsUpdate = true; if (t % 2.2 < dt) this.m.dizer('plop', { vol: 0.18 }); }
     // telhado: a goteira tem pontaria
-    const qt = this.quebrado('telhado'), te = this.moveis.get('telhado')?.o; if (te) te.rotation.z = qt ? 0.03 : 0;
+    const qt = this.quebrado('telhado'), te = this.moveis.get('telhado')?.o; this.tampa += ((this.foco === 'telhado' ? 1 : 0) - this.tampa) * Math.min(1, dt * 7); if (te) { te.rotation.z = qt ? 0.03 : 0; te.rotation.x = -0.8 * this.tampa; te.position.y = LUGAR.telhado.y + 0.25 * this.tampa; }
+    const frente = this.casca?.getObjectByName('testeira'); if (frente) { frente.position.y = 3 * this.tampa; frente.visible = this.tampa < 0.9; }
     this.gota.visible = false;
     if (qt) {
       const a = this.elenco[0], x = a ? -a.b.passeio.z * DE_PERTO[a.tipo] / PALMO : 0, z = a ? a.b.passeio.x * DE_PERTO[a.tipo] / PALMO : 0, balde = p.utensilios.indexOf('balde'), bx = balde >= 0 ? VAGAS[balde].x : limitar(x, -1.8, 1.8), bz = balde >= 0 ? VAGAS[balde].z : z, alto = balde >= 0 ? 0.42 : 2.1, u = (t % 1.25) / 1.25, y = 3.9 - (3.9 - alto) * Math.min(1, u * 1.6) ** 2;
