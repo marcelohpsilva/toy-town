@@ -4,8 +4,10 @@ import { caminhoEstrela, tela } from '../../nucleo/desenho';
 import { TAU, sorteio } from '../../nucleo/matematica';
 import { arco, giz, mapear, papelao } from '../../nucleo/papelao';
 import { ACO, Cola, TINTA, encaixe, grupo, malha, material, verniz } from '../../nucleo/pecas';
-import { CAIXA as C, FILA, LOTES, PORTAO, RAMPA } from './planta';
+import { CAIXA as C, FILA, LOTE, LOTES, PORTAO, RAMPA, TRAVESSAS } from './planta';
 
+/** Altura da aba que faz de letreiro. */
+export const ABA = 0.5;
 const L = C.x * 2, P = C.z1 - C.z0, PX = 250, CORES = ['#d7263d', '#2f62d9', '#2f9a35', '#f0a800', '#8a4be0', '#ee6a1f'];
 type Ctx = CanvasRenderingContext2D;
 
@@ -38,26 +40,32 @@ function chao(x: Ctx, w: number, h: number): void {
   const R = sorteio(21), X = (v: number) => (v + C.x) * PX, Z = (v: number) => (v - C.z0) * PX;
   // rua principal e travessas
   pintarDeGiz(x, '#7d8798', X(-0.21), 0, 0.42 * PX, h, R, 0.75);
-  for (const z of [0.62, -1.0]) pintarDeGiz(x, '#7d8798', 0, Z(z - 0.13), w, 0.26 * PX, R, 0.62);
+  for (const z of TRAVESSAS) pintarDeGiz(x, '#7d8798', 0, Z(z - 0.13), w, 0.26 * PX, R, 0.62);
   for (let z = C.z0 + 0.12; z < C.z1; z += 0.36) giz(x, '#fff8e7', 9, [[X(0), Z(z)], [X(0), Z(z + 0.17)]], R);
-  for (const s of [-1, 1]) for (const [a, b] of [[C.z0, -1.15], [-0.85, 0.47], [0.77, C.z1]]) giz(x, '#fff8e7', 6, [[X(s * 0.22), Z(a + 0.06)], [X(s * 0.22), Z(b - 0.05)]], R);
+  for (const s of [-1, 1]) for (const [a, b] of [[C.z0, TRAVESSAS[1] - 0.15], [TRAVESSAS[1] + 0.15, TRAVESSAS[0] - 0.15], [TRAVESSAS[0] + 0.15, C.z1]]) giz(x, '#fff8e7', 6, [[X(s * 0.22), Z(a + 0.06)], [X(s * 0.22), Z(b - 0.05)]], R);
   LOTES.forEach((l, i) => {
-    const cor = CORES[i], a = X(l.lado * 0.32), b = X(l.lado * 1.8), t = Z(l.z - 0.66), d = Z(l.z + 0.64), e = Math.min(a, b), g = Math.abs(b - a);
+    const cor = CORES[i], a = X(l.lado * LOTE.perto), b = X(l.lado * LOTE.longe), t = Z(l.z - LOTE.tras), d = Z(l.z + LOTE.frente), e = Math.min(a, b), g = Math.abs(b - a);
     pintarDeGiz(x, i % 2 ? '#7fc65a' : '#92cf6b', e, t, g, d - t, R, 0.5);
     giz(x, cor, 9, [[e, t], [e + g, t + 3], [e + g - 2, d], [e + 2, d - 2], [e, t]], R);
-    escritaDeGiz(x, String(i + 1), X(l.x + l.lado * 0.66), Z(l.z + 0.44), 62, 90, ['#fff8e7'], 30 + i);
+    escritaDeGiz(x, String(i + 1), X(l.x + l.lado * 0.68), Z(l.z + 0.44), 62, 90, ['#fff8e7'], 30 + i);
     florDeGiz(x, X(l.x - l.lado * 0.05), Z(l.z + 0.5), 13, CORES[(i + 3) % 6], R);
   });
   // faixa de pedestres na entrada e um caminho de pegadas de urso
   for (let i = 0; i < 5; i++) giz(x, '#fff8e7', 15, [[X(-0.15 + i * 0.075), Z(C.z1 - 0.22)], [X(-0.15 + i * 0.075), Z(C.z1 - 0.03)]], R);
 }
-/** Parede do fundo: o nome da cidade, com sol e morros. */
-function fundo(x: Ctx, w: number, h: number, nome: string): void {
+/** Parede do fundo: céu, sol e morros. */
+function fundo(x: Ctx, w: number, h: number): void {
   const R = sorteio(9);
   pintarDeGiz(x, '#7cc7ee', 0, 0, w, h * 0.72, R, 0.42);
   for (const [cx, r, cor] of [[0.12, 0.62, '#5fb14a'], [0.42, 0.5, '#7fc65a'], [0.74, 0.66, '#5fb14a'], [1, 0.45, '#7fc65a']] as const) { x.save(); x.beginPath(); x.ellipse(w * cx, h * 1.12, w * 0.24, h * r, 0, 0, TAU); x.clip(); pintarDeGiz(x, cor, 0, 0, w, h, R, 0.85); x.restore(); }
   const sx = w * 0.955, sy = h * 0.22; x.fillStyle = 'rgba(255,205,60,.9)'; x.beginPath(); x.arc(sx, sy, 21, 0, TAU); x.fill(); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; giz(x, '#f0a800', 6, [[sx + Math.cos(a) * 28, sy + Math.sin(a) * 28], [sx + Math.cos(a) * 42, sy + Math.sin(a) * 42]], R); }
-  escritaDeGiz(x, nome.toUpperCase(), w * 0.48, h * 0.5, h * 0.74, w * 0.84, ['#d7263d', '#2f62d9', '#fff8e7', '#8a4be0', '#ffcb2e', '#ee6a1f'], 8);
+}
+/** A aba do fundo, em pé: o letreiro da cidade. */
+function letreiro(x: Ctx, w: number, h: number, nome: string): void {
+  const R = sorteio(12), b = h * 0.085;
+  giz(x, '#fff8e7', 9, [[b, b], [w - b, b + 2], [w - b, h - b], [b, h - b - 2], [b, b]], R);
+  for (const [cx, cor] of [[b * 2.6, '#f0a800'], [w - b * 2.6, '#f0a800']] as const) { x.fillStyle = cor; caminhoEstrela(x, cx, h / 2, h * 0.17); x.fill(); }
+  if (nome) escritaDeGiz(x, nome.toUpperCase(), w / 2, h * 0.52, h * 0.72, w * 0.8, ['#d7263d', '#2f62d9', '#fff8e7', '#7a3fc6', '#ffcb2e', '#2f9a35'], 8);
 }
 function lateral(x: Ctx, w: number, h: number, vira: number): void {
   const R = sorteio(15 + vira);
@@ -69,10 +77,9 @@ function lateral(x: Ctx, w: number, h: number, vira: number): void {
 /** Aba da frente: tapete de entrada de um lado, sala de espera da oficina do outro. */
 function rampa(x: Ctx, _w: number, h: number): void {
   const R = sorteio(33), X = (v: number) => (v + C.x) * PX;
-  escritaDeGiz(x, 'ENTRE', X(-1.08), h * 0.42, 70, 330, ['#fff8e7'], 3);
-  giz(x, '#fff8e7', 10, [[X(-0.38), h * 0.72], [X(-0.38), h * 0.2], [X(-0.47), h * 0.38], [X(-0.38), h * 0.2], [X(-0.29), h * 0.38]], R);
-  FILA.forEach((f, i) => { const cx = X(f.x), cy = (f.z - C.z1) * PX; pintarRoda(x, cx, cy, 62, ['#ff8f6b', '#ffd23c', '#7cc7ee'][i], R); giz(x, ['#d7263d', '#f0a800', '#2f62d9'][i], 8, arco(cx, cy, 62, 0, TAU, 26), R); });
-  escritaDeGiz(x, 'OFICINA', X(0.95), h * 0.86, 40, 330, ['#1b2747'], 6);
+  for (const [a, b] of [[-0.02, 0.2], [0.02, 0.56]]) giz(x, '#fff8e7', 10, [[X(a - 0.09), h * (b + 0.16)], [X(a), h * b], [X(a + 0.09), h * (b + 0.16)]], R);
+  FILA.forEach((f, i) => { const cx = X(f.x), cy = (f.z - C.z1) * PX; pintarRoda(x, cx, cy, 58, ['#ff8f6b', '#ffd23c', '#7cc7ee'][i], R); giz(x, ['#d7263d', '#f0a800', '#2f62d9'][i], 8, arco(cx, cy, 58, 0, TAU, 26), R); });
+  escritaDeGiz(x, 'OFICINA', X(1.12), h * 0.87, 38, 330, ['#1b2747'], 6);
 }
 function pintarRoda(x: Ctx, cx: number, cy: number, r: number, cor: string, R: () => number): void { x.save(); x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.clip(); pintarDeGiz(x, cor, cx - r, cy - r, 2 * r, 2 * r, R, 0.7); x.restore(); }
 
@@ -81,7 +88,7 @@ export class Maquete {
   /** O portão balança quando alguém tenta abrir. */
   readonly portao = grupo();
   private tranco = 9;
-  private paredeDoFundo: THREE.MeshStandardMaterial;
+  private placaDoFundo: THREE.MeshStandardMaterial;
   private nome = '';
   private bandeiras: THREE.InstancedMesh;
 
@@ -98,15 +105,14 @@ export class Maquete {
     piso.rotation.x = -Math.PI / 2; piso.castShadow = false; piso.userData.parte = 'papelao'; G.add(piso);
     const base = malha(new THREE.BoxGeometry(L, C.chao - 0.004, P), borda, 0, (C.chao - 0.004) / 2, (C.z0 + C.z1) / 2); base.userData.parte = 'papelao'; G.add(base);
     // paredes: a chapa nasce de pé, virada para +Z
-    const tFundo = this.pintarFundo('');
-    const atras = chapa(L + 0.09, C.alto, tFundo); atras.position.set(0, 0, C.z0 - C.esp); this.paredeDoFundo = (atras.material as THREE.MeshStandardMaterial[])[0]; G.add(atras);
+    const atras = chapa(L + 0.09, C.alto, papelao(L, C.alto, fundo, 13, PX)); atras.position.set(0, 0, C.z0 - C.esp); G.add(atras);
     for (const s of [1, -1]) {
       const t = papelao(P, C.alto, (x, w, h) => lateral(x, w, h, s > 0 ? 1 : 0), 11 + s, PX), m = chapa(P, C.alto, t);
       m.position.set(s * (C.x + C.esp), 0, (C.z0 + C.z1) / 2); m.rotation.y = -s * Math.PI / 2; G.add(m);
       // aba lateral, caída para fora
       const aba = chapa(P - 0.12, 0.62, papelao(P, 0.62, undefined, 17 + s, 120)); aba.position.set(s * (C.x + C.esp * 0.5), C.alto - 0.01, (C.z0 + C.z1) / 2); aba.rotation.set(0, -s * Math.PI / 2, 0); aba.rotateX(-2.15); G.add(aba);
     }
-    const abaTras = chapa(L - 0.1, 0.5, papelao(L, 0.5, undefined, 23, 120)); abaTras.position.set(0, C.alto - 0.01, C.z0 - C.esp * 0.5); abaTras.rotation.x = -1.95; G.add(abaTras);
+    const abaTras = chapa(L - 0.16, ABA, this.pintarLetreiro('')); abaTras.position.set(0, C.alto - 0.005, C.z0 - C.esp); abaTras.rotation.x = -0.16; abaTras.userData.parte = 'letreiro'; this.placaDoFundo = (abaTras.material as THREE.MeshStandardMaterial[])[0]; G.add(abaTras);
     // aba da frente deitada na grama
     const tr = papelao(L, RAMPA.z - C.z1, rampa, 29, PX), r = chapa(L - 0.05, RAMPA.z - C.z1, tr);
     // a textura foi desenhada de cima para baixo: a borda de cima da chapa é a dobra
@@ -119,10 +125,9 @@ export class Maquete {
     const tri = new THREE.Shape([[-0.065, 0], [0.065, 0], [0, -0.13]].map(([a, b]) => new THREE.Vector2(a, b))), n = 21, M = new THREE.Object3D(), cor = new THREE.Color();
     this.bandeiras = new THREE.InstancedMesh(new THREE.ShapeGeometry(tri), material('#ffffff', 0.9, { side: THREE.DoubleSide }), n);
     const pontos: THREE.Vector3[] = [];
-    for (let i = 0; i < n; i++) { const u = i / (n - 1), y = C.alto + 0.17 - 0.2 * Math.abs(Math.sin(u * TAU * 1.5)); M.position.set(misturarX(u), y, C.z0 + 0.03); M.rotation.set(0.12, 0, (u - 0.5) * 0.1); M.updateMatrix(); this.bandeiras.setMatrixAt(i, M.matrix); this.bandeiras.setColorAt(i, cor.set(CORES[(i * 5) % 6])); pontos.push(new THREE.Vector3(M.position.x, y, M.position.z)); }
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), y = C.alto - 0.02 - 0.09 * Math.abs(Math.sin(u * TAU * 1.5)); M.position.set(misturarX(u), y, C.z0 + 0.03); M.rotation.set(0.12, 0, (u - 0.5) * 0.1); M.updateMatrix(); this.bandeiras.setMatrixAt(i, M.matrix); this.bandeiras.setColorAt(i, cor.set(CORES[(i * 5) % 6])); pontos.push(new THREE.Vector3(M.position.x, y, M.position.z)); }
     this.bandeiras.castShadow = true; this.bandeiras.raycast = () => {};
     const palitos = new Cola().por(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pontos), 60, 0.007, 5), '#fff4dd', undefined, TINTA);
-    for (const x of [-1.86, 1.86]) palitos.por(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 8), '#e9c893', [x, C.alto + 0.0, C.z0 + 0.02], TINTA);
     G.add(this.bandeiras, malha(palitos.geometria(), v));
     this.montarVaranda(v);
   }
@@ -168,13 +173,12 @@ export class Maquete {
     escritaDeGiz(x, this.textoDaPlaca, numero ? 232 : 200, 138, 82, numero ? 230 : 370, ['#d7263d'], 5);
   }
 
-  private telaDoFundo: { x: Ctx; t: THREE.CanvasTexture } | null = null;
-  private pintarFundo(nome: string): THREE.CanvasTexture { this.nome = nome; const t = papelao(L, C.alto, (x, w, h) => { this.telaDoFundo ??= { x, t: null as unknown as THREE.CanvasTexture }; fundo(x, w, h, this.nome); }, 13, 330); this.telaDoFundo!.t = t; return t; }
-  /** Escreve o nome da cidade na parede do fundo. */
+  private pintarLetreiro(nome: string): THREE.CanvasTexture { this.nome = nome; return papelao(L, ABA, (x, w, h) => letreiro(x, w, h, this.nome), 23, 330); }
+  /** Escreve o nome da cidade na aba do fundo. */
   batizar(nome: string): void {
     if (nome === this.nome) return;
-    this.paredeDoFundo.map?.dispose(); this.telaDoFundo = null;
-    this.paredeDoFundo.map = this.pintarFundo(nome); this.paredeDoFundo.needsUpdate = true;
+    this.placaDoFundo.map?.dispose();
+    this.placaDoFundo.map = this.pintarLetreiro(nome); this.placaDoFundo.needsUpdate = true;
   }
   /** Alguém tentou abrir o portão trancado. */
   sacudirPortao(): void { this.tranco = 0; }
@@ -182,7 +186,7 @@ export class Maquete {
     this.tranco += dt;
     const k = this.tranco < 1.2 ? Math.exp(-this.tranco * 4) * Math.sin(this.tranco * 38) : 0;
     this.portao.rotation.y = 0.035 * k; this.portao.position.x = -0.58 + 0.018 * k;
-    this.bandeiras.rotation.x = 0.0; this.bandeiras.position.y = 0.006 * Math.sin(t * 1.7);
+    this.bandeiras.position.y = 0.006 * Math.sin(t * 1.7);
   }
 }
 const misturarX = (u: number): number => -1.86 + 3.72 * u;
