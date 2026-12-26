@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BRINQUEDOS, CIDADES, COISAS, ESTRAGOS, FERRAMENTA, TIPOS, type Estrago } from '../src/regras/conteudo';
-import { AREAS, CONSERTO, CORDA, DIA, FERRAMENTAS, HORA, MINUTO, MONTE, PREFEITURA, RENDA, SNOW } from '../src/regras/precos';
+import { AREAS, CONSERTO, CORDA, DIA, FERRAMENTAS, HORA, MINUTO, MONTE, PREFEITURA, RENDA } from '../src/regras/precos';
 import { guardado, moradias, precoDoNivel, rendaDoNivel, rendaPorHora, sucata, type Cidade } from '../src/regras/cidade';
 import { recolher } from '../src/regras/obras';
 import { batizar, cavar, comprar, consertar, darCorda, entregar, estragosPossiveis, faltaConsertar, filaCheia, valorDoConserto, type Achado } from '../src/regras/oficina';
-import { abrir } from '../src/regras/tempo';
 import { instalar } from '../src/regras/casa';
 import { construirOficina, fabricar } from '../src/regras/fabrica';
 import { proximoPasso } from '../src/regras/guia';

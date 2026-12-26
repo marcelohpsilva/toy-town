@@ -80,13 +80,21 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 const topo = new THREE.Vector3(), base = new THREE.Vector3(), eixo = new THREE.Vector3();
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(), olha = new THREE.Matrix4();
 
+/** A meia listrada, em pé e com um palmo de altura. A forma nunca muda: quem a move só a vira e estica inteira, e placa de vídeo nenhuma chega a ver uma perna pela metade. */
+function meiaInteira(): THREE.BufferGeometry {
+  const t = new Tubo(9, 14, (u) => (Math.floor(u * 7.99) % 2 ? '#ffffff' : '#dd2b36'));
+  for (let k = 0; k < t.aneis; k++) t.ponto(k, 0, k / (t.aneis - 1), 0);
+  t.refazer((u) => 0.058 + 0.007 * Math.sin(u * Math.PI));
+  return t.geometria;
+}
+
 export class Palhaco {
   readonly raiz = grupo();
   readonly caixa = grupo(0, BASE, 0);
   private tampaG = grupo(-0.53, ALTURA, 0);
   private man: ReturnType<typeof manivela>;
   private sapatos: THREE.Group[] = [];
-  private meias: { t: Tubo | null; m: THREE.Mesh }[] = [];
+  private meias: THREE.Mesh[] = [];
   private mola: Tubo | null = null;
   private molaM: THREE.Mesh;
   readonly corpo = grupo();
@@ -139,14 +147,14 @@ export class Palhaco {
     this.caixa.add(this.man.grupo, this.aviso);
     raiz.add(this.caixa);
 
-    const meiaG = leve ? L.meiaLeve() : null, mangaG = leve ? L.mangaLeve() : null;
+    const meiaG = leve ? L.meiaLeve() : meiaInteira(), mangaG = leve ? L.mangaLeve() : null;
     for (const s of [1, -1]) {
       const sp = tintas ? L.sapatoLeve(s, tintas.roupa) : sapato(s, brilho);
       this.sapatos.push(sp);
       raiz.add(sp);
-      const t = leve ? null : new Tubo(9, 10, (u) => (Math.floor(u * 7.99) % 2 ? '#ffffff' : '#dd2b36')), m = t ? malha(t.geometria, material(0xffffff, 0.9, { vertexColors: true })) : malha(meiaG!, tintas!.roupa);
+      const m = malha(meiaG, leve ? tintas!.roupa : material(0xffffff, 0.9, { vertexColors: true }));
       m.userData.parte = 'sapato';
-      this.meias.push({ t, m });
+      this.meias.push(m);
       raiz.add(m);
     }
 
@@ -439,11 +447,9 @@ export class Palhaco {
       const gira = limitar(sr, -0.5, Math.asin(Math.min(1, (vao - y + 0.04) / (PEITO.x - CALCANHAR)))), apoio = gira > 0 ? CALCANHAR : BICO;
       sp.position.set(x + apoio * (1 - Math.cos(gira)), y - apoio * Math.sin(gira), z);
       sp.rotation.set(0, -lado * 0.2, gira);
-      const { t, m: meia } = this.meias[i], pe = v2.set(TORNOZELO.x, TORNOZELO.y, 0).applyQuaternion(sp.quaternion).add(sp.position), topo = v1.set(limitar(misturar(0.27 + TORNOZELO.x, pe.x, 0.6), -0.4, 0.4), 0.045, z).applyMatrix4(this.caixa.matrix);
+      const pe = v2.set(TORNOZELO.x, TORNOZELO.y, 0).applyQuaternion(sp.quaternion).add(sp.position), topo = v1.set(limitar(misturar(0.27 + TORNOZELO.x, pe.x, 0.6), -0.4, 0.4), 0.045, z).applyMatrix4(this.caixa.matrix);
       if (topo.y < pe.y + 0.035) topo.y = pe.y + 0.035;
-      if (!t) { ligar(meia, pe, topo); continue; }
-      for (let k = 0; k < t.aneis; k++) { const u = k / (t.aneis - 1); t.ponto(k, misturar(pe.x, topo.x, u), misturar(pe.y, topo.y, u), misturar(pe.z, topo.z, u)); }
-      t.refazer((u) => 0.058 + 0.007 * Math.sin(u * Math.PI));
+      ligar(this.meias[i], pe, topo);
     }
   }
 

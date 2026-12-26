@@ -2,7 +2,8 @@ import './tela-falsa';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Partida } from '../src/partida';
-import { marcar, semComeco, type Boneco, type Cidade } from '../src/regras/cidade';
+import { nasceMorador } from '../src/regras/casa';
+import { comodosNovos, marcar, semComeco, sucata, type Boneco, type Cidade } from '../src/regras/cidade';
 import type { Tipo } from '../src/regras/conteudo';
 import { novaCidade } from '../src/regras/nova';
 import { FAIXAS, HORA } from '../src/regras/precos';
@@ -13,12 +14,13 @@ const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, ma
 /** Já tem morador, casa, fila, Trambolho e dinheiro. */
 function emAndamento(p: Partida): Cidade {
   const c = p.comecar('Vila Teimosa')!;
-  c.moradores.push({ ...quem(1, 'palhaco'), consertado: 0 }); c.areas.caixa![2] = { tipo: 'casa', modelo: 'carretel', nivel: 1, morador: 1, guardado: 9, uso: 0, quebrado: false };
+  c.temOficina = true; c.moradores.push(nasceMorador(c, quem(1, 'palhaco'), 65)); c.areas.caixa![2] = { tipo: 'casa', modelo: 'carretel', nivel: 1, morador: 1, guardado: 9, uso: 0, quebrado: false, comodos: comodosNovos(), utensilios: [null, null], abalo: null };
   c.oficina.push({ id: 9, origem: 'monte', quem: quem(3, 'urso'), estragos: ['sujo'], feitos: [] });
   c.maquina = { quem: quem(4, 'robo'), pronta: true, corda: HORA, rumo: 0, gasto: 0 };
   c.monte = { punhados: 4, cavados: 19, seco: 0 }; c.bolinhas = 240; c.proximo = 30;
   return c;
 }
+const PASSOS = [0, 1, 2, 3, 4, 5, 6, 7];
 const tudoOQueDaParaTocar = ['monte', 'montinho', 'soldado', 'casinha', 'placa', 'portao', 'varanda', 'papelao', 'letreiro', 'grama'];
 
 describe('tutorial', () => {
@@ -53,7 +55,7 @@ describe('tutorial', () => {
       const { cena, partida, abrir, roda } = montar();
       comecar(partida); cena.entrar('parado', true);
       const antes = JSON.stringify(partida.salvo);
-      for (const passo of [0, 1, 2, 3]) for (const [i] of [0, 1, 2, 3].entries()) {
+      for (const passo of PASSOS) for (const [i] of [0, 1, 2, 3].entries()) {
         if (!i) abrir(passo);
         roda(2);
         for (const parte of tudoOQueDaParaTocar) { const objeto = new THREE.Object3D(); objeto.userData.lote = 0; cena.tocar({ quem: parte === 'grama' ? 'grama' : 'lugar', parte, ponto: new THREE.Vector3(), objeto }); }
@@ -67,9 +69,10 @@ describe('tutorial', () => {
     emAndamento(partida); cena.entrar('parado', true); roda(1);
     const antes = gente();
     expect(antes).toEqual(['1 palhaco mora 2', '3 urso fila 0', '4 robo maquina 0']);
-    for (const passo of [0, 1, 2, 3]) {
+    for (const passo of PASSOS) {
       abrir(passo); roda(9);
-      expect(gente()).toEqual([[], [], ['1 urso mora 0'], ['1 urso mora 0']][passo].map((x) => x.replace(/^\d+/, String(cena.elenco.gente[0].quem.id))));
+      // a cidade de mentira tem a gente dela: ninguém, o robô que saiu da oficina, e depois o urso com o robô longe dele
+      expect(cena.elenco.gente.map((a) => `${a.tipo} ${a.papel} ${a.vaga}`).sort()).toEqual(passo < 2 ? [] : passo === 2 ? ['robo espera -1'] : ['robo mora 5', 'urso mora 0']);
       expect(m.gudes.naPilha('c2')).toBe(0);
       cena.mostrarFicha(null); roda(0.2);
       expect(gente()).toEqual(antes);
@@ -80,11 +83,11 @@ describe('tutorial', () => {
     for (let q = 0; q < 7; q += 0.35) {
       const { cena, partida, abrir, roda } = montar();
       emAndamento(partida); cena.entrar('parado', true); roda(0.1);
-      abrir(1); roda(q); abrir(2); roda(q); abrir(3); roda(1);
-      expect(cena.elenco.gente.map((a) => [a.tipo, a.papel, a.vaga])).toEqual([['urso', 'mora', 0]]);
-      // se ainda vinha pela rua de mala na mão, chega em casa enquanto a caixa enche
+      abrir(1); roda(q); abrir(2); roda(q); abrir(3); roda(q); abrir(4); roda(1);
+      expect(cena.elenco.gente.map((a) => [a.tipo, a.papel, a.vaga]).sort()).toEqual([['robo', 'mora', 5], ['urso', 'mora', 0]]);
+      // se ainda vinha pela rua de mala na mão, chega em casa enquanto o passo corre
       roda(6);
-      expect(cena.elenco.gente.map((a) => [a.anda, a.mala])).toEqual([[null, null]]);
+      expect(cena.elenco.gente.map((a) => a.mala)).toEqual([null, null]);
       abrir(1); roda(q); cena.mostrarFicha(null); roda(6);
       expect(cena.elenco.gente.map((a) => a.quem.id).sort()).toEqual([1, 3, 4]);
     }
@@ -93,7 +96,7 @@ describe('tutorial', () => {
     const { cena, partida, abrir, roda } = montar();
     emAndamento(partida); cena.entrar('parado', true);
     abrir(2); roda(3); partida.voltar(); roda(9);
-    expect(cena.elenco.gente.map((a) => `${a.tipo} ${a.papel}`)).toEqual(['urso mora']);
+    expect(cena.elenco.gente.map((a) => `${a.tipo} ${a.papel}`)).toEqual(['robo espera']);
   });
   it('bolinhas que ainda voavam contam na hora, em vez de sumir do contador', () => {
     const { cena, partida, abrir, m } = montar();
@@ -101,21 +104,24 @@ describe('tutorial', () => {
     m.aCaminho.bolinhas = 9; m.aCaminho.sucata = 4; abrir(0);
     expect(m.aCaminho).toEqual({ sucata: 0, bolinhas: 0 });
   });
-  it('conta a história inteira com as regras de verdade: barraco, morador, caixa cheia e uma parede no chão', () => {
-    const { cena, partida, abrir, roda } = montar(), tipos = () => cena.demonstracao!.areas.caixa!.map((p) => p?.tipo ?? null);
-    partida.comecar('Vila'); cena.entrar('parado', true);
-    abrir(1); roda(7);
-    expect(tipos()).toEqual(['barraco', null, null, null, null, null]);
-    abrir(2); roda(7);
-    expect(cena.demonstracao!.moradores).toHaveLength(1); expect(cena.demonstracao!.oficina).toHaveLength(0);
-    abrir(3); roda(1);
+  it('conta a história inteira com as regras de verdade: oficina, robô, casa certa, carta, caixa cheia e uma parede no chão', () => {
+    const { cena, partida, abrir, roda } = montar(), e = () => cena.demonstracao!, tipos = () => e().areas.caixa!.map((p) => p?.tipo ?? null);
+    partida.comecar('Vila'); cena.entrar('parado', true); const tinha = sucata(partida.cidade!);
+    abrir(1); roda(7); expect(e().temOficina).toBe(true); expect(e().quintal.montinhos.length).toBeGreaterThan(0);
+    abrir(2); roda(7); expect(e().esperando.map((b) => b.tipo)).toEqual(['robo']); expect(e().oficina).toHaveLength(0);
+    abrir(3); roda(8.5); expect(e().moradores.map((m) => m.tipo).sort()).toEqual(['robo', 'urso']); expect(e().areas.caixa![5]!.morador).not.toBeNull();
+    abrir(6); roda(2); expect(e().cartas.map((k) => k.culpa)).toEqual(['palhaco']);
     // o contador mostra o que dá para encher a caixa e abrir uma parede, e termina em zero
-    expect(cena.demonstracao!.sucata).toBeGreaterThan(FAIXAS[0]);
-    roda(9);
-    expect(tipos()).toEqual(['barraco', 'mineradora', 'barraco', 'barraco', 'torre', 'quartel']);
-    expect(cena.demonstracao!.areas.direita).toHaveLength(4); expect(Math.floor(cena.demonstracao!.sucata)).toBe(0);
+    abrir(7); roda(0.5); expect(sucata(e())).toBeGreaterThan(FAIXAS[0]);
+    roda(9); expect(tipos().every(Boolean)).toBe(true); expect(e().areas.direita).toHaveLength(4); expect(Math.floor(sucata(e()))).toBe(0);
     cena.mostrarFicha(null);
-    expect(cena.demonstracao).toBeNull(); expect(partida.cidade!.areas.caixa!.every((p) => p === null)).toBe(true); expect(partida.cidade!.sucata).toBe(0);
+    expect(cena.demonstracao).toBeNull(); expect(partida.cidade!.areas.caixa!.every((p) => p === null)).toBe(true); expect(sucata(partida.cidade!)).toBe(tinha);
+  });
+  it('voltar um passo mostra a cena dele de novo, inteira, sem desfazer nada da cidade de quem joga', () => {
+    const { cena, partida, abrir, roda } = montar();
+    emAndamento(partida); cena.entrar('parado', true); const antes = JSON.stringify(partida.salvo);
+    for (const passo of [7, 6, 5, 4, 3, 2, 1, 0]) { abrir(passo); roda(3); expect(JSON.stringify(partida.salvo)).toBe(antes); }
+    cena.mostrarFicha(null); roda(1); expect(cena.elenco.gente.map((a) => a.quem.id).sort()).toEqual([1, 3, 4]);
   });
   it('o saco do Trambolho não fica esquecido no gramado de quem não tem Trambolho', () => {
     const { cena, partida, abrir, roda } = montar(), solto = () => cena.elenco.trambolho.grupo.children.filter((o) => o.visible).length;

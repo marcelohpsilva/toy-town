@@ -7,24 +7,16 @@ import { Caminhada, Rota, andarPalhaco } from '../src/cena/cidade/andar';
 import { Corda } from '../src/cena/cenas/consertos/corda';
 import type { Mundo } from '../src/cena/mundo';
 
-interface Meia { t: { pontos: Float32Array; aneis: number } | null; m: THREE.Mesh }
-const dentro = (b: Palhaco) => b as unknown as { meias: Meia[]; sapatos: THREE.Group[] };
-const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), inv = new THREE.Matrix4();
+const dentro = (b: Palhaco) => b as unknown as { meias: THREE.Mesh[]; sapatos: THREE.Group[] };
+const A = new THREE.Vector3(), C = new THREE.Vector3(), inv = new THREE.Matrix4();
 /** Devolve o primeiro problema que encontrar nas duas pernas. */
 function perna(b: Palhaco): string | null {
   const { meias, sapatos } = dentro(b);
   for (const i of [0, 1]) {
-    const { t } = meias[i], sp = sapatos[i];
+    const m = meias[i], sp = sapatos[i];
     sp.updateMatrix();
-    if (t) {
-      const p = t.pontos, n = t.aneis;
-      let antes: THREE.Vector3 | null = null;
-      for (let k = 1; k < n; k++) {
-        const d = A.fromArray(p, k * 3).sub(B.fromArray(p, k * 3 - 3)); if (!(d.length() > 1e-4)) return `meia ${i} sem comprimento`;
-        d.normalize(); if (antes && antes.dot(d) < 0.9) return `meia ${i} dobrada`; if (d.y < 0.35) return `meia ${i} deitada`; antes = d.clone();
-      }
-      const l = A.fromArray(p, 0).distanceTo(B.fromArray(p, n * 3 - 3)); if (l > 0.5) return `meia ${i} esticada: ${l.toFixed(2)}`;
-    }
+    // a meia tem forma fixa: só vira e estica inteira
+    const l = m.scale.y, d = A.set(0, 1, 0).applyQuaternion(m.quaternion); if (!(l > 0.02)) return `meia ${i} sem comprimento`; if (l > 0.5) return `meia ${i} esticada: ${l.toFixed(2)}`; if (d.y < 0.35) return `meia ${i} deitada`;
     for (const [x, y] of [[-0.12, 0], [0.54, 0]]) { const h = C.set(x, y, 0).applyMatrix4(sp.matrix).y; if (h < -0.012) return `sapato ${i} afundou ${h.toFixed(3)}`; }
     // o peito do pé contra o fundo da caixa, no lugar em que ele está
     C.set(0.17, 0.215, 0).applyMatrix4(sp.matrix).applyMatrix4(inv.copy(b.caixa.matrix).invert());
@@ -59,6 +51,15 @@ describe('pernas do palhaço', () => {
       if (vez % 2) { g.sair(); g.entrar(); }
     }
     expect(saltos).toBeGreaterThan(12);
+  });
+  it('girando no ritmo de um dedo, os pés nunca tremem, nem com quadros lentos', () => {
+    for (const dt of [1 / 60, 1 / 30, 1 / 20]) for (const vel of [6, 12, 20, 30]) {
+      const { palhaco, g } = montar(), { sapatos } = dentro(palhaco); let a = 0, t = 0, muda = 0, antes = 0, sinal = 0; g.pegar(0, 0);
+      const fim = 2.4; let n = 0;
+      while (t < fim && !g.pronto) { a += vel * dt; g.arrastar(a, 0); g.avancar(dt, (t += dt)); const z = sapatos[0].rotation.z, d = z - antes; expect(Math.abs(d), `tranco com ${vel} rad/s`).toBeLessThan(0.12); const s = Math.abs(d) > 0.02 ? Math.sign(d) : 0; if (s && s !== sinal) { if (sinal) muda++; sinal = s; } antes = z; n++; }
+      // no máximo sobe e desce uma vez por volta da manivela
+      expect(muda, `${vel} rad/s a ${Math.round(1 / dt)} quadros`).toBeLessThanOrEqual(Math.ceil((2 * a) / (Math.PI * 2)) + 1); expect(n).toBeGreaterThan(10);
+    }
   });
   it('todas as animações dele, uma emendada na outra', () => {
     const b = new Palhaco(null), l = Object.keys(DURACAO_PALHACO) as AnimPalhaco[]; let k = 0;

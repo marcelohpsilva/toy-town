@@ -19,7 +19,7 @@ export class Corda extends Gesto {
   readonly enquadro = PERTO;
   private fase: 'dentro' | 'fora' | 'volta' = 'dentro';
   /** Ângulo da manivela e quartos de volta já dados. */
-  private angulo = 0; private v = 0; private notas = 0; private marca = 0;
+  private angulo = 0; private v = 0; private giroMedio = 0; private anguloAntes = 0; private notas = 0; private marca = 0;
   private segura = false; private a0 = 0; private folga = 0; private mexe = 0; private tf = 0; private agora = 0; private tNota = -9;
   private susto: Susto = 'certo'; private vezes = 0; private nota = FIM;
   /** Instantes das surpresas em andamento: a espera do atrasado e a corda que escapa. */
@@ -121,7 +121,7 @@ export class Corda extends Gesto {
   // ---------- quadro a quadro ----------
   avancar(dt: number, t: number): void {
     const { palhaco: p, palco, quintal: q } = this.m;
-    this.agora = t; this.quieto += dt; this.tf += dt; this.mexe = Math.max(0, this.mexe - dt * 3);
+    this.agora = t; this.giroMedio += (Math.abs(this.angulo - this.anguloAntes) / Math.max(dt, 1e-3) - this.giroMedio) * (1 - Math.exp(-dt * 6)); this.anguloAntes = this.angulo; this.quieto += dt; this.tf += dt; this.mexe = Math.max(0, this.mexe - dt * 3);
     if (this.fase === 'dentro') this.esperar(dt);
     if (this.fase === 'fora' && this.tf >= 1.5 && this.tf - dt < 1.5) palco.enquadrar(FORA, false);
     // sem ninguém girando, a mola ganha: ele sobe de novo
@@ -169,7 +169,9 @@ export class Corda extends Gesto {
     m[0] = { ...maoNaBorda(1), x: 0.24, z: 0.47, rx: 1.6, rz: 0, dobra: 0.3 }; m[1] = { ...maoNaBorda(-1), z: -0.2, dobra: 0.3 };
     // cada nota aperta mais a mola: a caixa incha e treme
     const bate = Math.exp(-(this.agora - this.tNota) * 9);
-    p.bRola = 0.016 * Math.sin(this.angulo * 2) * g + 0.03 * k * k * g * Math.sin(t * 52); p.bAperta = 1 + (0.03 + 0.05 * k) * bate; p.s1r = 0.42 * bate * (this.notas % 2); p.s2r = 0.42 * bate * (1 - (this.notas % 2));
+    p.bRola = 0.014 * Math.sin(this.angulo) * g + 0.02 * k * k * g * Math.sin(t * 34); p.bAperta = 1 + (0.03 + 0.05 * k) * bate;
+    // os pés acompanham a manivela, um de cada vez, num balanço só. Quanto mais rápido o dedo, mais ele finca os pés no chão
+    const pe = 0.26 / (1 + (this.giroMedio / 7) ** 2), s = Math.sin(this.angulo); p.s1r = pe * g * Math.max(0, s) ** 2; p.s2r = pe * g * Math.max(0, -s) ** 2;
     p.tampa = FRESTA + 0.035 * k * k * g * Math.abs(Math.sin(t * 40));
     // tamborila junto com a caixinha, uma luva por nota; perto do fim, aperta a tábua
     const aperta = k * k * g; for (const i of [0, 1]) { const toca = bate * (this.notas % 2 === i ? 1 : 0); m[i].dobra = misturar(0.3 - 0.3 * toca, 0.75, aperta); m[i].abre = 0.25 + 0.3 * toca; m[i].y += 0.02 * toca; }
@@ -179,7 +181,7 @@ export class Corda extends Gesto {
       const s = suave((e - 2.6) / 0.4); p.alt += 0.42 * s; p.tampa = misturar(p.tampa, 0.8, s); fazerCara(p, CARAS.desconfiado, s); p.cabY = x.olhoY * misturar(0.3, 0.75, s); p.cabP = x.olhoP * 0.5 * s;
       return;
     }
-    if (this.escapa >= 0) { const f = this.escapa > 0 ? 1 : limitar(this.forca / 4, 0, 1); p.bAperta = 1 - 0.12 * f; p.bRola = 0.04 * f * Math.sin(t * 60); p.by = 0.03 * f * Math.abs(Math.sin(t * 33)); if (this.escapa > 0.72) { p.bAperta = 0.8; p.bRola = 0; p.by = 0; } for (const i of [0, 1]) m[i].dobra = misturar(m[i].dobra, 0.85, f); return; }
+    if (this.escapa >= 0) { const f = this.escapa > 0 ? 1 : limitar(this.forca / 4, 0, 1); p.bAperta = 1 - 0.12 * f; p.bRola = 0.03 * f * Math.sin(t * 36); if (this.escapa > 0.72) { p.bAperta = 0.8; p.bRola = 0; p.by = 0; } for (const i of [0, 1]) m[i].dobra = misturar(m[i].dobra, 0.85, f); return; }
     if (this.espiando) this.espiar(x, suave((this.quieto - 1.5) / 0.16), suave((this.quieto - 1.8) / 0.12));
     // ninguém deu corda ainda: a manivela se oferece
     if (this.v < 0.5 && this.quieto > 2.2) { const u = (this.quieto - 2.2) % 2.4; p.manivela += 0.42 * janela(u, 0.05, 0.5, 0.18) * (0.8 + 0.2 * Math.sin(u * 26));

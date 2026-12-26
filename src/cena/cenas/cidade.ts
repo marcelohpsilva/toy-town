@@ -575,7 +575,8 @@ export class CenaCidade extends Cena {
   private ensinar(passo: number): void {
     const { m, elenco } = this, real = m.partida?.cidade;
     if (!real) return;
-    const continua = this.armado === passo;
+    // o passo das casas precisa de um vizinho e de casas vagas, que o anterior não tem: esse sempre começa do próprio cenário
+    const continua = this.armado === passo && passo !== 3;
     this.agenda = []; this.mira = this.muda = null; this.armado = -1;
     if (!continua) { this.armar(passo, real.nome); this.refazer(true); }
     const e = this.ensaio!, c = e.cidade!, fim = (t: number) => this.agendar(t, () => { this.armado = passo + 1; });
