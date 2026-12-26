@@ -1,12 +1,11 @@
 // Quarenta moradores ao mesmo tempo, cada um com a própria vida. Serve para medir o aparelho e para mexer com todo mundo de uma vez.
 import * as THREE from 'three';
 import type { Boneco } from '../../bonecos/boneco';
-import { aberto, cruzar, encarar, levar } from '../../bonecos/palhaco/gestos';
-import { DURACAO_PALHACO, Palhaco, type AnimPalhaco, type Contexto } from '../../bonecos/palhaco/modelo';
+import { aberto, levar } from '../../bonecos/palhaco/gestos';
+import { DURACAO_PALHACO, Palhaco, type AnimPalhaco } from '../../bonecos/palhaco/modelo';
 import { CARAS, fazerCara } from '../../bonecos/palhaco/rosto';
 import { fazer } from '../../bonecos/boneco';
-import { olhar as olharRobo } from '../../bonecos/robo/gestos';
-import { DURACAO_ROBO, Robo, type AnimRobo, type CtxRobo } from '../../bonecos/robo/modelo';
+import { DURACAO_ROBO, Robo, type AnimRobo } from '../../bonecos/robo/modelo';
 import { CARAS_ROBO } from '../../bonecos/robo/rosto';
 import { olhar as olharUrso, ronco } from '../../bonecos/urso/gestos';
 import { DURACAO_URSO, Urso, type AnimUrso, type CtxUrso } from '../../bonecos/urso/modelo';
@@ -14,6 +13,7 @@ import { CARAS_URSO } from '../../bonecos/urso/rosto';
 import { janela, limitar, misturar, pulso, sorteio, suave, trilha } from '../../nucleo/matematica';
 import { planejarFala } from '../../som/fala';
 import { receita, type NomeSom } from '../../som/receitas';
+import { bravoPalhaco, bravoRobo, bravoUrso, deCostas } from '../batepe';
 import { CORO as R, QUEDA, chegada } from '../coro';
 import { Turma, type Matiz } from '../multidao';
 import type { Anim } from '../mundo';
@@ -228,42 +228,21 @@ export class CenaMultidao extends Cena {
     // cada um segue a própria programação; na reclamação e na tontura, todos fazem a mesma coisa
     if (!coro && !tonto) { g.t += dt; const lista = VIDA[tipo], d = this.dura(tipo, lista[g.ato]); if (g.t >= d) { g.t -= d; g.ato = (g.ato + 1) % lista.length; g.vez++; if (lista[g.ato] === 'surpresa' && g.caiu) this.dizer(g, 'boing', 0.5); } }
     g.olha += dt;
-    const ergue = g.ola ? janela(p, -0.05, 0.46, 0.1) : 0, olha = janela(g.olha, 0, 1.1, 0.14), costas = coro ? suave((t - R.costas - g.atraso * 0.5) / 0.42) * (1 - suave((t - R.fim + 0.45) / 0.4)) : 0;
+    const ergue = g.ola ? janela(p, -0.05, 0.46, 0.1) : 0, olha = janela(g.olha, 0, 1.1, 0.14), costas = coro ? deCostas(t, g.atraso) : 0;
     const vira = perdido ? suave((t - R.corre) / 0.32) * (1 - suave((t - R.fim + 0.45) / 0.4)) : costas, girou = Math.sin(limitar(vira, 0, 1) * Math.PI);
     const frente = coro ? misturar(g.giro, -Math.PI / 2 + 0.35 * limitar(-g.x / 3, -1, 1), suave(u / 0.25) * (1 - suave((t - R.fim + 0.5) / 0.4))) : g.giro;
     b.casa.x = g.x; b.casa.z = g.z; b.casa.giro = frente + Math.PI * vira;
     y += 0.09 * Math.abs(Math.sin(vira * Math.PI * 2)) * (girou > 0 ? 1 : 0);
     // a pisada: todos saem do chão e chegam juntos
     if (coro) y += 0.26 * Math.sin(Math.PI * limitar((t - R.bate + 0.24) / 0.24, 0, 1));
-    if (tipo === 'robo') (b as Robo).atualizar(dt, { anim: (coro ? 'montagem' : tonto ? 'tonto' : VIDA.robo[g.ato]) as AnimRobo, t: coro ? t : tonto ? Math.max(0, t - g.atraso) : g.t, vez: g.vez, camera, outro: g.vizinho, ajuste: (x) => { if (coro) this.bravoRobo(x, t, u, vira); if (olha) { x.p.cabY = misturar(x.p.cabY, limitar(x.outroY, -1.1, 1.1), olha); fazer(x.p, CARAS_ROBO.susto, olha * 0.7); } if (ergue) { fazer(x.p, CARAS_ROBO.gentil, ergue); x.boca = 'riso'; for (const i of [0, 1]) Object.assign(x.m[i], { esp: 'corpo', x: misturar(x.m[i].x, 0.12, ergue), y: misturar(x.m[i].y, 1.12, ergue), z: misturar(x.m[i].z, (i ? -1 : 1) * 0.78, ergue), garra: 1 }); } x.p.amassa *= amassa; } });
-    else if (tipo === 'urso') (b as Urso).atualizar(dt, { anim: (coro ? 'costura' : tonto ? 'tonto' : VIDA.urso[g.ato]) as AnimUrso, t: coro ? t : tonto ? Math.max(0, t - g.atraso) : g.t, vez: g.vez, camera, outro: g.vizinho, ajuste: (x) => { if (perdido) this.dormiuNoPonto(x, t); else if (coro) this.bravoUrso(x, t, u, vira); if (olha) { x.p.cabY = misturar(x.p.cabY, limitar(x.outroY, -1.1, 1.1), olha); fazer(x.p, CARAS_URSO.acordou, olha * 0.8); } if (ergue) { fazer(x.p, CARAS_URSO.manso, ergue); x.p.boca = Math.max(x.p.boca, 0.9 * ergue); for (const i of [0, 1]) Object.assign(x.m[i], { esp: 'corpo', x: misturar(x.m[i].x, 0.14, ergue), y: misturar(x.m[i].y, 1.02, ergue), z: misturar(x.m[i].z, (i ? -1 : 1) * 0.54, ergue), dobra: misturar(x.m[i].dobra, -0.6, ergue) }); } x.p.amassa *= amassa; } });
-    else (b as Palhaco).atualizar(dt, { anim: (coro ? 'solto' : tonto ? 'tonto' : VIDA.palhaco[g.ato]) as AnimPalhaco, t: coro ? t : tonto ? Math.max(0, t - g.atraso) : g.t, camera, outro: g.vizinho, ajuste: (x) => { if (coro) this.bravoPalhaco(x, t, u, vira); if (olha) { x.p.cabY = misturar(x.p.cabY, limitar(x.outroY, -1.1, 1.1), olha); fazerCara(x.p, CARAS.susto, olha * 0.8); } if (ergue) { fazerCara(x.p, CARAS.feliz, ergue); for (const i of [0, 1]) x.m[i] = levar(x.m[i], aberto(i ? -1 : 1, 0.95, 0.62), ergue); } x.p.bAperta *= amassa; } });
+    if (tipo === 'robo') (b as Robo).atualizar(dt, { anim: (coro ? 'montagem' : tonto ? 'tonto' : VIDA.robo[g.ato]) as AnimRobo, t: coro ? t : tonto ? Math.max(0, t - g.atraso) : g.t, vez: g.vez, camera, outro: g.vizinho, ajuste: (x) => { if (coro) bravoRobo(x, t, u, vira); if (olha) { x.p.cabY = misturar(x.p.cabY, limitar(x.outroY, -1.1, 1.1), olha); fazer(x.p, CARAS_ROBO.susto, olha * 0.7); } if (ergue) { fazer(x.p, CARAS_ROBO.gentil, ergue); x.boca = 'riso'; for (const i of [0, 1]) Object.assign(x.m[i], { esp: 'corpo', x: misturar(x.m[i].x, 0.12, ergue), y: misturar(x.m[i].y, 1.12, ergue), z: misturar(x.m[i].z, (i ? -1 : 1) * 0.78, ergue), garra: 1 }); } x.p.amassa *= amassa; } });
+    else if (tipo === 'urso') (b as Urso).atualizar(dt, { anim: (coro ? 'costura' : tonto ? 'tonto' : VIDA.urso[g.ato]) as AnimUrso, t: coro ? t : tonto ? Math.max(0, t - g.atraso) : g.t, vez: g.vez, camera, outro: g.vizinho, ajuste: (x) => { if (perdido) this.dormiuNoPonto(x, t); else if (coro) bravoUrso(x, t, u, vira); if (olha) { x.p.cabY = misturar(x.p.cabY, limitar(x.outroY, -1.1, 1.1), olha); fazer(x.p, CARAS_URSO.acordou, olha * 0.8); } if (ergue) { fazer(x.p, CARAS_URSO.manso, ergue); x.p.boca = Math.max(x.p.boca, 0.9 * ergue); for (const i of [0, 1]) Object.assign(x.m[i], { esp: 'corpo', x: misturar(x.m[i].x, 0.14, ergue), y: misturar(x.m[i].y, 1.02, ergue), z: misturar(x.m[i].z, (i ? -1 : 1) * 0.54, ergue), dobra: misturar(x.m[i].dobra, -0.6, ergue) }); } x.p.amassa *= amassa; } });
+    else (b as Palhaco).atualizar(dt, { anim: (coro ? 'solto' : tonto ? 'tonto' : VIDA.palhaco[g.ato]) as AnimPalhaco, t: coro ? t : tonto ? Math.max(0, t - g.atraso) : g.t, camera, outro: g.vizinho, ajuste: (x) => { if (coro) bravoPalhaco(x, t, u, vira); if (olha) { x.p.cabY = misturar(x.p.cabY, limitar(x.outroY, -1.1, 1.1), olha); fazerCara(x.p, CARAS.susto, olha * 0.8); } if (ergue) { fazerCara(x.p, CARAS.feliz, ergue); for (const i of [0, 1]) x.m[i] = levar(x.m[i], aberto(i ? -1 : 1, 0.95, 0.62), ergue); } x.p.bAperta *= amassa; } });
     b.raiz.position.y += y;
   }
   private dura(tipo: Tipo, anim: string): number { return tipo === 'robo' ? DURACAO_ROBO[anim as AnimRobo] : tipo === 'urso' ? DURACAO_URSO[anim as AnimUrso] : DURACAO_PALHACO[anim as AnimPalhaco]; }
 
   // ---------- a reclamação ----------
-  private forcas(t: number, u: number) {
-    const k = suave(u / 0.16) * (1 - suave((t - R.fim + 0.5) / 0.4)), pisca = janela(t, R.pisca, R.pisca + 0.07, 0.04), respira = trilha(t, R.respira, 0, R.bate - 0.1, 1, R.bate, 0), v = t - R.bate, bate = v > 0 ? Math.exp(-v * 7) * Math.cos(v * 24) : 0;
-    return { k, pisca, respira, bate, grita: janela(t, R.bate - 0.02, R.bate + 0.4, 0.05), pe: Math.max(0, trilha(t, R.respira + 0.1, 0, R.bate - 0.06, 1, R.bate, 0)) };
-  }
-  private bravoRobo(x: CtxRobo, t: number, u: number, vira: number): void {
-    const { p, m } = x, f = this.forcas(t, u);
-    olharRobo(x, f.k * (1 - vira), 0.85); p.cabP += 0.3 * vira; p.amassa *= 1 + 0.12 * f.respira - 0.2 * f.bate; fazer(p, CARAS_ROBO.bravo, f.k); x.boca = f.grita > 0.3 ? 'riso' : f.k > 0.3 ? 'brava' : 'sorriso';
-    p.palpE *= 1 - f.pisca; p.palpD *= 1 - f.pisca; p.cy += 0.05 * f.respira - 0.05 * f.bate; p.p1y += 0.2 * f.pe; p.rola -= 0.09 * f.pe; p.tampa += 0.4 * Math.max(0, f.bate); p.frente += 0.12 * f.grita - 0.08 * f.respira; p.treme = 0.5 * f.grita;
-    for (const i of [0, 1]) Object.assign(m[i], { x: misturar(m[i].x, 0.12, f.k), y: misturar(m[i].y, 0.22, f.k), z: (i ? -1 : 1) * misturar(0.6, 0.56, f.k), livre: 1 });
-  }
-  private bravoUrso(x: CtxUrso, t: number, u: number, vira: number): void {
-    const { p, m } = x, f = this.forcas(t, u);
-    olharUrso(x, f.k * (1 - vira), 0.8); p.cabP += 0.3 * vira; fazer(p, CARAS_URSO.bravo, f.k); p.boca = 0.8 * f.grita;
-    p.palpE *= 1 - f.pisca; p.palpD *= 1 - f.pisca; p.barriga += 0.7 * f.respira; p.cy += 0.04 * f.respira; p.p1y += 0.17 * f.pe; p.rola -= 0.1 * f.pe; p.amassa *= 1 + 0.12 * f.respira - 0.24 * f.bate; p.frente += 0.12 * f.grita;
-    for (const i of [0, 1]) Object.assign(m[i], { x: misturar(m[i].x, 0.16, f.k), y: misturar(m[i].y, 0.05, f.k), z: (i ? -1 : 1) * misturar(0.5, 0.42, f.k), dobra: misturar(m[i].dobra, 0.3, f.k) });
-  }
-  private bravoPalhaco(x: Contexto, t: number, u: number, vira: number): void {
-    const { p, m } = x, f = this.forcas(t, u);
-    encarar(x, f.k * (1 - vira)); p.cabP += 0.3 * vira; fazerCara(p, CARAS.bravo, f.k); p.boca = misturar(p.boca, 0.9, f.grita); if (f.pisca > 0.5) p.palpE = p.palpD = 0;
-    cruzar(m, f.k); p.alt += 0.32 * f.respira - 0.45 * f.grita; p.s1y += 0.16 * f.pe; p.s1r += 0.2 * f.pe; p.freio = 0.5 * f.k; p.chY += 0.3 * Math.max(0, f.bate); p.bAperta *= 1 - 0.16 * f.bate;
-  }
   /** Todos viraram as costas. Ele dormiu em pé e só percebe depois. */
   private dormiuNoPonto(x: CtxUrso, t: number): void {
     const { p, m, c } = x, dorme = 1 - suave((t - R.acorda) / 0.12), ve = t - R.percebe;

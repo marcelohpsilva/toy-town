@@ -1,17 +1,27 @@
-// Liga tudo: cena, sons, oficina e caderno. A interface em React só conversa com esta classe.
+// Liga tudo: partida, cena, sons, oficina de fabricação e gravação. A interface em React só conversa com esta classe.
 import { CenaAdivinha } from './cena/cenas/adivinha';
+import type { CenaCidade } from './cena/cenas/cidade';
 import { CenaConsertos } from './cena/cenas/consertos';
 import type { CenaMultidao } from './cena/cenas/multidao';
 import type { Anim, Tela } from './cena/mundo';
 import { Mundo } from './cena/mundo';
 import { Caderno } from './nucleo/caderno';
+import type { NomeDaFigura } from './nucleo/figuras';
+import { Guarda } from './nucleo/guarda';
+import { Partida, type Ficha } from './partida';
+import { proximoPasso, type Passo } from './regras/cidade';
+import type { FerramentaId, ModeloDeCasa } from './regras/conteudo';
+import { MINUTO } from './regras/precos';
+import { escreverBackup, lerBackup, type Salvo } from './regras/salvo';
 import { Encomendas } from './som/encomendas';
 import { ABERTURA, Motor, ordemDeFabricacao } from './som/motor';
 import { receita, type Dono, type NomeSom } from './som/receitas';
 
 export type Morador = 'snow' | 'palhaco' | 'robo' | 'urso';
 export type Aba = Morador | 'cenas' | 'oficina' | 'sons';
-const abaDa = (t: Tela): Aba => (t === 'consertos' ? 'oficina' : t === 'juntos' || t === 'caixa' || t === 'multidao' || t === 'adivinha' ? 'cenas' : t);
+/** Onde o jogador está: na cidade, consertando alguém ou nos bastidores, que guardam as cenas de teste. */
+export type Lugar = 'cidade' | 'oficina' | 'bastidores';
+const abaDa = (t: Tela): Aba => (t === 'consertos' ? 'oficina' : t === 'snow' || t === 'palhaco' || t === 'robo' || t === 'urso' ? t : 'cenas');
 /** O que cada tela mostra ao abrir. */
 const COMECO: Partial<Record<Tela, Anim>> = { juntos: 'encontro', caixa: 'caixa', consertos: 'encaixar' };
 /** Reclamações com o jogador que o botão "Dar bronca" percorre. Sozinhas, elas aparecem quando ele cutuca, gira ou some demais. */
@@ -20,6 +30,13 @@ const CASA_DO_SOM: Partial<Record<Dono, Morador>> = { Snow: 'snow', 'Palhaço de
 export interface MedidaDaCena { qps: number; pior: number; triangulos: number; pecas: number; nitidez: number }
 export interface Estado {
   fase: 'carregando' | 'entrada' | 'jogo';
+  lugar: Lugar;
+  /** O papel aberto por cima da cidade. */
+  ficha: Ficha | null;
+  /** Frase que aparece e some sozinha. */
+  recado: { id: number; texto: string; figura?: NomeDaFigura } | null;
+  /** As abas de papelão fecham enquanto o lugar muda. */
+  cortina: boolean;
   aba: Aba; tela: Tela; anim: Anim;
   /** Muda a cada recomeço, para a barrinha de tempo reiniciar. */
   vez: number;
@@ -38,6 +55,8 @@ export class Jogo {
   readonly mundo: Mundo;
   readonly motor = new Motor();
   readonly caderno = new Caderno();
+  readonly partida = new Partida();
+  readonly guarda = new Guarda();
   private oficina: Encomendas;
   private ouvintes = new Set<() => void>();
   estado: Estado;
@@ -46,16 +65,26 @@ export class Jogo {
   private rodando = true;
   private faltaParaAbrir = new Set<NomeSom>(ABERTURA);
   private primeiroQuadro = 0;
+  private lido: Promise<void>;
 
   constructor(palco: HTMLElement) {
     this.mundo = new Mundo(palco, null);
     this.mundo.som = this.motor;
+    this.mundo.partida = this.partida;
+    this.mundo.abrirFicha = (f) => this.abrirFicha(f);
+    this.mundo.recado = (texto, figura) => this.recado(texto, figura);
+    this.mundo.pedirOficina = (s) => this.pedirOficina(s);
+    this.mundo.aoContar = () => this.avisar();
+    this.partida.aoMudar = () => this.guarda.gravar(this.partida.salvo);
+    this.partida.ouvir((a) => { if (a.que === 'recolheu' || a.que === 'corda') this.partida.marcar(a.que); if (a.que !== 'passou' || a.passagem.punhados || a.passagem.enguicou || a.passagem.parou) this.avisar(); });
+    this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
+    this.lido = this.guarda.abrir().then((s) => { if (s) this.partida.carregar(s); this.avisar(); });
     this.mundo.escolher('palhaco', 'guardado');
     const ordem = ordemDeFabricacao();
-    this.estado = { fase: 'carregando', aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, snowEm: 0, sonsEm: 0 };
+    this.estado = { fase: 'carregando', lugar: 'cidade', ficha: null, recado: null, cortina: false, aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, snowEm: 0, sonsEm: 0 };
     this.mundo.antesDeMudar = () => this.medir();
     this.mundo.aoMudar = (tela, anim) => { const d = this.mundo.duracaoTotal; this.mudar({ tela, anim, vez: this.estado.vez + 1, duracao: d < 600 ? d : 0, dica: this.dica() }); };
-    this.mundo.palco.aoTocar = (x, y) => { if (this.estado.fase === 'jogo') this.mundo.cutucar(x, y); else this.entrar(); };
+    this.mundo.palco.aoTocar = (x, y) => { if (this.estado.fase === 'jogo') this.mundo.cutucar(x, y); else this.jogar(); };
     this.caderno.aoMudar = () => { this.aplicarPreferencias(); this.avisar(); };
     this.aplicarPreferencias();
     void this.caderno.ligarBanco();
@@ -76,14 +105,16 @@ export class Jogo {
 
     let saiu = 0;
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { saiu = Date.now(); this.medir(); this.motor.pausar(); return; }
+      if (document.hidden) { saiu = Date.now(); this.medir(); this.motor.pausar(); this.sair(); return; }
       this.antes = 0;
       void this.motor.retomar();
+      this.chegar();
       // quem foi embora no meio e voltou ouve o que os brinquedos acharam disso
       const m = saiu && this.mundo.acordado ? this.mundo.paciencia.voltou((Date.now() - saiu) / 1000) : null;
       if (m) setTimeout(() => this.mundo.reclamar(m), 700);
     });
     window.addEventListener('pageshow', () => void this.motor.retomar());
+    window.addEventListener('pagehide', () => this.sair());
     // depois de uma ligação ou da tela bloqueada, o iPhone só devolve o áudio num toque
     for (const ev of ['touchend', 'click'] as const) window.addEventListener(ev, () => { if (this.motor.ctx && !this.motor.ligado) void this.motor.retomar(); }, { passive: true });
     const comecar = () => requestAnimationFrame(this.quadro);
@@ -99,6 +130,7 @@ export class Jogo {
     this.mundo.avancar(Math.min(0.05, passou / 1000));
     this.mundo.desenhar();
     if (passou < 1000) this.mundo.palco.contar(passou);
+    if (this.estado.fase === 'jogo' && agora - this.batida > 250) this.bater(agora);
     if (this.estado.fase !== 'carregando') return;
     const t = performance.now();
     this.primeiroQuadro ||= t;
@@ -106,11 +138,12 @@ export class Jogo {
   };
   /** Monta os outros moradores aos poucos, enquanto ninguém espera por eles, para a primeira visita não engasgar. */
   private aquecer(): void {
-    const m = this.mundo, passos = [() => void m.robo, () => void m.urso, () => (m.cena('multidao') as CenaMultidao).adiantar(), () => void m.preparar()];
+    // a cidade vem primeiro: é para lá que o jogador vai
+    const m = this.mundo, c = () => this.cidadeEmCena, passos = [() => void c(), () => c().adiantar(), () => c().adiantar(), () => c().adiantar(), () => void m.urso, () => void m.robo, () => (m.cena('multidao') as CenaMultidao).adiantar(), () => void m.preparar()];
     const seguir = () => {
       if (!this.rodando) return;
-      // nunca no meio do primeiro salto do palhaço
-      if (document.hidden || (this.estado.fase === 'jogo' && m.anim === 'surpresa')) { setTimeout(seguir, 500); return; }
+      // nunca no meio de uma cena que o jogador está vendo
+      if (document.hidden || (this.estado.fase === 'jogo' && (m.anim === 'surpresa' || this.estado.cortina || c().estreando))) { setTimeout(seguir, 500); return; }
       passos.shift()?.();
       if (passos.length) setTimeout(seguir, 350);
     };
@@ -119,15 +152,142 @@ export class Jogo {
   /** Para os testes, que andam o relógio na mão. */
   parar(): void { this.rodando = false; }
 
-  // ---------- comandos da interface ----------
-  /** O primeiro toque: libera o áudio e solta o palhaço. */
-  entrar(): void {
+  // ---------- entrar no jogo ----------
+  /** O primeiro toque: libera o áudio, solta o palhaço e, no susto, a caixa vira cortina. */
+  private entrar(depois: () => void): void {
     if (this.estado.fase !== 'entrada') return;
     this.mudar({ fase: 'jogo' });
-    const abrir = () => { this.mundo.acordado = true; this.mundo.escolher('palhaco', 'surpresa'); };
+    const abrir = () => { this.mundo.acordado = true; this.mundo.escolher('palhaco', 'surpresa'); depois(); };
     // o som precisa estar ligado quando a mola saltar, mas a cena não espera por ele para sempre
     void Promise.race([this.motor.ligar(), new Promise((r) => setTimeout(r, 350))]).then(abrir, abrir);
   }
+  jogar(): void { this.entrar(() => void Promise.all([this.lido, new Promise((r) => setTimeout(r, 1500))]).then(() => this.irParaCidade())); }
+  verBastidores(): void {
+    if (this.estado.fase === 'entrada') { this.mudar({ lugar: 'bastidores' }); this.entrar(() => {}); return; }
+    this.sair();
+    this.fecharCortina(() => { this.mudar({ lugar: 'bastidores' }); this.atuar('palhaco', 'parado'); });
+  }
+  /** Fecha as abas, troca o que está atrás e abre de novo. */
+  private fecharCortina(troca: () => void): void {
+    if (this.estado.cortina) return;
+    this.mudar({ cortina: true, ficha: null });
+    this.motor.tocar('abaAbre', { vol: 0.8 }); this.motor.tocar('papelao', { vol: 0.7, quando: 0.26 });
+    setTimeout(() => {
+      troca();
+      // a cena nova desenha dois quadros antes de aparecer
+      requestAnimationFrame(() => requestAnimationFrame(() => { this.motor.tocar('abaAbre', { vol: 0.6, tom: 3 }); this.mudar({ cortina: false }); }));
+    }, 340);
+  }
+
+  // ---------- cidade ----------
+  get cidadeEmCena(): CenaCidade { return this.mundo.cena('cidade') as CenaCidade; }
+  irParaCidade(): void {
+    this.fecharCortina(() => {
+      const m = this.mundo, nova = !this.partida.cidade;
+      m.quieto = false;
+      this.mudar({ lugar: 'cidade' });
+      const p = this.partida.voltar();
+      m.escolher('cidade', 'parado'); this.motor.musica(m.comMusica);
+      if (nova) this.estrear(); else if (p) this.contarAusencia(p);
+    });
+  }
+  /** Não há cidade na mesa: a caixa cai no quintal e depois ganha nome. */
+  private estrear(): void { const dura = this.cidadeEmCena.estrear(); setTimeout(() => { if (!this.partida.cidade) this.abrirFicha({ tipo: 'batizar' }); }, dura * 1000); }
+  comecarCidade(nome: string): void {
+    this.mudar({ ficha: null });
+    this.partida.comecar(nome);
+    void this.guarda.firmar();
+  }
+  /** Conta o que aconteceu enquanto o jogo estava fechado, se foi tempo que valha a pena contar. */
+  private contarAusencia(p: NonNullable<ReturnType<Partida['voltar']>>): void { if (p.tempo > 10 * MINUTO && (p.aluguel >= 1 || p.punhados || p.enguicou || p.parou)) this.abrirFicha({ tipo: 'volta', passagem: p }); }
+  private batida = 0; private segundos = 0;
+  /** Quatro vezes por segundo a cidade anda. Uma vez por segundo a interface confere os relógios; a cada meio minuto, grava. */
+  private bater(agora: number): void {
+    this.batida = agora;
+    if (!this.partida.cidade) return;
+    this.partida.passar();
+    if (++this.segundos % 4 === 0) this.avisar();
+    if (this.segundos % 120 === 0) this.guarda.gravar(this.partida.salvo);
+  }
+  private sair(): void { if (!this.partida.cidade) return; this.partida.passar(); this.guarda.gravar(this.partida.salvo); this.guarda.gravarJa(true); }
+  private chegar(): void {
+    if (this.estado.fase !== 'jogo' || !this.partida.cidade) return;
+    const p = this.partida.voltar();
+    if (p && this.estado.lugar === 'cidade') this.contarAusencia(p);
+  }
+  abrirFicha(f: Ficha | null): void {
+    if (f === this.estado.ficha) return;
+    if (f?.tipo === 'prateleira') this.fotografar();
+    this.mudar({ ficha: f });
+    if (this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade') this.cidadeEmCena.mostrarFicha(f);
+  }
+  // ---------- prateleira e cópia ----------
+  /** Retrato para a tampa da caixa. Precisa sair logo depois de desenhar, senão a tela já foi apagada. */
+  private fotografar(): void {
+    const c = this.partida.cidade, m = this.mundo;
+    if (!c || m.tela !== 'cidade' || this.cidadeEmCena.estreando) return;
+    const { palco } = m, margem = { ...palco.margem }, cv = document.createElement('canvas'), x = cv.getContext('2d');
+    if (!x) return;
+    palco.margem.topo = palco.margem.base = 0; this.cidadeEmCena.mostrarFicha(null); palco.moverCamera(0); palco.moverCamera(9); m.desenhar();
+    const t = palco.ren.domElement, l = Math.min(t.width, t.height * 1.1), a = l * 0.86;
+    cv.width = 220; cv.height = 190; x.drawImage(t, (t.width - l) / 2, (t.height - a) * 0.36, l, a, 0, 0, 220, 190);
+    Object.assign(palco.margem, margem);
+    try { c.foto = cv.toDataURL('image/jpeg', 0.7); } catch { /* sem retrato: a tampa fica lisa */ }
+  }
+  private voltarParaMesa(): void { this.mudar({ lugar: 'cidade' }); if (this.mundo.tela !== 'cidade') this.mundo.escolher('cidade', 'parado'); }
+  /** A cidade da mesa vai para a prateleira e uma caixa nova cai no quintal. */
+  comecarOutra(): void { this.fecharCortina(() => { this.fotografar(); this.partida.arrumarMesa(); this.voltarParaMesa(); this.estrear(); }); }
+  /** Mudou de ideia: volta a última cidade que estava na mesa. */
+  desistirDeComecar(): void { const c = [...this.partida.salvo.cidades].sort((a, b) => b.visto - a.visto)[0]; if (c) this.trocarDeCidade(c.id); }
+  trocarDeCidade(id: string): void { this.fecharCortina(() => { this.fotografar(); this.partida.trocar(id); this.voltarParaMesa(); }); }
+  apagarCidade(id: string): void { this.partida.apagar(id); this.motor.tocar('papelao', { tom: -4 }); }
+  /** Entrega o arquivo da cópia. No iPhone abre a folha de compartilhar, que tem "Salvar em Arquivos". */
+  async guardarCopia(): Promise<string> {
+    this.partida.passar();
+    const agora = new Date(), nome = `toy-town-${agora.toISOString().slice(0, 10)}.json`, texto = escreverBackup(this.partida.salvo, agora.getTime());
+    try {
+      if (__ARTEFATO__) {
+        const d = (await Promise.race([(window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude?.use('downloads'), new Promise((r) => setTimeout(() => r(null), 8000))])) as { save(p: { filename: string; data: string }): Promise<unknown> } | null | undefined;
+        if (!d) return 'Esta página não deixou baixar o arquivo.';
+        await d.save({ filename: nome, data: texto });
+        return 'Cópia entregue.';
+      }
+      const f = new File([texto], nome, { type: 'application/json' });
+      if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return 'Cópia entregue.'; }
+      const a = document.createElement('a'), u = URL.createObjectURL(f);
+      a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 20000);
+      return 'Cópia baixada.';
+    } catch { return 'Nada foi guardado.'; }
+  }
+  trazerCopia(texto: string): string {
+    const l = lerBackup(texto);
+    if (!l.ok) return l.motivo === 'do futuro' ? 'Esta cópia é de uma versão mais nova do jogo.' : 'Este arquivo não é uma cópia do Toy Town.';
+    const antes = this.partida.salvo.emJogo, r = this.partida.juntar(l.salvo), e = (n: string[]) => (n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} e ${n.at(-1)}`);
+    if (!antes) this.abrirFicha({ tipo: 'prateleira' });
+    return [r.entraram.length ? `Chegou: ${e(r.entraram)}.` : '', r.iguais.length ? `${e(r.iguais)} já estava aqui, igual ou mais nova.` : '', r.sobraram.length ? `Não coube: ${e(r.sobraram)}. A prateleira tem três lugares.` : ''].filter(Boolean).join(' ') || 'A cópia estava vazia.';
+  }
+
+  private numero = 0;
+  recado(texto: string, figura?: NomeDaFigura): void { this.mudar({ recado: { id: ++this.numero, texto, figura } }); }
+  construir(lote: number, modelo: ModeloDeCasa): boolean { const foi = this.partida.construir(lote, modelo); if (foi) this.abrirFicha(null); return foi; }
+  comprar(f: FerramentaId): boolean { return this.partida.comprar(f); }
+  pedirOficina(_s: number | 'corda'): void { /* a oficina chega no próximo passo */ }
+  pintar(_id: number): void { /* idem */ }
+  get passo(): Passo | null { const c = this.partida.cidade; return c ? proximoPasso(c) : null; }
+  /** Bolinhas que a interface mostra: as que ainda voam só contam quando chegam. */
+  get bolinhas(): number { return Math.max(0, (this.partida.cidade?.bolinhas ?? 0) - this.mundo.aCaminho); }
+  /** Modo de teste: o jogador some por este tempo. Dá para desfazer. */
+  private antesDeFaltar: string | null = null;
+  faltar(tempo: number): void {
+    this.antesDeFaltar ??= JSON.stringify(this.partida.salvo);
+    this.abrirFicha(null);
+    const p = this.partida.faltar(tempo);
+    if (p) this.abrirFicha({ tipo: 'volta', passagem: p });
+  }
+  get faltou(): boolean { return this.antesDeFaltar !== null; }
+  desfazerFalta(): void { if (!this.antesDeFaltar) return; const s = JSON.parse(this.antesDeFaltar) as Salvo, c = s.cidades.find((x) => x.id === s.emJogo); if (c) c.visto = Date.now(); this.antesDeFaltar = null; this.partida.carregar(s); this.partida.aoMudar(); }
+
+  // ---------- bastidores ----------
   private ultimas: Partial<Record<Aba, [Tela, Anim]>> = {};
   abrirAba(aba: Aba): void {
     if (aba === this.estado.aba) return;

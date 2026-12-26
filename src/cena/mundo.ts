@@ -7,6 +7,8 @@ import { Robo, type AnimRobo } from '../bonecos/robo/modelo';
 import { Urso, type AnimUrso } from '../bonecos/urso/modelo';
 import type { Boneco } from '../bonecos/boneco';
 import { TAU } from '../nucleo/matematica';
+import type { NomeDaFigura } from '../nucleo/figuras';
+import type { Ficha, Partida } from '../partida';
 import { planejarFala, type Fala } from '../som/fala';
 import type { Motor, Toque } from '../som/motor';
 import { partitura, type Evento } from '../som/partituras';
@@ -14,8 +16,10 @@ import { receita, type Dono, type NomeSom } from '../som/receitas';
 import { CenaAdivinha } from './cenas/adivinha';
 import { CenaSnow } from './cenas/snow';
 import { CenaCaixa } from './cenas/caixa';
+import { CenaCidade } from './cenas/cidade';
 import { CenaConsertos } from './cenas/consertos';
 import type { Alvo, Cena } from './cenas/cena';
+import { Bolinhas } from './cidade/bolinhas';
 import { CenaJuntos } from './cenas/juntos';
 import { CenaMultidao } from './cenas/multidao';
 import { CenaPalhaco } from './cenas/palhaco';
@@ -28,13 +32,13 @@ import { Quintal, reflexo } from './quintal';
 import { REACOES } from './reacoes';
 import { Vidro } from './vidro';
 
-export type Tela = 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
+export type Tela = 'cidade' | 'snow' | 'palhaco' | 'robo' | 'urso' | 'juntos' | 'caixa' | 'consertos' | 'multidao' | 'adivinha';
 /** Gestos de conserto: cada um funciona como uma animação que obedece ao dedo. */
 export type AnimConserto = 'encaixar' | 'parafusar' | 'costurar' | 'corda';
 export type Anim = AnimSnow | AnimPalhaco | AnimRobo | AnimUrso | AnimConserto | 'coro' | 'acertou' | 'errou';
 type Falante = { raiz: THREE.Object3D; falar: (f: Fala, quando?: number, vel?: number) => void };
 
-const CENAS: Record<Tela, new (m: Mundo) => Cena> = { snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
+const CENAS: Record<Tela, new (m: Mundo) => Cena> = { cidade: CenaCidade, snow: CenaSnow, palhaco: CenaPalhaco, robo: CenaRobo, urso: CenaUrso, juntos: CenaJuntos, caixa: CenaCaixa, consertos: CenaConsertos, multidao: CenaMultidao, adivinha: CenaAdivinha };
 
 export class Mundo {
   readonly palco: Palco;
@@ -56,6 +60,15 @@ export class Mundo {
   quieto = false;
   /** Só reclama de quem já entrou no jogo. */
   acordado = false;
+  /** A partida em andamento, e o que a cidade pede para a interface: uma ficha, um recado ou a oficina. */
+  partida: Partida | null = null;
+  abrirFicha: (f: Ficha | null) => void = () => {};
+  recado: (texto: string, figura?: NomeDaFigura) => void = () => {};
+  pedirOficina: (servico: number | 'corda') => void = () => {};
+  /** Onde fica o contador na tela, em pixels, e quantas bolinhas ainda voam até ele. */
+  contador = { x: 60, y: 60 };
+  aCaminho = 0;
+  aoContar: () => void = () => {};
   antesDeMudar: () => void = () => {};
   aoMudar: (tela: Tela, anim: Anim) => void = () => {};
   private cenas: Partial<Record<Tela, Cena>> = {};
@@ -122,6 +135,25 @@ export class Mundo {
     this.snow.raiz.visible = v || this.tela === 'snow' || this.anim === 'encontro';
   }
 
+  // ---------- bolinhas de gude ----------
+  private _gudes: Bolinhas | null = null;
+  get gudes(): Bolinhas { if (!this._gudes) { this._gudes = new Bolinhas(this.brilho); this.quintal.cena.add(this._gudes.malha); } return this._gudes; }
+  private noContador = new THREE.Vector3();
+  /** O ponto da cena que fica atrás do contador, a meio caminho da câmera. */
+  pontoDoContador = (): THREE.Vector3 => { const r = this.palco.ren.domElement.getBoundingClientRect(); return this.vidro.noMundo(((this.contador.x - r.left) / r.width) * 2 - 1, 1 - ((this.contador.y - r.top) / r.height) * 2, this.palco.distancia * 0.36, this.noContador); };
+  /** Conta as bolinhas uma a uma, conforme chegam. Devolve o que chamar em cada chegada. */
+  creditar(quantas: number): (i: number, de: number) => void {
+    let chegaram = 0, somadas = 0;
+    this.aCaminho += quantas; this.aoContar();
+    return (_i, de) => {
+      const ate = Math.round((quantas * ++chegaram) / de);
+      this.aCaminho = Math.max(0, this.aCaminho - (ate - somadas)); somadas = ate;
+      this.aoContar(); this.dizer('gude', { vol: 0.5, tom: Math.min(14, chegaram) });
+    };
+  }
+  /** As bolinhas estouram de um lugar e correm para o contador. */
+  estourarGudes(de: THREE.Vector3, quantas: number): void { this.gudes.estourar(de, quantas, this.pontoDoContador, this.creditar(quantas)); }
+
   // ---------- cenas ----------
   cena(tela: Tela): Cena { return (this.cenas[tela] ??= new CENAS[tela](this)); }
   /** A cena, se alguém já passou por ela. Não monta nada. */
@@ -130,7 +162,7 @@ export class Mundo {
   escolher(tela: Tela, anim: Anim): void {
     this.antesDeMudar();
     const trocou = tela !== this.tela || !this.atual, { palco } = this, k = `${tela}/${anim}`;
-    if (trocou) { this.atual?.sair(); this.vidro.limpar(); this.sopros.limpar(); }
+    if (trocou) { this.atual?.sair(); this.vidro.limpar(); this.sopros.limpar(); if (this._gudes) { this._gudes.pousar(); this._gudes.comPortas = tela === 'cidade'; } this.aCaminho = 0; this.aoContar(); }
     this.tela = tela;
     this.anim = anim;
     this.t = 0;
@@ -148,7 +180,7 @@ export class Mundo {
   /** 0 escolhe sozinho: malha completa de perto, leve quando a câmera se afasta. */
   detalhe: 'auto' | 'completa' | 'leve' = 'auto';
   acertarDetalhe(): void {
-    const longe = this.tela === 'snow' && this.anim === 'roubo';
+    const longe = this.tela === 'cidade' || (this.tela === 'snow' && this.anim === 'roubo');
     this.snow.trocarNivel(this.detalhe === 'leve' || (this.detalhe === 'auto' && longe) ? 1 : 0);
   }
   duracao(): number { return this.cena(this.tela).duracao(this.anim); }
@@ -205,6 +237,7 @@ export class Mundo {
     const tv = Math.tan((palco.camera.fov * Math.PI) / 360);
     for (const b of [this._robo, this._urso]) if (b) { b.abertura.altura = tv; b.abertura.largura = tv * palco.camera.aspect; }
     this.atual!.avancar(dt, this.t, this.anim);
+    this._gudes?.avancar(dt);
     this.sopros.avancar(dt, palco.camera);
     this.vidro.avancar(dt);
   }
@@ -258,7 +291,7 @@ export class Mundo {
     const alvo = this.atual!.alvo(px, py) ?? this.tocarEm(px, py), { quem, parte } = alvo;
     if (!quem) return '';
     if (!this.atual!.tocar(alvo)) REACOES[quem]?.(this, alvo);
-    if (quem !== 'casa' && quem !== 'grama' && quem !== 'snow') { const m = this.paciencia.tocou(); if (m) this.reclamar(m); }
+    if (quem !== 'casa' && quem !== 'grama' && quem !== 'snow' && quem !== 'lugar') { const m = this.paciencia.tocou(); if (m) this.reclamar(m); }
     return parte;
   }
 

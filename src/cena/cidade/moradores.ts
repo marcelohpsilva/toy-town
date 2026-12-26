@@ -1,0 +1,369 @@
+// Quem mora, espera ou passa pela cidade. As regras dizem onde cada um deve estar; aqui eles vão até lá, e vivem no caminho.
+import * as THREE from 'three';
+import { fazer } from '../../bonecos/boneco';
+import { aberto, encarar, levar, mao } from '../../bonecos/palhaco/gestos';
+import { DURACAO_PALHACO, Palhaco, type AnimPalhaco, type Contexto } from '../../bonecos/palhaco/modelo';
+import { CARAS, fazerCara } from '../../bonecos/palhaco/rosto';
+import { DURACAO_ROBO, Robo, type AnimRobo, type CtxRobo } from '../../bonecos/robo/modelo';
+import { CARAS_ROBO } from '../../bonecos/robo/rosto';
+import { Roupa, type Corpo } from '../../bonecos/roupas';
+import { DURACAO_URSO, Urso, type AnimUrso, type CtxUrso } from '../../bonecos/urso/modelo';
+import { CARAS_URSO } from '../../bonecos/urso/rosto';
+import { TAU, aproximar, janela, limitar, misturar, suave } from '../../nucleo/matematica';
+import { grupo } from '../../nucleo/pecas';
+import { faltaConsertar, moradorDe, type Boneco, type Cidade } from '../../regras/cidade';
+import { ESTRAGOS, type Estrago, type Tipo } from '../../regras/conteudo';
+import { planejarFala } from '../../som/fala';
+import { receita, type NomeSom } from '../../som/receitas';
+import { bravoPalhaco, bravoRobo, bravoUrso, deCostas } from '../batepe';
+import { CORO as R } from '../coro';
+import { Turma } from '../multidao';
+import type { Anim, Mundo } from '../mundo';
+import { Caminhada, Rota, andarPalhaco, andarRobo, andarUrso, type Ponto } from './andar';
+import { Balao } from './baloes';
+import { mala } from './mala';
+import { CALCADA, FILA, LOTES, NA_FRENTE, VAGA, noLote } from './planta';
+import { Trambolho } from './trambolho';
+
+/** Tamanho de cada um na cidade e altura em palmos, para acertar o dedo. */
+export const TAMANHO: Record<Tipo, number> = { robo: 0.3, urso: 0.31, palhaco: 0.25 };
+export const ALTURA: Record<Tipo, number> = { robo: 2.25, urso: 2.05, palhaco: 2.75 };
+const LOTACAO = 11, FRENTE = -Math.PI / 2;
+const VIDA: Record<Tipo, readonly string[]> = { robo: ['parado', 'festa', 'parado', 'reclamando'], urso: ['parado', 'parado', 'reclamando', 'parado'], palhaco: ['parado', 'guardado', 'surpresa', 'parado', 'reclamando'] };
+const NEUTRO: Record<Tipo, string> = { robo: 'montagem', urso: 'costura', palhaco: 'solto' };
+const DURA: Record<Tipo, Record<string, number>> = { robo: DURACAO_ROBO, urso: DURACAO_URSO, palhaco: DURACAO_PALHACO };
+const CONVERSA: Record<Tipo, NomeSom[]> = { robo: ['bipOi', 'bipDuvida', 'bipContente', 'bipMomento'], urso: ['urOi', 'urHum', 'urTudoBem', 'urUe'], palhaco: ['risadinha', 'ue', 'opa', 'hunf'] };
+const SOZINHO: Record<Tipo, NomeSom[]> = { robo: ['servo', 'bipContente', 'bipSuspiro'], urso: ['ronco', 'urSonho', 'urBocejo'], palhaco: ['cantarola', 'risadinha', 'soluco'] };
+const SUSTO: Record<Tipo, NomeSom> = { robo: 'bipSusto', urso: 'urAcordou', palhaco: 'opa' };
+const GOSTOU: Record<Tipo, NomeSom> = { robo: 'bipContente', urso: 'urContente', palhaco: 'risada' };
+const TOQUE: Record<Tipo, [NomeSom, NomeSom[]]> = { robo: ['lata', ['bipSusto', 'bipDuvida', 'bipOi', 'bipDesculpa']], urso: ['fuic', ['urRisada', 'urHum', 'urUe', 'urAcordou']], palhaco: ['boing', ['opa', 'ai', 'risadinha', 'ue', 'risada']] };
+const PISA: Record<Tipo, NomeSom> = { robo: 'passoLata', urso: 'passoFofo', palhaco: 'sapato' }, POUSO: Record<Tipo, NomeSom> = { robo: 'passoLata', urso: 'fumf', palhaco: 'boing' };
+
+export type Papel = 'mora' | 'fila' | 'espera' | 'maquina' | 'sai';
+interface Destino { papel: Papel; vaga: number; quem: Boneco; estragos: Estrago[]; servico: number | null }
+export interface Ator {
+  tipo: Tipo; b: Corpo; roupa: Roupa; quem: Boneco; papel: Papel; vaga: number; estragos: Estrago[]; servico: number | null;
+  x: number; z: number; giro: number; gira: number;
+  anda: Caminhada | null; espera: number; aoChegar: (() => void) | null;
+  ato: number; t: number; vez: number;
+  /** Tempo desde o começo do pulo. Negativo: ainda vai pular. */
+  pulo: number; forca: number; soou: boolean; alegre: boolean;
+  /** Saindo voando do monte. */
+  voo: { de: THREE.Vector3; t: number; dura: number } | null;
+  /** Conversa com um vizinho. O dono da casa é quem fala primeiro. */
+  papo: { com: Ator; t: number; fala: boolean; visita: boolean } | null;
+  /** Para onde olha quando algo chama atenção, e há quanto tempo. */
+  olha: number; vendo: THREE.Vector3; atraso: number; estreia: number;
+  balao: Balao; mala: THREE.Object3D | null;
+}
+/** O que a pose precisa saber neste quadro. */
+interface Agora { t: number; anda: Caminhada['passo'] | null; coro: number; vira: number; ergue: number; amassa: number; voa: number; olha: number; papo: number }
+
+const P = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), EU = new THREE.Euler();
+const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
+/** De perfil para `lado`, com o rosto um pouco virado para o jogador. */
+const perfil = (lado: number): number => (lado > 0 ? -0.5 : -Math.PI + 0.5);
+const volta = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Elenco {
+  readonly grupo = grupo();
+  readonly trambolho: Trambolho;
+  readonly gente: Ator[] = [];
+  private turmas: Partial<Record<Tipo, Turma>> = {};
+  private livres: Record<Tipo, { b: Corpo; roupa: Roupa }[]> = { robo: [], urso: [], palhaco: [] };
+  private proximaFala = 3; private proximaVisita = 9;
+  /** Quem está debaixo da lupa não sai do lugar. */
+  parado: Ator | null = null;
+  /** Avisa a cena de cada chegada: é a hora das estrelas, do aluguel e da mala. */
+  aoChegar: (a: Ator) => void = () => {};
+
+  constructor(private readonly m: Mundo) { this.trambolho = new Trambolho(m); this.grupo.add(this.trambolho.grupo); }
+
+  // ---------- bonecos ----------
+  private fabricar(tipo: Tipo): { b: Corpo; roupa: Roupa } | null {
+    let t = this.turmas[tipo];
+    if (t && t.tamanho >= LOTACAO) return null;
+    const env = this.m.reflexo, b = tipo === 'robo' ? new Robo(env, true) : tipo === 'urso' ? new Urso(env, true) : new Palhaco(env, true), roupa = new Roupa(b, tipo, true);
+    b.escala = TAMANHO[tipo];
+    if (!t) { const grandes = ['corpo', 'cabeca', 'barriga', 'caixa', 'tampa', 'pe', 'sapato', 'orelha', 'touca']; t = this.turmas[tipo] = new Turma(b.raiz, LOTACAO, (p) => grandes.includes(p), 'tinta'); this.grupo.add(t.grupo); }
+    t.entrar(b.raiz);
+    b.raiz.visible = false;
+    if (!(b instanceof Palhaco)) b.soprar = (s, ponto, dir, forca) => { if (s !== 'poeira') this.m.sopros.soltar(s, ponto, dir, (forca ?? 1) * 0.8); };
+    return { b, roupa };
+  }
+  /** Deixa um reserva de cada tipo pronto, para o próximo não travar a tela ao aparecer. Devolve falso quando não há o que fazer. */
+  adiantar(): boolean {
+    for (const t of ['urso', 'palhaco', 'robo'] as const) if (!this.livres[t].length && (this.turmas[t]?.tamanho ?? 0) < LOTACAO) { const n = this.fabricar(t); if (n) { this.livres[t].push(n); this.turmas[t]!.atualizar(); return true; } }
+    return false;
+  }
+
+  // ---------- quem deve estar onde ----------
+  /** Compara a cidade das regras com quem está em cena. `ja` põe todos no lugar sem caminhada; `de` é de onde os novos saltam. */
+  sincronizar(c: Cidade, ja = false, de?: THREE.Vector3): void {
+    const querem = new Map<number, Destino>(), caixa = c.areas.caixa ?? [], vagos = caixa.flatMap((x, i) => (x ? [] : [i]));
+    c.oficina.filter((s) => s.origem !== 'maquina').forEach((s, i) => querem.set(s.quem.id, { papel: 'fila', vaga: i, quem: s.quem, estragos: faltaConsertar(s), servico: s.id }));
+    c.esperando.forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: vagos[Math.min(i, vagos.length - 1)] ?? 0, quem: b, estragos: [], servico: null }));
+    caixa.forEach((casa, vaga) => { const m = moradorDe(c, casa); if (m && !querem.has(m.id)) querem.set(m.id, { papel: 'mora', vaga, quem: m, estragos: [], servico: null }); });
+    const mq = c.maquina, sm = mq && c.oficina.find((s) => s.origem === 'maquina');
+    if (mq) querem.set(mq.quem.id, { papel: 'maquina', vaga: 0, quem: mq.quem, estragos: sm ? faltaConsertar(sm) : [], servico: sm?.id ?? null });
+    this.trambolho.maquina = mq;
+    for (const a of [...this.gente]) { const d = querem.get(a.quem.id); if (!d) this.despedir(a, ja); else { querem.delete(a.quem.id); this.mudar(a, d, ja); } }
+    for (const d of querem.values()) this.estrear(d, ja, de);
+  }
+  esvaziar(): void { for (const a of [...this.gente]) this.liberar(a); this.trambolho.maquina = null; }
+  ator(id: number): Ator | undefined { return this.gente.find((a) => a.quem.id === id); }
+
+  private lugar(papel: Papel, vaga: number): Ponto & { giro: number } {
+    if (papel === 'fila') return { ...FILA[Math.min(vaga, FILA.length - 1)], giro: FRENTE };
+    if (papel === 'maquina') return VAGA;
+    return { ...noLote(vaga, NA_FRENTE), giro: FRENTE - 0.3 * LOTES[vaga].lado };
+  }
+  private vestir(a: Ator): void { a.roupa.vestir(a.quem, a.estragos.includes('desbotado') ? 'tudo' : []); a.roupa.estragar(a.estragos); }
+  private estrear(d: Destino, ja: boolean, de?: THREE.Vector3): void {
+    const tipo = d.quem.tipo, q = this.livres[tipo].pop() ?? this.fabricar(tipo);
+    if (!q) return;
+    const l = this.lugar(d.papel, d.vaga), i = d.quem.id;
+    const a: Ator = {
+      tipo, ...q, ...d, x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, espera: 0, aoChegar: null, ato: (i * 5) % VIDA[tipo].length, t: ((i * 0.618) % 1) * 6, vez: i, pulo: 99, forca: 1, soou: true, alegre: false, voo: null, papo: null, olha: 99, vendo: new THREE.Vector3(), atraso: 0, estreia: 0,
+      balao: new Balao(), mala: null,
+    };
+    this.gente.push(a); this.grupo.add(a.balao.sprite);
+    a.b.reiniciar(); a.b.raiz.visible = true; this.vestir(a); this.arrumar(a);
+    if (!ja && de) a.voo = { de: de.clone(), t: 0, dura: 0.78 };
+    else if (!ja) this.pular(a, 0, 1);
+  }
+  private mudar(a: Ator, d: Destino, ja: boolean): void {
+    const andou = a.papel !== d.papel || a.vaga !== d.vaga, antes = a.estragos.join();
+    Object.assign(a, d);
+    if (antes !== d.estragos.join() || ja) this.vestir(a);
+    if (!andou && !ja) return;
+    const l = this.lugar(a.papel, a.vaga);
+    if (ja) { Object.assign(a, { x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, voo: null, papo: null, aoChegar: null }); this.arrumar(a); return; }
+    if (a.papel === 'maquina') return;
+    this.arrumar(a);
+    this.irPara(a, l, 1.25, () => { a.gira = l.giro; this.aoChegar(a); });
+  }
+  /** Mala na mão de quem espera casa ou está de mudança. */
+  private arrumar(a: Ator): void {
+    const leva = a.papel === 'espera' || (a.papel === 'mora' && !!a.mala);
+    if (leva && !a.mala) { a.mala = mala(a.quem.id); this.grupo.add(a.mala); }
+    if (!leva) this.largarMala(a);
+  }
+  largarMala(a: Ator): void { if (a.mala) this.grupo.remove(a.mala); a.mala = null; }
+  private despedir(a: Ator, ja: boolean): void {
+    if (ja || a.papel === 'maquina') { this.liberar(a); return; }
+    if (a.papel === 'sai') return;
+    a.papel = 'sai'; a.estragos = []; a.servico = null; this.vestir(a);
+    this.comemorar(a);
+    a.anda = new Caminhada(new Rota([{ x: a.x, z: a.z }, { x: a.x, z: 2.98 }, { x: a.x + 0.35, z: CALCADA }, { x: 3.1, z: CALCADA + 0.05 }]), a.tipo, TAMANHO[a.tipo], 1.15);
+    a.espera = 1.1; a.aoChegar = () => this.liberar(a);
+  }
+  private liberar(a: Ator): void {
+    const i = this.gente.indexOf(a);
+    if (i < 0) return;
+    this.gente.splice(i, 1);
+    if (a.papo) this.encerrar(a);
+    if (this.parado === a) this.parado = null;
+    this.largarMala(a); this.grupo.remove(a.balao.sprite);
+    a.b.raiz.visible = false; if (a.b instanceof Robo) a.b.solta.cabeca = null;
+    this.livres[a.tipo].push({ b: a.b, roupa: a.roupa });
+  }
+
+  // ---------- caminhos ----------
+  private irPara(a: Ator, para: Ponto, pressa = 1, aoChegar: (() => void) | null = null): void {
+    const de = { x: a.x, z: a.z }, fora = (p: Ponto) => p.z > 2.2, sobe = para.z < de.z, faixa = sobe ? 0.1 : -0.1, l: Ponto[] = [de];
+    if (fora(de) && fora(para)) l.push({ x: (de.x + para.x) / 2, z: Math.min(de.z, para.z) + 0.06 });
+    else {
+      if (fora(de)) l.push({ x: de.x, z: 2.84 }, { x: 0.12, z: 2.76 }); else l.push({ x: faixa, z: de.z });
+      if (fora(para)) l.push({ x: 0.12, z: 2.76 }, { x: para.x, z: 2.84 }); else l.push({ x: faixa, z: para.z });
+    }
+    if (a.papo) this.encerrar(a);
+    a.anda = new Caminhada(new Rota([...l, para]), a.tipo, TAMANHO[a.tipo], pressa); a.espera = 0; a.aoChegar = aoChegar;
+  }
+  private noLar(a: Ator): boolean { return a.papel === 'mora' && !a.anda && !a.papo && !a.voo && a !== this.parado; }
+  /** De vez em quando alguém atravessa a rua para conversar. */
+  private passear(dt: number): void {
+    if ((this.proximaVisita -= dt) > 0) return;
+    this.proximaVisita = 11 + 13 * Math.random();
+    const casa = this.gente.filter((a) => this.noLar(a));
+    if (casa.length < 2 || this.gente.some((a) => a.papel === 'mora' && a.anda)) return;
+    const v = sorte(casa), h = sorte(casa.filter((a) => a !== v));
+    this.visitar(v, h);
+  }
+  visitar(v: Ator, h: Ator): void {
+    const l = LOTES[h.vaga], dono = this.lugar('mora', h.vaga);
+    this.irPara(v, { x: l.lado * 0.13, z: dono.z + 0.02 }, 1, () => {
+      if (h.papel !== 'mora' || h.anda || h.papo || h === this.parado) { this.voltar(v); return; }
+      v.gira = perfil(l.lado); h.gira = perfil(-l.lado);
+      v.papo = { com: h, t: 0, fala: true, visita: true }; h.papo = { com: v, t: 0, fala: false, visita: false };
+    });
+  }
+  private voltar(a: Ator, pressa = 1): void { const l = this.lugar(a.papel, a.vaga); this.irPara(a, l, pressa, () => { a.gira = l.giro; }); }
+  private encerrar(a: Ator): void {
+    const o = a.papo?.com;
+    a.papo = null;
+    if (o?.papo) { const visita = o.papo.visita; o.papo = null; if (visita) this.voltar(o); else o.gira = this.lugar(o.papel, o.vaga).giro; }
+  }
+  /** Quatro falas alternadas. Às vezes um dos dois é palhaço, e aí a conversa termina antes. */
+  private conversar(a: Ator, dt: number): void {
+    const p = a.papo!, antes = p.t;
+    p.t += dt;
+    const vez = Math.floor(p.t / 1.35), mudou = vez !== Math.floor(antes / 1.35) || antes === 0;
+    p.fala = vez % 2 === (p.visita ? 0 : 1) && vez < 4;
+    if (mudou && p.fala) this.dizer(a, sorte(CONVERSA[a.tipo]), 0.42, 0.05);
+    if (!p.visita || p.t < 5.6) return;
+    const o = p.com, bobo = a.tipo === 'palhaco' ? a : o.tipo === 'palhaco' ? o : null;
+    if (bobo && Math.random() < 0.55) { const vitima = bobo === a ? o : a; bobo.ato = VIDA.palhaco.indexOf('surpresa'); bobo.t = 0; this.dizer(bobo, 'boing', 0.7); this.assustar(vitima, 0.18); this.encerrar(o); if (a === vitima) this.voltar(a, 1.7); else { this.voltar(a); a.espera = 1.6; } return; }
+    this.encerrar(o); this.voltar(a);
+  }
+
+  // ---------- reações ----------
+  dizer(a: Ator, nome: NomeSom, vol = 1, quando = 0, tom = 0): void {
+    if (this.m.quieto) return;
+    const n = a.quem.tom + tom, q = this.m.som?.tocar(nome, { vol, tom: n, quando }), { fala } = receita(nome);
+    if (q && fala) a.b.falar(planejarFala(fala, q.variacao), quando, 2 ** (n / 12));
+  }
+  pular(a: Ator, atraso: number, forca: number, soa = false, alegre = false): void { Object.assign(a, { pulo: -atraso, forca, soou: !soa, alegre }); }
+  comemorar(a: Ator, atraso = 0): void { this.pular(a, atraso, 1.3, true, true); this.dizer(a, GOSTOU[a.tipo], 0.8, atraso + 0.05); }
+  assustar(a: Ator, atraso = 0): void { this.pular(a, atraso, 0.9); this.dizer(a, SUSTO[a.tipo], 0.7, atraso); a.olha = -atraso; }
+  /** Todos em volta olham para um ponto. */
+  chamarAtencao(em: THREE.Vector3, raio: number, menos?: Ator): void { for (const a of this.gente) if (a !== menos && Math.hypot(a.x - em.x, a.z - em.z) < raio) { a.olha = -0.1 - 0.15 * Math.random(); a.vendo.copy(em); } }
+  cutucar(a: Ator): void {
+    const [bate, falas] = TOQUE[a.tipo];
+    a.b.cutucar(a.tipo === 'urso' ? 'barriga' : 'corpo'); this.pular(a, 0, 0.9);
+    this.dizer(a, bate, 0.9); this.dizer(a, sorte(falas), 0.95, 0.12);
+    this.chamarAtencao(P.set(a.x, 0.45, a.z), 1.5, a);
+  }
+  /** Um tranco no chão que passa por todo mundo. */
+  onda(x: number, z: number, forca = 1): void { for (const a of this.gente) if (a.papel !== 'maquina') this.pular(a, Math.hypot(a.x - x, a.z - z) / 4.2, 1.5 * forca, true, true); }
+  comecarCoro(): void { for (const a of this.gente) { if (a.papo) this.encerrar(a); a.pulo = 99; a.atraso = 0.3 * Math.random(); } }
+
+  // ---------- toque ----------
+  alvo(px: number, py: number): Ator | null {
+    let melhor: Ator | null = null, frente = -Infinity;
+    for (const a of this.gente) {
+      if (!a.b.raiz.visible || a.voo) continue;
+      const [x0, y0] = this.m.naTela(P.set(a.x, 0.05, a.z)), [x1, y1] = this.m.naTela(P.set(a.x, 0.05 + ALTURA[a.tipo] * a.b.escala, a.z)), alto = Math.max(30, y0 - y1), topo = y0 - alto - (a.balao.aberto ? alto * 0.78 : 0), u = limitar((y0 - py) / alto, 0, 1);
+      if (Math.abs(px - misturar(x0, x1, u)) < Math.max(20, alto * 0.38) && py > topo - 4 && py < y0 + 10 && y0 > frente) { frente = y0; melhor = a; }
+    }
+    return melhor;
+  }
+
+  // ---------- quadro a quadro ----------
+  avancar(dt: number, t: number, anim: Anim): void {
+    const livre = anim === 'parado';
+    if (livre) {
+      this.passear(dt);
+      if ((this.proximaFala -= dt) < 0) { this.proximaFala = 3.5 + 5 * Math.random(); const l = this.gente.filter((a) => this.noLar(a)); if (l.length) { const a = sorte(l); this.dizer(a, sorte(SOZINHO[a.tipo]), 0.3); } }
+    }
+    for (const a of [...this.gente]) this.mover(a, dt, t, anim);
+    for (const k in this.turmas) this.turmas[k as Tipo]!.atualizar();
+  }
+  private mover(a: Ator, dt: number, t: number, anim: Anim): void {
+    const { b, tipo } = a, camera = this.m.palco.camera.position, coro = anim === 'coro', tonto = anim === 'tonto';
+    let y = 0, tomba = 0, passo: Caminhada['passo'] | null = null;
+    a.estreia += dt; a.roupa.avancar(dt);
+    if (a.papel === 'maquina' && !a.voo) { this.trambolho.mover(a, dt, anim); this.mostrarBalao(a, dt); return; }
+    // no ar, saindo do monte
+    if (a.voo) {
+      const v = a.voo, u = limitar((v.t += dt) / v.dura, 0, 1), l = this.lugar(a.papel, a.vaga);
+      a.x = misturar(v.de.x, l.x, u); a.z = misturar(v.de.z, l.z, u); y = misturar(v.de.y, 0, u) + 1.25 * Math.sin(Math.PI * u); tomba = TAU * suave(u); a.giro = a.gira = l.giro;
+      if (u >= 1) { a.voo = null; a.estreia = 0; this.pular(a, -0.28, 0.6); this.dizer(a, POUSO[tipo], 1); this.dizer(a, SUSTO[tipo], 0.9, 0.16); this.m.sopros.soltar('poeira', P.set(a.x, 0.06, a.z), D.set(0, 0.4, 1), 0.9); this.m.sopros.soltar('estrela', P.set(a.x, 0.5, a.z), D.set(0, 1, 0.4), 0.7); }
+    } else if (a.anda && !coro && !tonto) {
+      if (a.espera > 0) a.espera -= dt;
+      else {
+        if (a.anda.avancar(dt)) this.dizer(a, PISA[tipo], 0.16);
+        const l = a.anda.lugar; a.x = l.x; a.z = l.z; a.gira = l.giro; passo = a.anda.passo;
+        if (a.anda.chegou) { a.anda = null; const f = a.aoChegar; a.aoChegar = null; f?.(); }
+      }
+    } else if (a.papo && !coro && !tonto) this.conversar(a, dt);
+    a.giro = volta(a.giro + volta(a.gira - a.giro) * aproximar(9, dt));
+    // pulo e pouso
+    const p = (a.pulo += dt), sobe = p > 0 && p < 0.3 ? Math.sin((p / 0.3) * Math.PI) : 0, pousa = p >= 0.28 ? Math.exp(-(p - 0.28) * 9) * Math.cos((p - 0.28) * 24) : 0, prepara = p > -0.09 && p <= 0 ? 1 - Math.abs(p + 0.045) / 0.045 : 0;
+    y += 0.24 * a.forca * sobe;
+    if (!a.soou && p > 0.29) { a.soou = true; this.dizer(a, POUSO[tipo], 0.5); }
+    // cada um segue a própria programação; quem está quebrado, esperando ou conversando fica na dele
+    const quebrado = a.estragos[0], ocupado = !!passo || !!a.papo || !!a.voo || !!quebrado, lista = VIDA[tipo];
+    if (!coro && !tonto) { a.t += dt; const d = DURA[tipo][lista[a.ato]]; if (!ocupado && a.t >= d) { a.t -= d; a.ato = (a.ato + 1) % lista.length; a.vez++; if (lista[a.ato] === 'surpresa') this.dizer(a, 'boing', 0.4); } }
+    a.olha += dt;
+    const u = t - a.atraso, vira = coro ? deCostas(t, a.atraso) : 0, k = coro ? suave(u / 0.25) * (1 - suave((t - R.fim + 0.5) / 0.4)) : 0;
+    const q: Agora = { t: a.t, anda: passo, coro: coro ? u : -1, vira, ergue: a.alegre ? janela(p, -0.05, 0.6, 0.1) : 0, amassa: 1 - 0.2 * Math.max(a.forca, 0.8) * pousa * (p < 1 ? 1 : 0) - 0.12 * prepara, voa: a.voo ? 1 : 0, olha: janela(a.olha, 0, 1.2, 0.14), papo: a.papo ? 1 : 0 };
+    const atual = coro || passo || a.papo || a.voo ? NEUTRO[tipo] : tonto ? 'tonto' : quebrado === 'emperrado' ? 'guardado' : quebrado === 'desmontado' ? NEUTRO[tipo] : quebrado || a.papel === 'espera' ? 'parado' : lista[a.ato];
+    b.casa.x = a.x; b.casa.z = a.z; b.casa.giro = misturar(a.giro, volta(FRENTE - a.giro) + a.giro, k) + Math.PI * vira;
+    if (coro) y += 0.2 * Math.sin(Math.PI * limitar((t - R.bate + 0.24) / 0.24, 0, 1));
+    const e = { t: coro ? t : tonto ? Math.max(0, t - 0.3 * ((a.quem.id * 0.618) % 1)) : a.t, camera, outro: a.papo ? P.set(a.papo.com.x, 0.05 + ALTURA[a.papo.com.tipo] * a.papo.com.b.escala * 0.8, a.papo.com.z) : a.vendo };
+    if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
+    else if (b instanceof Urso) b.atualizar(dt, { ...e, anim: atual as AnimUrso, vez: a.vez, ajuste: (x) => this.poseUrso(a, x, q, t) });
+    else b.atualizar(dt, { ...e, anim: atual as AnimPalhaco, ajuste: (x) => this.posePalhaco(a, x, q, t) });
+    b.raiz.position.y += y + (a.z > 2.95 ? 0.012 : 0.05); if (tomba) b.raiz.rotation.z -= tomba;
+    if (quebrado === 'descosturado' && !a.voo) b instanceof Urso && b.vazar(dt, 0.5, (r) => { b.raiz.localToWorld(P.set(0.5, 0.75, 0.1 * (r - 0.5))); this.m.sopros.soltar('algodao', P, D.set(0.2 * (r - 0.5), 0.6, 1), 0.7); });
+    this.levarMala(a, passo ? Math.abs(Math.sin((passo.n + passo.u) * Math.PI)) : 0, !!passo);
+    this.mostrarBalao(a, dt);
+  }
+  private levarMala(a: Ator, bate: number, andando: boolean): void {
+    if (!a.mala) return;
+    const g = a.giro, l = andando ? 0.17 : 0.2;
+    a.mala.position.set(a.x + Math.sin(g) * l * (andando ? 1 : -LOTES[a.vaga].lado), 0.05 + (andando ? 0.06 + 0.03 * bate : 0), a.z + Math.cos(g) * l * (andando ? 1 : 0.2) + (andando ? 0 : 0.06));
+    a.mala.rotation.set(0, andando ? g : FRENTE + 0.35, andando ? 0.12 * (bate - 0.5) : 0);
+  }
+  /** Quando um balão deve pular para chamar o dedo: a cena decide. */
+  chama: (a: Ator) => number = () => 0;
+  private mostrarBalao(a: Ator, dt: number): void {
+    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' ? 'casa' : null;
+    a.balao.mostrar(this.m.anim === 'coro' ? null : qual, this.chama(a) > 0 ? '#ffd23c' : '#fff8e7');
+    a.balao.avancar(dt, a.x, 0.1 + ALTURA[a.tipo] * a.b.escala * (e === 'desmontado' ? 0.62 : e === 'emperrado' ? 0.55 : 1), a.z, this.chama(a));
+  }
+
+  // ---------- poses ----------
+  /** A cabeça ficou no chão, ao lado do dono, olhando para quem passa. */
+  soltarCabeca(a: Ator, b: Robo, sim: boolean): void {
+    if (!sim || a.voo) { b.solta.cabeca = null; return; }
+    const s = (b.solta.cabeca ??= { m: new THREE.Matrix4(), local: false }), e = b.escala, w = 0.09 * Math.sin(a.t * 2.2);
+    s.m.compose(P.set(a.x - 0.24, 0.05, a.z + 0.13), Q.setFromEuler(EU.set(0, FRENTE + 0.25 + 0.3 * Math.sin(a.t * 0.9), w, 'YXZ')), S.setScalar(e));
+  }
+  poseRobo(a: Ator, x: CtxRobo, q: Agora, t: number): void {
+    const { p, m } = x, e = a.estragos[0], c = q.t;
+    if (q.coro >= 0) bravoRobo(x, t, q.coro, q.vira);
+    if (q.anda) andarRobo(x, q.anda);
+    else if (q.papo) {
+      const fala = a.papo!.fala; p.cabY += limitar(x.outroY, -1.1, 1.1); p.cabP += x.outroP * 0.6; fazer(p, CARAS_ROBO.gentil, 0.8); x.boca = fala ? 'riso' : 'sorriso';
+      if (fala) { Object.assign(m[0], { esp: 'corpo', x: 0.3, y: 0.62 + 0.14 * Math.sin(c * 9), z: 0.7, garra: 0.8 }); p.frente += 0.05; } else p.cabT += 0.13 * Math.sin(c * 2.6);
+    } else if (e === 'desmontado') { fazer(p, CARAS_ROBO.aflito, 1); x.boca = 'ooo'; for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: 0.3 + 0.1 * Math.sin(c * 3 + i * 2), y: 0.78 + 0.1 * Math.sin(c * 5.3 + i * 2.4), z: (i ? -1 : 1) * (0.36 + 0.1 * Math.sin(c * 4 + i)), garra: 0.5 + 0.5 * Math.sin(c * 6 + i) }); }
+    else if (e === 'amassado') { fazer(p, CARAS_ROBO.aflito, 0.9); p.cabT += 0.14 + 0.03 * Math.sin(c * 2); p.cabP -= 0.08; Object.assign(m[0], { esp: 'corpo', x: 0.14, y: 1.16 + 0.03 * Math.sin(c * 6), z: 0.42, garra: 0.7 }); }
+    else if (e === 'sujo') { fazer(p, CARAS_ROBO.desconfiado, 0.8); p.cabP -= 0.1; const s = janela(c % 5, 3, 3.7, 0.1); p.rola += 0.14 * s * Math.sin(c * 34); }
+    else if (e) { fazer(p, CARAS_ROBO.sonso, 0.9); p.cabP -= 0.24; }
+    else if (a.papel === 'espera') { fazer(p, CARAS_ROBO.gentil, 0.7); }
+    if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazer(p, q.voa ? CARAS_ROBO.susto : CARAS_ROBO.gentil, k); x.boca = 'riso'; for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: misturar(m[i].x, 0.12, k), y: misturar(m[i].y, 1.12, k), z: misturar(m[i].z, (i ? -1 : 1) * 0.78, k), garra: 1 }); }
+    if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazer(p, CARAS_ROBO.susto, q.olha * 0.7); }
+    p.amassa *= q.amassa;
+  }
+  private poseUrso(a: Ator, x: CtxUrso, q: Agora, t: number): void {
+    const { p, m } = x, e = a.estragos[0], c = q.t;
+    if (q.coro >= 0) bravoUrso(x, t, q.coro, q.vira);
+    if (q.anda) andarUrso(x, q.anda);
+    else if (q.papo) {
+      const fala = a.papo!.fala; p.cabY += limitar(x.outroY, -1.1, 1.1); p.cabP += x.outroP * 0.5; fazer(p, fala ? CARAS_URSO.manso : CARAS_URSO.sono, 0.8);
+      if (fala) Object.assign(m[0], { esp: 'corpo', x: 0.32, y: 0.42 + 0.1 * Math.sin(c * 7), z: 0.46, dobra: 0.2 }); else { p.cabT += 0.1 * Math.sin(c * 1.7); p.cabP -= 0.12 * (0.5 + 0.5 * Math.sin(c * 3.1)); }
+    } else if (e === 'descosturado') { fazer(p, CARAS_URSO.acordou, 0.75); p.cabP -= 0.2; for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: 0.4, y: 0.06 + 0.02 * Math.sin(c * 5 + i), z: (i ? -1 : 1) * 0.22, dobra: 0.3 }); }
+    else if (e === 'sujo') { const s = janela(c % 5.6, 3.4, 4.2, 0.12); p.rola += 0.17 * s * Math.sin(c * 26); p.franze = Math.max(p.franze, 0.6 * s); }
+    else if (e) { fazer(p, CARAS_URSO.sono, 1); p.cabP -= 0.22; p.riso = -0.6; }
+    else if (a.papel === 'espera') fazer(p, CARAS_URSO.manso, 0.6);
+    if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazer(p, q.voa ? CARAS_URSO.acordou : CARAS_URSO.manso, k); p.boca = Math.max(p.boca, 0.9 * k); for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: misturar(m[i].x, 0.14, k), y: misturar(m[i].y, 1.02, k), z: misturar(m[i].z, (i ? -1 : 1) * 0.54, k), dobra: misturar(m[i].dobra, -0.6, k) }); }
+    if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazer(p, CARAS_URSO.acordou, q.olha * 0.8); }
+    p.amassa *= q.amassa;
+  }
+  private posePalhaco(a: Ator, x: Contexto, q: Agora, t: number): void {
+    const { p, m } = x, e = a.estragos[0], c = q.t;
+    if (q.coro >= 0) bravoPalhaco(x, t, q.coro, q.vira);
+    if (q.anda) andarPalhaco(x, q.anda);
+    else if (q.papo) {
+      const fala = a.papo!.fala; p.cabY = limitar(x.outroY, -1.1, 1.1); p.cabP = x.outroP * 0.5; fazerCara(p, fala ? CARAS.feliz : CARAS.desconfiado, 0.8); p.lz = 0.07 * Math.sin(c * 3);
+      if (fala) m[0] = levar(m[0], mao({ x: 0.36, y: 0.5 + 0.16 * Math.sin(c * 8), z: 0.72, rx: 1, rz: -0.3, abre: 0.9 }), 1);
+    } else if (e === 'frouxo') { fazerCara(p, CARAS.semgraca, 0.9); p.cabY = 0.45 * Math.sin(c * 2.9); p.cabT = 0.36 * Math.sin(c * 2.2 + 0.5); p.cabP = 0.12 * Math.sin(c * 4.1); p.olhoX = Math.sin(c * 5.2); p.olhoY = Math.cos(c * 5.2); }
+    else if (e === 'sujo') { fazerCara(p, CARAS.bravo, 0.7); encarar(x, 0.8); }
+    else if (e && e !== 'emperrado') { fazerCara(p, CARAS.cansado, 0.9); p.cabP = -0.2; p.alt -= 0.12; }
+    if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazerCara(p, q.voa ? CARAS.panico : CARAS.feliz, k); for (const i of [0, 1]) m[i] = levar(m[i], aberto(i ? -1 : 1, 0.95, 0.62), k); }
+    if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazerCara(p, CARAS.susto, q.olha * 0.8); }
+    p.bAperta *= q.amassa;
+  }
+}

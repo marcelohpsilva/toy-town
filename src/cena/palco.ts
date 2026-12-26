@@ -59,8 +59,7 @@ export class Palco {
   private medir(): void {
     this.L = this.caixa.clientWidth || 1;
     this.H = this.caixa.clientHeight || 1;
-    this.ren.setPixelRatio(this.nitidez);
-    this.ren.setSize(this.L, this.H, false);
+    this.novoTamanho = true;
     this.camera.aspect = this.L / this.H;
     this.camera.updateProjectionMatrix();
   }
@@ -182,8 +181,11 @@ export class Palco {
   private teste: { qps: number; nitidez: number } | null = null;
   private limitado = false;
 
+  /** Mudar o tamanho apaga o que está na tela. Por isso espera a hora de desenhar, senão a cena pisca. */
+  private novoTamanho = true;
   desenhar(cena: THREE.Scene): void {
     const a = performance.now();
+    if (this.novoTamanho) { this.novoTamanho = false; this.ren.setPixelRatio(this.nitidez); this.ren.setSize(this.L, this.H, false); }
     this.ren.render(cena, this.camera);
     this.medida.ms = misturar(this.medida.ms || performance.now() - a, performance.now() - a, 0.1);
     this.medida.triangulos = this.ren.info.render.triangles;

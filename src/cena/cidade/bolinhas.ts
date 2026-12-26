@@ -31,6 +31,8 @@ function material(env: THREE.Texture | null): THREE.MeshStandardMaterial {
 
 export class Bolinhas {
   readonly malha: THREE.InstancedMesh;
+  /** As pilhas das portas só aparecem quando a cidade está em cena; as que voam aparecem sempre. */
+  comPortas = true;
   private portas = new Map<string, Porta>();
   private voos: Voo[] = [];
   private soltas: Solta[] = [];
@@ -59,7 +61,9 @@ export class Bolinhas {
     p.nasceu.length = n; p.n = n;
   }
   naPorta(chave: string): number { return this.portas.get(chave)?.n ?? 0; }
-  esvaziarTudo(): void { this.portas.clear(); this.voos.length = this.soltas.length = 0; }
+  esvaziarTudo(): void { this.portas.clear(); this.pousar(); }
+  /** As que estavam no ar somem: a cena mudou. */
+  pousar(): void { this.voos.length = this.soltas.length = 0; }
 
   /** As bolinhas de uma porta voam, em fila, para onde `para` disser. */
   recolher(chave: string, para: () => THREE.Vector3, aoChegar?: (i: number, de: number) => void): number {
@@ -91,7 +95,7 @@ export class Bolinhas {
   avancar(dt: number): void {
     const v = P, t = (this.relogio += dt);
     this.i = 0;
-    for (const p of this.portas.values()) for (let i = 0; i < p.n; i++) {
+    if (this.comPortas) for (const p of this.portas.values()) for (let i = 0; i < p.n; i++) {
       // cai de um palmo, quica uma vez e assenta
       const o = PILHA[ORDEM[i]], u = t - p.nasceu[i];
       if (u < 0) continue;

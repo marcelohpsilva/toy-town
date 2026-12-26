@@ -3,6 +3,7 @@ import { aparar, nivelar, type Onda } from './dsp';
 import * as E from './efeitos';
 import { FITA, planejarFala, velocidadeDaFita, type FalaDoRobo, type FalaDoUrso, type TipoFala } from './fala';
 import { musica } from './musica';
+import * as C from './cidade';
 import * as K from './consertos';
 import * as T from './coro';
 import * as L from './robo';
@@ -10,7 +11,7 @@ import * as U from './urso';
 import { TIMBRES, biparCom, falarCom, naFita } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Snow' | 'Consertos' | 'Todo mundo' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Snow' | 'Consertos' | 'Cidade' | 'Todo mundo' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -40,7 +41,7 @@ const bipe = (nome: string, fala: FalaDoRobo, volume: number, variacoes = 5): Re
 
 const urro = (nome: string, fala: FalaDoUrso, volume: number, variacoes = 5): Receita => ({ nome, dono: Z, canal: 'vozes', volume, variacoes, fala, faz: (s) => U.falarUrso(planejarFala(fala, s), s) });
 
-const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Snow', Q: Dono = 'Quintal', N: Dono = 'Consertos', G: Dono = 'Todo mundo';
+const P: Dono = 'Palhaço de mola', R: Dono = 'Robô de lata', Z: Dono = 'Urso de pelúcia', B: Dono = 'Snow', Q: Dono = 'Quintal', N: Dono = 'Consertos', V: Dono = 'Cidade', G: Dono = 'Todo mundo';
 
 export const RECEITAS = {
   // palhaço
@@ -177,6 +178,25 @@ export const RECEITAS = {
   no: efeito(N, 'Nó', -18, 5, K.no),
   descostura: efeito(N, 'Pontos arrebentando', -16, 5, K.descostura),
   consertou: efeito(N, 'Consertou!', -15, 5, K.consertou),
+  esponja: efeito(N, 'Esponja molhada', -21, 7, C.esponja, { baixo: true }),
+  sacode: efeito(N, 'Sacudindo a água', -18, 5, C.sacode),
+  martelo: efeito(N, 'Martelinho de borracha', -15.5, 7, C.martelo),
+  galo: efeito(N, 'Amassado mudando de lugar', -16, 6, C.galo),
+  pincel: efeito(N, 'Pincelada', -20, 6, C.pincel, { baixo: true }),
+  pote: efeito(N, 'Pincel no pote', -18, 6, C.pote),
+  chaveGrande: efeito(N, 'Chave do Trambolho', -20, 8, C.chaveGrande, { baixo: true }),
+  cordaCheia: efeito(N, 'Corda no fim', -16.5, 5, C.cordaCheia),
+  // cidade
+  cavar: efeito(V, 'Revirando a sucata', -18.5, 7, C.cavar),
+  achado: efeito(V, 'Achou!', -18, 5, C.achado),
+  caixaCai: efeito(V, 'A caixa cai no quintal', -12.5, 5, C.caixaCai),
+  casaPapelao: efeito(V, 'Montando a casa de papelão', -16, 5, C.casaPapelao),
+  casaCarretel: efeito(V, 'Montando a casa de carretel', -16, 5, C.casaCarretel),
+  compra: efeito(V, 'Pagando com bolinhas', -17.5, 5, C.compra),
+  mudanca: efeito(V, 'Chegou de mudança', -16.5, 5, C.mudanca),
+  portaTrancada: efeito(V, 'Porta trancada', -17, 5, C.portaTrancada),
+  semBolinhas: efeito(V, 'Cofrinho vazio', -18, 5, C.semBolinhas),
+  giz: efeito(V, 'Giz no papelão', -21, 6, C.giz),
   // todo mundo junto
   hunfGeral: efeito(G, 'HUMPF! de quarenta', -13.5, 5, T.hunfGeral, { canal: 'vozes' }),
   pisadaGeral: efeito(G, 'Pisada geral', -13.5, 5, T.pisadaGeral),

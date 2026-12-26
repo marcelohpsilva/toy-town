@@ -1,8 +1,11 @@
-// A interface: tela de entrada, barra de baixo com moradores e lugares, botões das animações e painéis.
+// A interface: tela de entrada, cidade, oficina e bastidores, onde ficam as cenas de teste.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Anim, Tela } from '../cena/mundo';
 import type { Aba, Estado, Jogo, Morador } from '../jogo';
 import { Motor } from '../som/motor';
+import { BaseDaCidade, Recado, TopoDaCidade } from './Cidade';
+import { PapelAberto } from './Fichas';
+import { Figura } from './Figura';
 import { IconeSnow, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons, IconeUrso, IconeVolume } from './icones';
 import { MesaDeSons } from './MesaDeSons';
 import { Chave, Fps, PainelDeDesempenho, PainelDeSom, Placar } from './Paineis';
@@ -42,6 +45,21 @@ function useMargem(jogo: Jogo, qual: 'topo' | 'base', depende: unknown) {
   return ref;
 }
 
+/** No iPhone, o jogo de verdade começa depois da instalação: só assim o progresso fica guardado de vez. */
+function Instalar({ jogo }: { jogo: Jogo }) {
+  return (
+    <div className="instalar">
+      <h2>Falta um passo para jogar</h2>
+      <ol>
+        <li><Figura nome="partilhar" tam={26} /><span>Toque em <b>Compartilhar</b>, na barra do Safari.</span></li>
+        <li><i>+</i><span>Escolha <b>Adicionar à Tela de Início</b>.</span></li>
+        <li><Figura nome="casa" tam={26} /><span>Abra o Toy Town pelo ícone novo.</span></li>
+      </ol>
+      <p>Instalado, o iPhone guarda sua cidade de vez. No Safari ele pode apagar tudo depois de uma semana sem visita.</p>
+      <button className="tecla pequena" disabled={jogo.estado.fase === 'carregando'} onClick={() => jogo.verBastidores()}>Só dar uma olhada nos bastidores</button>
+    </div>
+  );
+}
 function Entrada({ jogo }: { jogo: Jogo }) {
   const { fase } = jogo.estado, { pref } = jogo.caderno, pe = useMargem(jogo, 'base', fase);
   useLayoutEffect(() => {
@@ -50,13 +68,14 @@ function Entrada({ jogo }: { jogo: Jogo }) {
     addEventListener('resize', medir);
     return () => removeEventListener('resize', medir);
   }, [jogo]);
+  if (!__ARTEFATO__ && ehIPhone() && !instalado()) return <div className="entrada" ref={pe}><Instalar jogo={jogo} /></div>;
   return (
     <div className="entrada" ref={pe}>
-      <button className="tecla enorme" disabled={fase === 'carregando'} onClick={() => jogo.entrar()}>{fase === 'carregando' ? 'Montando…' : 'Entrar'}</button>
+      <button className="tecla enorme" disabled={fase === 'carregando'} onClick={() => jogo.jogar()}>{fase === 'carregando' ? 'Montando…' : 'Jogar'}</button>
       {Motor.temSessao
         ? <div className="cartao"><Chave ligada={pref.mesmoNoSilencioso} aoMudar={(v) => jogo.caderno.preferir({ mesmoNoSilencioso: v })}>Tocar som mesmo com o iPhone no silencioso</Chave></div>
         : <p className="nota">Aumente o som: metade da graça está nele.</p>}
-      {!__ARTEFATO__ && ehIPhone() && !instalado() && <p className="nota">Para instalar: Compartilhar, depois “Adicionar à Tela de Início”.</p>}
+      <button className="porTras" disabled={fase === 'carregando'} onClick={() => jogo.verBastidores()}>Bastidores</button>
     </div>
   );
 }
@@ -103,23 +122,44 @@ function Dica({ jogo }: { jogo: Jogo }) {
   return dica && vista !== vez ? <p className="balao">{dica}</p> : null;
 }
 
+function NaCidade({ jogo }: { jogo: Jogo }) {
+  const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0), { ficha } = jogo.estado;
+  return (
+    <>
+      <div className="topo cidade" ref={topo}><TopoDaCidade jogo={jogo} /></div>
+      <div className="base cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
+      <PapelAberto jogo={jogo} />
+    </>
+  );
+}
+
 export function App({ jogo }: { jogo: Jogo }) {
-  const e = useSyncExternalStore(jogo.ouvir, () => jogo.estado);
-  const [painel, setPainel] = useState<'som' | 'fps' | null>(null);
-  const jogando = e.fase === 'jogo', topo = useMargem(jogo, 'topo', jogando), base = useMargem(jogo, 'base', jogando);
+  const e = useSyncExternalStore(jogo.ouvir, () => jogo.estado), jogando = e.fase === 'jogo';
   useEffect(() => { document.body.classList.toggle('jogando', jogando); }, [jogando]);
+  if (!jogando) return <Entrada jogo={jogo} />;
+  return (
+    <>
+      {e.lugar === 'bastidores' ? <Bastidores jogo={jogo} /> : e.lugar === 'cidade' && e.tela === 'cidade' ? <NaCidade jogo={jogo} /> : null}
+      <Recado jogo={jogo} />
+      <div className={e.cortina ? 'cortina fechada' : 'cortina'} aria-hidden="true"><i /><i /></div>
+    </>
+  );
+}
+
+/** As cenas de teste: cada boneco com suas animações, a mesa de sons e o medidor de desempenho. */
+function Bastidores({ jogo }: { jogo: Jogo }) {
+  const e = jogo.estado, [painel, setPainel] = useState<'som' | 'fps' | null>(null), topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0);
   useEffect(() => {
-    if (!jogando) return;
     const palco = document.querySelector('.cena'), fecha = () => setPainel(null);
     palco?.addEventListener('pointerdown', fecha);
     return () => palco?.removeEventListener('pointerdown', fecha);
-  }, [jogando]);
-  if (!jogando) return <Entrada jogo={jogo} />;
+  }, []);
   const alternar = (p: 'som' | 'fps') => setPainel((x) => (x === p ? null : p)), clique = () => jogo.motor.tocar('clique'), abrirFps = () => { clique(); alternar('fps'); };
   return (
     <>
       <div className="topo" ref={topo}>
         {e.tela === 'multidao' ? <Placar jogo={jogo} aberto={painel === 'fps'} aoTocar={abrirFps} /> : <Fps jogo={jogo} aberto={painel === 'fps'} aoTocar={abrirFps} />}
+        <button className="tecla pequena" onClick={() => { clique(); jogo.irParaCidade(); }}><Figura nome="caixa" tam={24} />Jogar</button>
         <button className="tecla redonda" aria-expanded={painel === 'som'} aria-label="Volumes" onClick={() => { clique(); alternar('som'); }}><IconeVolume mudo={jogo.caderno.pref.mudo} /></button>
       </div>
       {painel === 'fps' && <PainelDeDesempenho jogo={jogo} />}

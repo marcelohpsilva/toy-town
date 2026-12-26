@@ -11,17 +11,21 @@ export function Chave({ ligada, aoMudar, children }: { ligada: boolean; aoMudar:
 
 const VOLUMES: [keyof Pick<Preferencias, 'musica' | 'vozes' | 'efeitos'>, string][] = [['musica', 'Música'], ['vozes', 'Vozes'], ['efeitos', 'Efeitos']];
 
+export function Volumes({ jogo }: { jogo: Jogo }) {
+  const { pref } = jogo.caderno;
+  return <>{VOLUMES.map(([k, nome]) => (
+    <label key={k} className="volume"><span>{nome}</span>
+      <input type="range" min="0" max="1" step="0.05" value={pref[k]} style={{ '--v': pref[k] } as React.CSSProperties}
+        onChange={(e) => jogo.caderno.preferir({ [k]: +e.target.value })}
+        onPointerUp={() => { if (k === 'vozes') jogo.motor.tocar('opa'); if (k === 'efeitos') jogo.motor.tocar('boing'); }} />
+    </label>
+  ))}</>;
+}
 export function PainelDeSom({ jogo }: { jogo: Jogo }) {
   const { pref } = jogo.caderno;
   return (
     <div className="painel" role="dialog" aria-label="Volumes">
-      {VOLUMES.map(([k, nome]) => (
-        <label key={k} className="volume"><span>{nome}</span>
-          <input type="range" min="0" max="1" step="0.05" value={pref[k]} style={{ '--v': pref[k] } as React.CSSProperties}
-            onChange={(e) => jogo.caderno.preferir({ [k]: +e.target.value })}
-            onPointerUp={() => { if (k === 'vozes') jogo.motor.tocar('opa'); if (k === 'efeitos') jogo.motor.tocar('boing'); }} />
-        </label>
-      ))}
+      <Volumes jogo={jogo} />
       <Chave ligada={pref.mudo} aoMudar={(mudo) => jogo.caderno.preferir({ mudo })}>Sem som</Chave>
       {Motor.temSessao && <Chave ligada={pref.mesmoNoSilencioso} aoMudar={(v) => jogo.caderno.preferir({ mesmoNoSilencioso: v })}>Tocar mesmo no silencioso</Chave>}
     </div>
