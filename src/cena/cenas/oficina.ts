@@ -58,10 +58,10 @@ export class CenaOficina extends CenaDeGestos {
     }
     // de um serviço direto para o outro a cena não fecha: quem acabou de ficar pronto precisa descer da bancada
     this.paciente?.tirar(); this.paciente = null;
-    this.fase = 'gesto'; this.tf = this.esperou = 0; this.abriu = false; this.entrega = null; this.atual = null; this.servico = null; this.frase = '';
+    this.fase = 'gesto'; this.tf = this.esperou = 0; this.abriu = false; this.entrega = null; this.atual = null; this.servico = null; this.quem = null; this.frase = '';
     if (!c || !t) return;
     this.bancada!.equipar(c.ferramentas);
-    if (t.que === 'corda') this.comecarCorda();
+    if (t.que === 'corda') { if (c.maquina?.pronta) this.comecarCorda(); }
     else if (t.que === 'pintura') { this.quem = p!.achar(t.id); if (this.quem) { this.vestir([]); this.comecarPintura([]); } }
     else { this.servico = c.oficina.find((s) => s.id === t.id) ?? null; this.quem = this.servico?.quem ?? null; if (this.servico) this.comecar(faltaConsertar(this.servico)[0] ?? null); }
     this.m.palco.enquadrar(this.gesto?.enquadro ?? INTEIRO[this.tipo]); this.m.palco.moverCamera(0);
