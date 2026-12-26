@@ -317,7 +317,8 @@ export class Elenco {
   }
   private levarMala(a: Ator, bate: number, andando: boolean): void {
     if (!a.mala) return;
-    const g = a.giro, l = andando ? 0.17 : 0.2, lado = a.vaga < 0 ? 1 : LOTES[a.vaga].lado;
+    // na calçada a mala fica do outro lado: o urso cochila tombando para a direita e taparia o cartaz
+    const g = a.giro, l = andando ? 0.17 : a.vaga < 0 ? 0.24 : 0.2, lado = a.vaga < 0 ? -1 : LOTES[a.vaga].lado;
     a.mala.position.set(a.x + Math.sin(g) * l * (andando ? 1 : -lado), (a.voo ? a.b.raiz.position.y : chaoEm(a)) + (andando ? 0.06 + 0.03 * bate : 0), a.z + Math.cos(g) * l * (andando ? 1 : 0.2) + (andando ? 0 : 0.06));
     a.mala.rotation.set(0, andando ? g : FRENTE + 0.35, andando ? 0.12 * (bate - 0.5) : 0);
     const x = a.mala.children[0]; if (!x) return;
