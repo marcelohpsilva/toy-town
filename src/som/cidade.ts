@@ -106,23 +106,36 @@ export const giz = (s: number): Onda => {
 // ---------- ferramentas ----------
 /** Uma esfregada de esponja molhada: espuma, borracha e bolhinhas. */
 export const esponja = (s: number): Onda => {
-  const R = sorte(s, 170), d = 0.2 * varia(R, 0.15), y = silencio(d + 0.09), k = varia(R, 0.14);
-  somar(y, filtrar(chiado(d, (t) => Math.sin(Math.PI * (t / d)) ** 0.8, s), 'faixa', (t) => k * misturar(900, 2300, Math.sin(Math.PI * (t / d))), 1.6), 0, 0.9);
-  somar(y, apito(d * 0.8, (t) => k * (620 + 420 * Math.sin(Math.PI * (t / d))), (t) => Math.sin(Math.PI * Math.min(1, t / (d * 0.8))) ** 2, s, { largura: 0.2, ar: 0.5, corpo: [900, 1700, 2900], raspa: 0.5 }), 0.02, 0.18);
-  for (let i = 0; i < 6; i++) { const f = 900 + 1500 * R(); somar(y, oscilar(0.022, (t) => f * (1 + 26 * t), (t) => suave(t / 0.002) * Math.exp(-t / 0.005)), R() * (d + 0.03), 0.3 + 0.4 * R()); }
+  const R = sorte(s, 170), d = 0.21 * varia(R, 0.15), y = silencio(d + 0.1), k = varia(R, 0.14), corpo = (t: number) => Math.sin(Math.PI * Math.min(1, t / d)) ** 0.8;
+  somar(y, filtrar(filtrar(chiado(d, (t) => corpo(t) * (0.7 + 0.3 * Math.sin(TAU * 31 * t)), s), 'agudo', 450), 'grave', (t) => k * misturar(1500, 4200, corpo(t)), 0.8), 0, 0.55);
+  // a espuma: estouros miúdos por cima do arrasto, e duas bolhas maiores
+  for (let i = 0; i < 46; i++) { const t = R() * (d + 0.05); somar(y, estalo(0.0009 + 0.003 * R() * R(), 900 + 4200 * R(), 1 + 2.5 * R(), semente(R), 1), t, (0.1 + 0.5 * R() ** 2) * (0.4 + corpo(t))); }
+  for (let i = 0; i < 3; i++) { const f = (380 + 420 * R()) * k, v = 0.016; somar(y, oscilar(v * 3, (t) => f * (1 + (t / v) * 0.35), (t) => suave(t / 0.002) * Math.exp(-t / v)), 0.02 + R() * d, 0.3); }
   return acabar(y);
 };
 /** Sacudida de quem saiu do banho: orelhas ou lata batendo e pingos para todo lado. */
 export const sacode = (s: number): Onda => {
-  const R = sorte(s, 171), y = silencio(1.05), ritmo = 15 * varia(R, 0.12);
-  for (let i = 0; i < 11; i++) somar(y, filtrar(chiado(0.075, (t) => suave(t / 0.006) * Math.exp(-t / 0.02), s * 17 + i), 'faixa', (i % 2 ? 900 : 1250) * varia(R, 0.1), 1.1), i / ritmo, Math.sin((Math.PI * (i + 0.8)) / 11.6));
-  for (let i = 0; i < 16; i++) { const f = 1100 + 1900 * R(), t = 0.12 + 0.8 * R(); somar(y, oscilar(0.03, (u) => f * (1 + 22 * u), (u) => suave(u / 0.002) * Math.exp(-u / 0.006)), t, 0.42 * (1.15 - t)); }
-  return acabar(y);
+  const R = sorte(s, 171), y = silencio(1.1), ritmo = 12.5 * varia(R, 0.1), forca = (t: number) => Math.sin(Math.PI * Math.min(1, (t + 0.05) / 0.9)) ** 0.8, k = varia(R, 0.1);
+  // orelhas molhadas batendo: um só chiado que pulsa, macio, sem estalo na entrada
+  const bate = (u: number) => { const p = (u * ritmo) % 1; return p < 0.16 ? suave(p / 0.16) : Math.exp(-(p - 0.16) / 0.2); };
+  somar(y, filtrar(chiado(0.86, (u) => forca(u) * bate(u), s), 'faixa', (u) => k * (Math.floor(u * ritmo) % 2 ? 900 : 1350), 0.7), 0, 0.9);
+  // o leque de água acompanha, um tiquinho atrasado
+  somar(y, filtrar(filtrar(chiado(1, (u) => forca(u) * (0.25 + 0.75 * bate(Math.max(0, u - 0.03))), s + 7), 'agudo', 2400), 'grave', 7500), 0.02, 0.32);
+  // respingos: gotas que sobem de tom, de vários tamanhos, até a última
+  for (let i = 0; i < 46; i++) { const t = 0.08 + 0.98 * R() ** 0.9, q = R(), v = 0.004 + 0.011 * q, f = (2600 - 1700 * q) * varia(R, 0.2); somar(y, oscilar(v * 3, (u) => f * (1 + (u / v) * 0.28), (u) => suave(u / 0.001) * Math.exp(-u / v)), t, (0.06 + 0.3 * R() ** 2) * (0.4 + forca(t))); }
+  return acabar(y, 0.004, 0.06);
 };
 /** Martelinho de borracha na lata: um bong redondo com a chapa cantando. */
 export const martelo = (s: number): Onda => {
-  const R = sorte(s, 172), k = varia(R, 0.05), f = 392 * k;
-  return acabar(juntar([oscilar(0.2, (t) => f * (1 + 0.5 * Math.exp(-t / 0.012)), (t) => suave(t / 0.001) * Math.exp(-t / 0.055), 'triangulo'), 0, 1], [lata(R, { f: 700 * k, t60: 0.3, treme: 0.8, toque: 0.5 }), 0.002, 0.75], [filtrar(chiado(0.05, (t) => Math.exp(-t / 0.009), s), 'grave', 1300, 0.7), 0, 0.8]));
+  const R = sorte(s, 172), k = varia(R, 0.06);
+  return acabar(juntar(
+    // a borracha: um tum curto, sem nota que fique
+    [oscilar(0.1, (t) => k * (150 + 210 * Math.exp(-t / 0.013)), (t) => suave(t / 0.001) * Math.exp(-t / 0.024)), 0, 1.15],
+    [filtrar(chiado(0.045, (t) => Math.exp(-t / 0.008), s), 'grave', 1500, 0.7), 0, 1.1],
+    // a chapa: canta torto e breve
+    [lata(R, { f: 610 * k, t60: 0.2, treme: 0.5, toque: 0.6 }), 0.001, 0.85],
+    [placa(R, { de: 460 * k, ate: 5200, n: 16, t60: 0.075, seca: 0.5 }), 0.001, 0.5],
+  ));
 };
 /** O amassado some aqui e brota ali: póin. */
 export const galo = (s: number): Onda => {
