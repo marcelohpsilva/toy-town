@@ -12,6 +12,14 @@ export function malha(g: THREE.BufferGeometry, m: THREE.Material | THREE.Materia
   return a;
 }
 
+/** Caixa com desenho numa face só: a de cima (2) ou a da frente (4). Leva dois materiais, lados e desenho, em vez de seis, porque cada material é uma chamada a mais por quadro. */
+export function caixaPintada(largura: number, altura: number, fundo: number, face: 2 | 4): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(largura, altura, fundo), i = [...g.getIndex()!.array], k = face * 6;
+  g.setIndex([...i.slice(0, k), ...i.slice(k + 6), ...i.slice(k, k + 6)]);
+  g.clearGroups(); g.addGroup(0, 30, 0); g.addGroup(30, 6, 1);
+  return g;
+}
+
 export function grupo(x = 0, y = 0, z = 0, ...filhos: THREE.Object3D[]): THREE.Group {
   const g = new THREE.Group();
   g.position.set(x, y, z);

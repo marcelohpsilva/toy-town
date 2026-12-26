@@ -209,8 +209,13 @@ export class Palco {
 
   /** Mudar o tamanho apaga o que está na tela. Por isso espera a hora de desenhar, senão a cena pisca. */
   private novoTamanho = true;
+  /** Com muita coisa pequena em cena, a sombra se refaz em quadros alternados: é quase metade das chamadas de desenho, e o atraso não chega a um pixel. */
+  sombraAlternada = false;
+  private vezDaSombra = false; private sombraEm = 0;
   desenhar(cena: THREE.Scene): void {
-    const a = performance.now();
+    const a = performance.now(), { shadowMap } = this.ren;
+    shadowMap.autoUpdate = !this.sombraAlternada;
+    if ((this.vezDaSombra = !this.vezDaSombra) || a - this.sombraEm > 100) { shadowMap.needsUpdate = true; this.sombraEm = a; }
     if (this.novoTamanho) { this.novoTamanho = false; this.ren.setPixelRatio(this.nitidez); this.ren.setSize(this.L, this.H, false); }
     this.ren.render(cena, this.camera);
     this.medida.ms = misturar(this.medida.ms || performance.now() - a, performance.now() - a, 0.1);

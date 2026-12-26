@@ -44,8 +44,8 @@ export const TRAVESSAS = [0.66, -0.84] as const;
 
 /** Aba da frente, dobrada para fora: é onde quem veio quebrado espera a vez. */
 export const FILA: readonly Ponto[] = [{ x: 0.6, z: 2.5 }, { x: 1.12, z: 2.54 }, { x: 1.64, z: 2.5 }];
-/** Quem espera casa e não acha lote vago senta na mala, na calçada. */
-export const CALCADA_DE_ESPERA: readonly Ponto[] = [{ x: 0.86, z: 3.2 }, { x: 1.32, z: 3.24 }, { x: 1.78, z: 3.2 }];
+/** Quem espera casa e não acha lote vago fica na calçada com um cartaz, longe o bastante da fila para não tapar quem espera conserto. */
+export const CALCADA_DE_ESPERA: readonly Ponto[] = [{ x: 0.62, z: 3.38 }, { x: 1.14, z: 3.42 }, { x: 1.66, z: 3.38 }];
 export const RAMPA = { z: 2.92 };
 export const MONTE_EM = { x: -1.06, z: 3.02, r: 0.72, alto: 0.6 };
 /** A vaga do robô de corda e a calçada por onde passam ele e a Snow. */

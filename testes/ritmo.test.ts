@@ -1,7 +1,7 @@
 // O ritmo combinado, conferido por um jogador de mentira que usa as regras de verdade.
 import { describe, expect, it } from 'vitest';
 import { precoDaAba, precoDaPrefeitura } from '../src/regras/cidade';
-import { acoes, meta, proximoPasso, sugestao } from '../src/regras/guia';
+import { acoes, melhoriaBoa, meta, proximoPasso, sugestao } from '../src/regras/guia';
 import { abrirAba, subirPrefeitura } from '../src/regras/obras';
 import { AREAS, PREFEITURA } from '../src/regras/precos';
 import { simularComeco, simularJogo, type Ritmo } from '../src/regras/simulacao';
@@ -34,6 +34,12 @@ describe('guia', () => {
     const d = caixaPronta(); for (const preco of [20, 60, 150]) { expect(meta(d)).toMatchObject({ que: 'aba', preco, moeda: 'sucata' }); abrirAba(d, meta(d).abre!); }
     expect(precoDaAba(d)).toBeNull(); expect(meta(d)).toMatchObject({ que: 'prefeitura', abre: 'varanda', preco: 200, moeda: 'sucata', pronta: true }); subirPrefeitura(d);
     expect(meta(d)).toMatchObject({ que: 'prefeitura', abre: 'canteiro', preco: 20000, moeda: 'bolinhas', pronta: false }); expect(precoDaPrefeitura(3)?.quanto).toBe(20000);
+  });
+  it('não aponta melhoria enquanto falta construir, e depois aponta a que traz sucata', () => {
+    const nada = (c: ReturnType<typeof nova>) => Object.assign(c.quintal, { montinhos: [] }) && Object.assign(c.monte, { punhados: 0 }), c = nova(); c.sucata = 1e4;
+    for (const t of ['barraco', 'mineradora', 'torre'] as const) erguer(c, t);
+    c.sucata = 24; nada(c); expect(acoes(c)).toContain('melhorar'); expect(melhoriaBoa(c)).toBeNull(); expect(proximoPasso(c)).not.toBe('melhorar');
+    const d = papelaoCheio(); d.sucata = 60; nada(d); expect(melhoriaBoa(d)?.predio.tipo).toMatch(/torre|quartel/); d.sucata = 30; expect(melhoriaBoa(d)).toBeNull();
   });
   it('cada situação tem um próximo passo que dá para fazer', () => { for (const c of [nova(), caixaPronta(), papelaoCheio()]) { const p = proximoPasso(c); expect(p === 'cavar' || acoes(c).includes(p)).toBe(true); } });
 });

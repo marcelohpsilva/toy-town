@@ -1,6 +1,9 @@
-// A mala de quem espera casa: velha, amarrada com barbante e com a meia aparecendo.
+// A mala de quem espera casa: velha, amarrada com barbante e com a meia aparecendo. Em cima dela, o cartaz de quem não achou lote.
 import * as THREE from 'three';
-import { Cola, PANO, encaixe, malha, verniz } from '../../nucleo/pecas';
+import { TRACO, desenharFigura } from '../../nucleo/figuras';
+import { sorteio } from '../../nucleo/matematica';
+import { giz, papelao } from '../../nucleo/papelao';
+import { Cola, PANO, caixaPintada, encaixe, malha, material, verniz } from '../../nucleo/pecas';
 
 const CORES = ['#b5622f', '#2f7d6b', '#8a4be0', '#c23b4a', '#2f62d9'];
 const prontas: THREE.BufferGeometry[] = [];
@@ -19,5 +22,16 @@ export function mala(n: number): THREE.Mesh {
   }
   tinta ??= verniz(null);
   const m = malha(prontas[i], tinta); m.raycast = () => {};
+  return m;
+}
+
+let papel: { g: THREE.BufferGeometry; m: THREE.Material[] } | null = null;
+/** Cartaz de papelão com uma casinha a giz, em pé sobre a mala. Diz o que falta sem um balão que taparia a fila da oficina, logo atrás. */
+export function cartazDeCasa(): THREE.Mesh {
+  papel ??= {
+    g: caixaPintada(0.31, 0.27, 0.014, 4).rotateX(-0.3).rotateY(Math.PI / 2),
+    m: [material('#a87843', 1), material(0xffffff, 0.95, { map: papelao(0.62, 0.54, (x, w, h) => { giz(x, TRACO, 9, [[14, 14], [w - 14, 12], [w - 12, h - 14], [12, h - 12], [14, 14]], sorteio(8)); desenharFigura(x, 'casa', w / 2, h / 2, h * 0.74); }, 8, 300) })],
+  };
+  const m = malha(papel.g, papel.m, 0, 0.28, 0); m.raycast = () => {};
   return m;
 }

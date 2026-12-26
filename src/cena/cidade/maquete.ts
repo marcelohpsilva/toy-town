@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { caminhoEstrela, tela } from '../../nucleo/desenho';
 import { TAU, janela, limitar, sorteio, suave, trilha } from '../../nucleo/matematica';
 import { arco, giz, mapear, papelao } from '../../nucleo/papelao';
-import { ACO, Cola, TINTA, encaixe, grupo, malha, material, verniz } from '../../nucleo/pecas';
+import { ACO, Cola, TINTA, caixaPintada, encaixe, grupo, malha, material, verniz } from '../../nucleo/pecas';
 import { lapis } from './retalhos';
 import type { Cidade } from '../../regras/cidade';
 import { ABAS, PREFEITURA, type AreaId, type Moeda } from '../../regras/precos';
@@ -260,8 +260,8 @@ export class Maquete {
     if (f.pisos.children.length) return;
     for (const l of LOTES.filter((x) => x.area === a)) {
       const larg = a === 'fundos' ? (l.lote < 2 ? 1.15 : FAIXA.fundos - 1.15) : FAIXA.larga, fundo = a === 'fundos' ? FAIXA.larga : 1.15, x = a === 'fundos' ? Math.sign(l.x) * (l.lote < 2 ? 1.15 / 2 : (1.15 + FAIXA.fundos) / 2) : l.x;
-      const topo = kraft(papelao(larg, fundo, (c, w, h) => { c.save(); c.translate((l.x - x) * PX, 0); loteDaFaixa(c, w, h, l); c.restore(); }, 60 + l.lote, PX)), b = this.borda, m = malha(new THREE.BoxGeometry(larg - 0.012, 0.03, fundo - 0.012), [b, b, topo, b, b, b], x, FAIXA.chao - 0.015, l.z);
-      m.userData.parte = 'papelao'; f.pisos.add(m);
+      const topo = kraft(papelao(larg, fundo, (c, w, h) => { c.save(); c.translate((l.x - x) * PX, 0); loteDaFaixa(c, w, h, l); c.restore(); }, 60 + l.lote, PX)), m = malha(caixaPintada(larg - 0.012, 0.03, fundo - 0.012, 2), [this.borda, topo], x, FAIXA.chao - 0.015, l.z);
+      m.castShadow = false; m.userData.parte = 'papelao'; f.pisos.add(m);
     }
   }
   private porAba(a: AbaId): void {

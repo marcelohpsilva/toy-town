@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Revoada, enviar, type Lugar } from './revoada';
 
-const LOTACAO = 280, RAIO = 0.052;
+const LOTACAO = 460, RAIO = 0.052;
 /** Vidro e redemoinho de cada bolinha. */
 const CORES = [['#bfeaff', '#2f62d9'], ['#ffe9a8', '#e3202c'], ['#d6f7c9', '#1f8f4a'], ['#ffd6e8', '#8a4be0'], ['#fff3d6', '#ff7a24'], ['#c9fff4', '#0f8fa0']] as const;
 /** Monte de porta: dez embaixo e seis em cima, com o bico virado para quem olha. */
@@ -30,7 +30,7 @@ export class Bolinhas extends Revoada {
 
   constructor(env: THREE.Texture | null) {
     super(PILHA, RAIO);
-    const g = new THREE.SphereGeometry(RAIO, 14, 10);
+    const g = new THREE.SphereGeometry(RAIO, 12, 8);
     this.rede = new THREE.InstancedBufferAttribute(new Float32Array(LOTACAO * 3), 3).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     g.setAttribute('redemoinho', this.rede);
     this.malha = new THREE.InstancedMesh(g, material(env), LOTACAO);

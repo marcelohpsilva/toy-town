@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { tela } from '../../nucleo/desenho';
 import { TAU, limitar, sorteio, suave, trilha } from '../../nucleo/matematica';
 import { arco, giz } from '../../nucleo/papelao';
-import { ACO, Cola, PANO, TINTA, encaixe, grupo, malha, material, type Acabamento } from '../../nucleo/pecas';
+import { ACO, Cola, PANO, TINTA, caixaPintada, encaixe, grupo, malha, material, type Acabamento } from '../../nucleo/pecas';
 import type { ModeloDeCasa } from '../../regras/conteudo';
 import { CORES_DE_CASA, Construcao, alcance, guardar, tintaDaCidade, type Jeito } from './construcao';
 import { escritaDeGiz } from './maquete';
@@ -185,7 +185,7 @@ export class Plaquinha {
   readonly raiz = grupo(); private corpo = grupo();
   private idade = 99; private nasce = 1;
   constructor(env: THREE.Texture | null, private readonly tam = 1) {
-    const pau = malha(guardar('palito', () => new Cola().por(new THREE.CapsuleGeometry(0.036, 0.5, 4, 12), '#e9c893', encaixe(0, 0.2, 0, 0, 0, 0, 1, 1, 0.35), MADEIRA).geometria()), tintaDaCidade(env)), chapa = malha(guardar('chapa', () => new THREE.BoxGeometry(0.52, 0.357, 0.016)), guardar('cartaz', () => { const b = material('#e2c89a', 1); return [b, b, b, b, material(0xffffff, 0.95, { map: cartaz() }), b]; }), 0, 0.43, 0.022);
+    const pau = malha(guardar('palito', () => new Cola().por(new THREE.CapsuleGeometry(0.036, 0.5, 4, 12), '#e9c893', encaixe(0, 0.2, 0, 0, 0, 0, 1, 1, 0.35), MADEIRA).geometria()), tintaDaCidade(env)), chapa = malha(guardar('chapa', () => caixaPintada(0.52, 0.357, 0.016, 4)), guardar('cartaz', () => [material('#e2c89a', 1), material(0xffffff, 0.95, { map: cartaz() })]), 0, 0.43, 0.022);
     this.corpo.add(pau, chapa); this.corpo.rotation.x = -0.16; pau.raycast = chapa.raycast = () => {};
     // o lote inteiro vale como botão, e não só a chapa
     this.raiz.add(this.corpo, alcance(0.98, 0.62, 0.8, 'placa'));

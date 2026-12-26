@@ -5,7 +5,7 @@ import type { NomeDaFigura } from '../../nucleo/figuras';
 import { Partida, type Acontecimento, type Ficha } from '../../partida';
 import { abriga, achar, cacamba, forca, marteladas, podePagar, precoDeConstruir, precoDoRemendo, predios, semComeco, terraDeSucata, type Cidade, type Endereco, type Predio, type Preco } from '../../regras/cidade';
 import { BRINQUEDOS, PREDIOS, type ModeloDeCasa } from '../../regras/conteudo';
-import { proximoPasso, sugestao, type Passo } from '../../regras/guia';
+import { melhoriaBoa, proximoPasso, sugestao, type Passo } from '../../regras/guia';
 import { novaCidade } from '../../regras/nova';
 import { podeAbrirAba } from '../../regras/obras';
 import { snowPronta, type Achado } from '../../regras/oficina';
@@ -112,7 +112,7 @@ export class CenaCidade extends Cena {
   // ---------- entrar e sair ----------
   entrar(anim: Anim, trocou: boolean): void {
     const { quintal: q } = this.m;
-    this.raiz.visible = this.emCena = true;
+    this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = true;
     if (trocou) {
       q.esconderCidade(true); for (const r of q.robos) r.visible = false;
       this.enquadrar();
@@ -122,7 +122,7 @@ export class CenaCidade extends Cena {
   }
   override sair(): void {
     const { quintal: q } = this.m;
-    this.raiz.visible = this.emCena = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
+    this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
     this.ensaio = this.mira = null; this.armado = -1; this.vaiEnsinar = false;
     this.visita.parar(); this.elenco.trambolho.estacionar();
     q.esconderCidade(false); q.cortarGrama(null);
@@ -559,6 +559,7 @@ export class CenaCidade extends Cena {
       case 'aba': { const a = ABAS.find((x) => podeAbrirAba(c, x)); if (!a) return null; const o = meioDaArea(a); return { x: o.x, y: o.y + 0.1, z: o.z }; }
       case 'prefeitura': return { x: 0, y: 1.34, z: PORTAO.z + 0.1 };
       case 'reformar': return em(l.find((x) => x.predio.tipo === 'barraco' && x.predio.morador !== null) ?? l.find((x) => x.predio.tipo === 'barraco'), 0.8);
+      case 'melhorar': { const x = melhoriaBoa(c); return x && em(x, TOPO[x.predio.tipo]); }
       default: return null;
     }
   }

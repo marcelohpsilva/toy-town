@@ -22,7 +22,7 @@ import { Turma } from '../multidao';
 import type { Anim, Mundo } from '../mundo';
 import { Caminhada, Rota, andarPalhaco, andarRobo, andarUrso, type Ponto } from './andar';
 import { Balao } from './baloes';
-import { mala } from './mala';
+import { cartazDeCasa, mala } from './mala';
 import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, VAGA, caminho, chaoEm, indice, noLote } from './planta';
 import { Trambolho } from './trambolho';
 
@@ -157,6 +157,9 @@ export class Elenco {
   private arrumar(a: Ator): void {
     const leva = a.papel === 'espera' || (a.papel === 'mora' && !!a.mala);
     if (leva && !a.mala) { a.mala = mala(a.quem.id); this.grupo.add(a.mala); }
+    // sem lote vago, o pedido vai no cartaz, que brota da mala quando ele chega
+    const pede = a.papel === 'espera' && a.vaga < 0;
+    if (a.mala && pede !== a.mala.children.length > 0) { if (pede) { const x = cartazDeCasa(); x.scale.setScalar(0.001); a.mala.add(x); } else a.mala.clear(); }
     if (!leva) this.largarMala(a);
   }
   largarMala(a: Ator): void { if (a.mala) this.grupo.remove(a.mala); a.mala = null; }
@@ -249,12 +252,13 @@ export class Elenco {
   comecarCoro(): void { for (const a of this.gente) { if (a.papo) this.encerrar(a); a.pulo = 99; a.atraso = 0.3 * Math.random(); } }
 
   // ---------- toque ----------
+  /** Quem está debaixo do dedo. Com dois no mesmo ponto vale o da frente, e quem só passa andando perde para quem está parado: foi nele que o dedo mirou. */
   alvo(px: number, py: number): Ator | null {
     let melhor: Ator | null = null, frente = -Infinity;
     for (const a of this.gente) {
       if (!a.b.raiz.visible || a.voo) continue;
-      const c = chaoEm(a), [x0, y0] = this.m.naTela(P.set(a.x, c, a.z)), [x1, y1] = this.m.naTela(P.set(a.x, c + ALTURA[a.tipo] * a.b.escala, a.z)), alto = Math.max(30, y0 - y1), topo = y0 - alto - (a.balao.aberto ? alto * 0.78 : 0), u = limitar((y0 - py) / alto, 0, 1);
-      if (Math.abs(px - misturar(x0, x1, u)) < Math.max(20, alto * 0.38) && py > topo - 4 && py < y0 + 10 && y0 > frente) { frente = y0; melhor = a; }
+      const c = chaoEm(a), [x0, y0] = this.m.naTela(P.set(a.x, c, a.z)), [x1, y1] = this.m.naTela(P.set(a.x, c + ALTURA[a.tipo] * a.b.escala, a.z)), alto = Math.max(30, y0 - y1), topo = y0 - alto - (a.balao.aberto ? alto * 0.78 : 0), u = limitar((y0 - py) / alto, 0, 1), perto = y0 - (a.anda ? 1e4 : 0);
+      if (Math.abs(px - misturar(x0, x1, u)) < Math.max(20, alto * 0.38) && py > topo - 4 && py < y0 + 10 && perto > frente) { frente = perto; melhor = a; }
     }
     return melhor;
   }
@@ -316,11 +320,15 @@ export class Elenco {
     const g = a.giro, l = andando ? 0.17 : 0.2, lado = a.vaga < 0 ? 1 : LOTES[a.vaga].lado;
     a.mala.position.set(a.x + Math.sin(g) * l * (andando ? 1 : -lado), (a.voo ? a.b.raiz.position.y : chaoEm(a)) + (andando ? 0.06 + 0.03 * bate : 0), a.z + Math.cos(g) * l * (andando ? 1 : 0.2) + (andando ? 0 : 0.06));
     a.mala.rotation.set(0, andando ? g : FRENTE + 0.35, andando ? 0.12 * (bate - 0.5) : 0);
+    const x = a.mala.children[0]; if (!x) return;
+    const quer = andando || a.voo ? 0.001 : 1, s = x.scale.x + (quer - x.scale.x) * 0.2;
+    // de tempos em tempos ele sacode o cartaz, um de cada vez
+    x.scale.setScalar(s); x.rotation.x = 0.16 * Math.max(0, Math.sin(a.t * 0.9 + a.vaga * 2.1) - 0.72) * Math.sin(a.t * 17);
   }
   /** Quando um balão deve pular para chamar o dedo: a cena decide. */
   chama: (a: Ator) => number = () => 0;
   private mostrarBalao(a: Ator, dt: number): void {
-    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' ? 'casa' : null;
+    const e = a.estragos[0], sozinho = !a.voo && !a.anda, qual = !sozinho ? null : a.papel === 'maquina' ? this.trambolho.pedido(a) : e ? (e === 'emperrado' ? 'corda' : ESTRAGOS[e].ferramenta) : a.papel === 'espera' && a.vaga >= 0 ? 'casa' : null;
     a.balao.mostrar(this.m.anim === 'coro' ? null : qual, this.chama(a) > 0 ? '#ffd23c' : '#fff8e7');
     a.balao.avancar(dt, a.x, chaoEm(a) + 0.05 + ALTURA[a.tipo] * a.b.escala * (e === 'desmontado' ? 0.62 : e === 'emperrado' ? 0.55 : 1), a.z, this.chama(a));
   }

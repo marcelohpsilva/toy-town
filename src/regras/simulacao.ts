@@ -6,7 +6,7 @@ import { abrirAba, caixaCheia, construir, melhorar, podeAbrirAba, precoDaMelhori
 import { cavar, comprar, consertar, darCorda, derrubar, entregar, faltaConsertar, filaCheia, snowPronta } from './oficina.ts';
 import { catar } from './quintal.ts';
 import { abrir, passar } from './tempo.ts';
-import { acoes, sugestao } from './guia.ts';
+import { acoes, melhoriaBoa, sugestao } from './guia.ts';
 import { novaCidade } from './nova.ts';
 import type { FerramentaId } from './conteudo.ts';
 
@@ -79,9 +79,8 @@ function maisVale(c: Cidade, faz: (s: number, nota?: string) => void): boolean {
   const op: { preco: Preco; ganho: number; nota: string; faz: () => boolean }[] = [];
   const por = ({ area, lote, predio }: Erguido) => { const p = predio.quebrado ? null : precoDaMelhoria(c, area, predio); if (p) op.push({ preco: p, ganho: ganhoDaMelhoria(area, predio), nota: `${predio.tipo} ${predio.nivel + 1}`, faz: () => melhorar(c, area, lote) }); };
   if (c.prefeitura === 1) {
-    // guardar para a meta vem antes: só melhora o que custa pouco perto dela
-    const alvo = precoDaAba(c) ?? { quanto: PREFEITURA[1].preco, moeda: 'sucata' as const };
-    for (const x of predios(c)) if ((x.predio.tipo === 'torre' || x.predio.tipo === 'quartel') && precoDoNivel(x.predio.tipo, x.area, x.predio.nivel + 1).quanto <= alvo.quanto * 0.75) por(x);
+    // guardar para a próxima construção vem antes: é o mesmo conselho que o jogo dá
+    const x = melhoriaBoa(c); if (x) por(x);
   } else {
     for (const x of predios(c)) if (abriga(x.predio) ? x.predio.morador !== null : true) por(x);
     for (const x of moradias(c)) if (x.predio.tipo === 'barraco' && x.predio.morador !== null) op.push({ preco: { quanto: REFORMA, moeda: 'bolinhas' }, ganho: rendaDoNivel(x.area, x.predio.nivel) - rendaDoNivel(x.area, x.predio.nivel, 'barraco'), nota: 'reforma', faz: () => reformar(c, x.area, x.lote, 'papelao') });

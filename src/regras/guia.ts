@@ -1,6 +1,6 @@
 // O guia: o que sugerir agora, qual é a próxima meta e o que o jogador pode fazer neste instante. Sugere, nunca obriga.
 import { ABAS, PREFEITURA, REFORMA, type AreaId, type DeSucata, type Moeda } from './precos.ts';
-import { guardado, lotesLivres, moradias, podePagar, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, predios, quantos, terraDeSucata, type Cidade, type Preco } from './cidade.ts';
+import { guardado, lotesLivres, moradias, podePagar, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, predios, quantos, terraDeSucata, type Cidade, type Erguido, type Preco } from './cidade.ts';
 import { noLimite, podeAbrirAba, precoDaMelhoria, prefeituraPronta, quebrados } from './obras.ts';
 import { filaCheia, snowPronta } from './oficina.ts';
 
@@ -44,9 +44,16 @@ export function acoes(c: Cidade): Passo[] {
   if (predios(c).some(({ area, predio }) => { const p = predio.quebrado ? null : precoDaMelhoria(c, area, predio); return !!p && podePagar(c, p); })) l.push('melhorar');
   return l;
 }
+/** A melhoria que vale apontar. Antes da varanda, só com o papelão todo ocupado, e só a que traz mais sucata sem passar de um quarto da meta: feita mais cedo, ela come o que faltava para a próxima construção e a cidade para de crescer. O jogador continua livre para melhorar quando quiser. */
+export function melhoriaBoa(c: Cidade): Erguido | null {
+  const cedo = c.prefeitura === 1;
+  if (cedo && (lotesLivres(c).length || precoDaAba(c))) return null;
+  const quanto = ({ area, predio }: Erguido) => { const p = predio.quebrado ? null : precoDaMelhoria(c, area, predio); return p && podePagar(c, p) && (!cedo || ((predio.tipo === 'torre' || predio.tipo === 'quartel') && p.quanto <= PREFEITURA[1].preco / 4)) ? p.quanto : Infinity; };
+  return predios(c).filter((x) => quanto(x) < Infinity).sort((a, b) => quanto(a) - quanto(b))[0] ?? null;
+}
 /** O próximo passo que vale uma dica. */
 export function proximoPasso(c: Cidade): Passo {
-  const l = acoes(c), ha = (...p: Passo[]) => p.find((x) => l.includes(x));
+  const l = acoes(c).filter((p) => p !== 'melhorar' || melhoriaBoa(c)), ha = (...p: Passo[]) => p.find((x) => l.includes(x));
   // o primeiro barraco está de pé e vazio: é hora de achar quem more nele
   if (quantos(c, 'barraco') && !c.moradores.length && !c.oficina.length && !c.esperando.length && c.monte.punhados > 0) return 'cavar';
   return ha('construir', 'aba', 'prefeitura', 'corda', 'consertar', 'remendar', 'esvaziar', 'recolher', 'catar', 'cavar', 'reformar', 'melhorar') ?? 'voltar';
