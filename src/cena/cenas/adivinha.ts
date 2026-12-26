@@ -43,7 +43,7 @@ export class CenaAdivinha extends Cena {
   private conta = 0;
   private ultima: NomeSom | '' = '';
 
-  constructor(m: Mundo) { super(m); this.caixa.raiz.position.set(LUGAR.caixa[0], 0, LUGAR.caixa[1]); m.quintal.cena.add(this.caixa.raiz); }
+  constructor(m: Mundo) { super(m); this.caixa.raiz.position.set(LUGAR.caixa[0], 0, LUGAR.caixa[1]); this.caixa.raiz.visible = false; m.quintal.cena.add(this.caixa.raiz); }
   get total(): [number, number] { return TODOS.reduce<[number, number]>((s, q) => [s[0] + this.placar[q][0], s[1] + this.placar[q][1]], [0, 0]); }
 
   entrar(anim: Anim, trocou: boolean): void {

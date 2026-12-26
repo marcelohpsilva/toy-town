@@ -45,7 +45,7 @@ export function Fps({ jogo, aberto, aoTocar }: { jogo: Jogo; aberto: boolean; ao
 export function Placar({ jogo, aberto, aoTocar }: { jogo: Jogo; aberto: boolean; aoTocar: () => void }) {
   const m = useMedida(jogo), c = jogo.mundo.cena('multidao') as CenaMultidao, vale = c.completa && jogo.mundo.palco.medidaValida, q = Math.round(m.qps), pior = Math.round(m.pior);
   return (
-    <button className="tecla placar" aria-expanded={aberto} aria-label="Desempenho com quarenta bonecos" onClick={aoTocar} data-nivel={!vale ? undefined : q >= 50 ? 'bom' : q >= 30 ? 'medio' : 'ruim'}>
+    <button className="tecla placar" aria-expanded={aberto} aria-label="Desempenho com quarenta bonecos" onClick={aoTocar} data-nivel={!vale ? undefined : q >= 50 ? 'bom' : q >= 28 ? 'medio' : 'ruim'}>
       <b>{vale ? q : '…'}</b>
       <span>quadros por segundo<small>{c.completa ? (vale ? `${QUANTOS} bonecos, pior momento ${pior}` : 'medindo') : `${c.quantos} de ${QUANTOS} bonecos`}</small></span>
     </button>

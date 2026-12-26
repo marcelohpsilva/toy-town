@@ -1,6 +1,7 @@
 // Liga tudo: cena, sons, oficina e caderno. A interface em React só conversa com esta classe.
 import { CenaAdivinha } from './cena/cenas/adivinha';
 import { CenaConsertos } from './cena/cenas/consertos';
+import type { CenaMultidao } from './cena/cenas/multidao';
 import type { Anim, Tela } from './cena/mundo';
 import { Mundo } from './cena/mundo';
 import { Caderno } from './nucleo/caderno';
@@ -105,7 +106,7 @@ export class Jogo {
   };
   /** Monta os outros moradores aos poucos, enquanto ninguém espera por eles, para a primeira visita não engasgar. */
   private aquecer(): void {
-    const m = this.mundo, passos = [() => void m.robo, () => void m.urso, () => void m.preparar()];
+    const m = this.mundo, passos = [() => void m.robo, () => void m.urso, () => (m.cena('multidao') as CenaMultidao).adiantar(), () => void m.preparar()];
     const seguir = () => {
       if (!this.rodando) return;
       // nunca no meio do primeiro salto do palhaço
@@ -205,7 +206,7 @@ export class Jogo {
   }
   relatorio(): Record<string, unknown> {
     const ios = navigator.userAgent.match(/OS (\d+[_\d]*) like Mac/)?.[1]?.replaceAll('_', '.');
-    return { quando: new Date().toISOString(), aparelho: ios ? `iOS ${ios}` : navigator.platform, tela: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, primeiroQuadroEmMs: Math.round(this.primeiroQuadro), abriuEmMs: Math.round(this.estado.abriuEm), bolinhasEmMs: Math.round(this.estado.bolinhasEm), sonsEmMs: Math.round(this.estado.sonsEm), oficinaMs: Math.round(this.oficina.gasto), detalhe: this.estado.detalhe, adivinha: this.adivinha.placar, cenas: this.medidas };
+    return { quando: new Date().toISOString(), aparelho: ios ? `iOS ${ios}` : navigator.platform, tela: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, primeiroQuadroEmMs: Math.round(this.primeiroQuadro), abriuEmMs: Math.round(this.estado.abriuEm), bolinhasEmMs: Math.round(this.estado.bolinhasEm), sonsEmMs: Math.round(this.estado.sonsEm), oficinaMs: Math.round(this.oficina.gasto), detalhe: this.estado.detalhe, adivinha: (this.mundo.visitada('adivinha') as CenaAdivinha | null)?.placar ?? null, cenas: this.medidas };
   }
 
   // ---------- avisos para o React ----------

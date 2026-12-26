@@ -124,6 +124,8 @@ export class Mundo {
 
   // ---------- cenas ----------
   cena(tela: Tela): Cena { return (this.cenas[tela] ??= new CENAS[tela](this)); }
+  /** A cena, se alguém já passou por ela. Não monta nada. */
+  visitada(tela: Tela): Cena | null { return this.cenas[tela] ?? null; }
 
   escolher(tela: Tela, anim: Anim): void {
     this.antesDeMudar();

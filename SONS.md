@@ -5,6 +5,12 @@ Todos os sons desta versão são gerados por código dentro deste repositório (
 | Som | Como é feito | Onde |
 | --- | --- | --- |
 | Voz do palhaço e dos robozinhos | Sílabas inventadas, com pregas vocais e boca simuladas | `voz.ts`, `fala.ts` |
+| Voz do robô | As mesmas sílabas, em notas de uma escala, passadas por um chip barato dentro de uma lata | `voz.ts`, `robo.ts` |
+| Voz, bocejo e ronco do urso | Garganta grave abafada por pano, com um apito na barriga | `urso.ts` |
+| Latas, molas de antena, impressora, vapor | Modos de vibração de chapa fina e ruído filtrado | `robo.ts` |
+| Pano, pelúcia, vassoura, folhas, bolha | Ruído filtrado e pequenos estalos | `urso.ts` |
+| Encaixe, parafuso, agulha, nó, corda | Estalos, atrito e notas curtas | `consertos.ts` |
+| Coro dos quarenta, onda, pisada geral | As vozes de cada morador empilhadas com atrasos mínimos | `coro.ts` |
 | Bóing, rangido e mola | Vibração de uma barra presa em uma ponta | `efeitos.ts` |
 | Batidas de madeira, tampa, petisco, ploft | Soma de modos de vibração de cada material | `efeitos.ts` |
 | Latido e apertos da Bolinhas | Apito de brinquedo de apertar, com ar | `efeitos.ts` |

@@ -113,6 +113,14 @@ export class CenaMultidao extends Cena {
   }
 
   // ---------- montagem ----------
+  /** Monta um de cada tipo antes da visita, para os materiais ficarem prontos e o primeiro a cair não travar a tela. */
+  adiantar(): void {
+    if (this.vagas.length) return;
+    this.marcarVagas();
+    for (let i = 0; i < 3; i++) this.montar();
+    this.raiz.visible = false;
+    this.m.quintal.cena.add(this.raiz);
+  }
   /** Um boneco novo por vez: montar quarenta de uma vez travaria a tela. */
   private montar(): void {
     const i = this.gente.length, v = this.vagas[i], env = this.m.reflexo, tipo = v.tipo;
@@ -121,8 +129,9 @@ export class CenaMultidao extends Cena {
     b.raiz.userData.quem = tipo;
     let t = this.turmas[tipo];
     if (!t) {
-      const vagas = this.vagas.filter((x) => x.tipo === tipo).length, grandes = ['corpo', 'cabeca', 'barriga', 'caixa', 'tampa', 'pe', 'sapato', 'orelha', 'touca'];
-      t = this.turmas[tipo] = new Turma(b.raiz, vagas, (p) => grandes.includes(p));
+      const grandes = ['corpo', 'cabeca', 'barriga', 'caixa', 'tampa', 'pe', 'sapato', 'orelha', 'touca'];
+      // lugar para todos: se o aparelho virar no meio da chegada, a divisão entre os tipos muda
+      t = this.turmas[tipo] = new Turma(b.raiz, QUANTOS, (p) => grandes.includes(p));
       this.raiz.add(t.grupo);
     }
     t.entrar(b.raiz, v.matiz);

@@ -31,7 +31,7 @@ export class CenaCaixa extends Cena {
   private solta = { x: 0, y: 0, giro: 0, sai: -1, robo: { x: 0, z: 0, giro: 0 }, urso: new THREE.Vector3(), cai: 0, lado: 1 };
   private queda = 0;
 
-  constructor(m: Mundo) { super(m); this.bolha.castShadow = this.bolha.visible = false; this.caixa.raiz.position.set(NA_CAIXA.caixa[0], 0, NA_CAIXA.caixa[1]); this.caixa.raiz.rotation.y = -0.1; m.quintal.cena.add(this.caixa.raiz, this.bolha); }
+  constructor(m: Mundo) { super(m); this.bolha.castShadow = this.bolha.visible = this.caixa.raiz.visible = false; this.caixa.raiz.position.set(NA_CAIXA.caixa[0], 0, NA_CAIXA.caixa[1]); this.caixa.raiz.rotation.y = -0.1; m.quintal.cena.add(this.caixa.raiz, this.bolha); }
   entrar(anim: Anim, trocou: boolean): void {
     const { urso: u, robo: r, bolinhas: b, quintal: q, palco } = this.m;
     this.caixa.raiz.visible = u.raiz.visible = r.raiz.visible = r.cenario.visible = true;
