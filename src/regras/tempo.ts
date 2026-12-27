@@ -26,6 +26,8 @@ export function passar(c: Cidade, agora: number, aberto: boolean): Passagem {
   c.visto = agora;
   if (!tempo || c.pausada) { if (c.pausada) saida.tempo = 0; return saida; }
   c.fora = aberto ? { tempo: 0, quebras: 0, aberto: 0, roubo: false } : { ...c.fora };
+  // casa que vagou desde a última conta já chama alguém
+  conferirPorta(c);
   // construção quebrada rende menos: o tempo anda de quebra em quebra, e passar de uma vez dá o mesmo que passar aos pedaços
   for (let resta = tempo; resta > 0; ) {
     const quebra: { quando: number; quem: Erguido | null } = proximaQuebra(c), ate = HUMOR.passo - (c.relogio % HUMOR.passo), volta = Math.min(...c.moradores.map((m) => (m.levado === null ? Infinity : Math.max(0, m.levado - c.relogio)))), passo = Math.min(resta, quebra.quando, ate, faltaParaChegar(c), volta);

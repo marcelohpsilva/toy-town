@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BRINQUEDOS, CIDADES, COISAS, ESTRAGOS, FERRAMENTA, TIPOS, type Estrago } from '../src/regras/conteudo';
-import { AREAS, CONSERTO, CORDA, DIA, FERRAMENTAS, HORA, MINUTO, MONTE, PREFEITURA, RENDA } from '../src/regras/precos';
+import { BAIRROS, CONSERTO, CORDA, DIA, FERRAMENTAS, HORA, MINUTO, MONTE, PREFEITURA, RENDA } from '../src/regras/precos';
 import { guardado, moradias, precoDoNivel, rendaDoNivel, rendaPorHora, sucata, type Cidade } from '../src/regras/cidade';
 import { recolher } from '../src/regras/obras';
 import { batizar, cavar, comprar, consertar, darCorda, entregar, estragosPossiveis, faltaConsertar, filaCheia, valorDoConserto, type Achado } from '../src/regras/oficina';
@@ -12,20 +12,20 @@ import { anda, caixaPronta, consertarTudo, em, erguer, nova, papelaoCheio, poe, 
 /** Esvazia o monte e conserta quem sair dele. */
 const garimpar = (c: Cidade): void => { while (!filaCheia(c) && cavar(c)) { /* até acabar ou encher a fila */ } consertarTudo(c); };
 /** A cidade depois da primeira partida: o monte vazio, três moradores e o Trambolho com corda. */
-function primeiraPartida(semente = 5): Cidade { const c = nova(semente); poe(c, 100); construirOficina(c); for (let i = 0; i < 3; i++) erguer(c, 'barraco'); for (const t of ['robo', 'urso', 'palhaco'] as const) { fabricar(c, t); consertarTudo(c); instalar(c, c.esperando[0].id, { area: 'caixa', lote: c.moradores.length }); } for (let k = 0; k < 6; k++) garimpar(c); darCorda(c, 4); return c; }
+function primeiraPartida(semente = 5): Cidade { const c = nova(semente); poe(c, 100); construirOficina(c); for (let i = 0; i < 3; i++) { erguer(c, 'barraco'); if (i !== 1) anda(c, MINUTO); else fabricar(c, 'robo'); consertarTudo(c); instalar(c, c.esperando[0].id, { area: 'encomenda', lote: i }); } for (let k = 0; k < 6; k++) garimpar(c); darCorda(c, 4); return c; }
 
 describe('primeira partida', () => {
   it('o guia leva da oficina ao primeiro morador, um passo de cada vez', () => {
     const c = nova();
     expect(proximoPasso(c)).toBe('oficina'); construirOficina(c);
-    expect(proximoPasso(c)).toBe('construir'); erguer(c, 'barraco', 'caixa', 2);
-    expect(proximoPasso(c)).toBe('fabricar'); const s = fabricar(c, 'robo')!;
-    expect(proximoPasso(c)).toBe('terminar'); expect(entregar(c, s.id)).toBeNull(); // falta o último gesto
-    expect(consertar(c, s.id, 'desmontado')).toBeNull(); expect(entregar(c, s.id)).toMatchObject({ que: 'espera', bolinhas: 0 });
-    expect(proximoPasso(c)).toBe('morar'); instalar(c, s.quem.id, { area: 'caixa', lote: 2 });
+    expect(proximoPasso(c)).toBe('construir'); erguer(c, 'barraco', 'encomenda', 2);
+    expect(anda(c, 59_000).chegaram.map((s) => s.quem.tipo)).toEqual(['urso']); expect(proximoPasso(c)).toBe('receber'); const s = c.oficina[0]; expect(s.estragos).toHaveLength(1);
+    expect(entregar(c, s.id)).toBeNull(); // falta o conserto
+    expect(consertar(c, s.id, s.estragos[0])).toBeNull(); expect(entregar(c, s.id)).toMatchObject({ que: 'espera', bolinhas: 0 });
+    expect(proximoPasso(c)).toBe('morar'); instalar(c, s.quem.id, { area: 'encomenda', lote: 2 });
     // o primeiro imposto vem na hora
-    expect(guardado(c, 'bolinhas')).toBe(2);
-    expect(recolher(c, 'caixa', 2)).toEqual({ quanto: 2, moeda: 'bolinhas' }); expect(recolher(c, 'caixa', 2)).toBeNull();
+    expect(guardado(c, 'bolinhas')).toBe(4);
+    expect(recolher(c, 'encomenda', 2)).toEqual({ quanto: 4, moeda: 'bolinhas' }); expect(recolher(c, 'encomenda', 2)).toBeNull();
   });
   it('os primeiros punhados são só sucata, e o último traz o Trambolho', () => { const c = nova(), saiu: string[] = []; for (let i = 0; i < 11; i++) saiu.push((cavar(c) as Achado).que); expect(saiu.slice(0, 10).every((q) => q === 'sucata')).toBe(true); expect(saiu[10]).toBe('maquina'); });
   it('termina com três moradores e a máquina trabalhando, seja qual for a sorte', () => {
@@ -34,7 +34,7 @@ describe('primeira partida', () => {
       expect(c.moradores.length).toBe(3);
       expect(c.maquina).toMatchObject({ pronta: true, corda: CORDA.cheia });
       expect(c.monte.punhados).toBe(0);
-      expect(c.moradores.map((m) => m.tipo)).toEqual(['robo', 'urso', 'palhaco']);
+      expect(c.moradores.map((m) => m.tipo)).toEqual(['urso', 'robo', 'palhaco']);
     }
   });
 });
@@ -44,10 +44,10 @@ describe('bolinhas', () => {
     const c = rica(); erguer(c, 'barraco');
     expect(rendaPorHora(c)).toBe(0);
     expect(rendaPorHora(povoar(c))).toBeCloseTo(4); // o urso paga imposto médio
-    expect(rendaDoNivel('caixa', 1)).toBe(6); expect(rendaDoNivel('varanda', 1)).toBe(25);
-    expect(rendaDoNivel('caixa', 3)).toBeCloseTo(6 * 3 * 1.05 ** 2);
-    expect(rendaDoNivel('caixa', 3, 'barraco')).toBeCloseTo(4 * 3 * 1.05 ** 2);
-    expect(precoDoNivel('casa', 'caixa', 3).quanto).toBe(Math.round(20 * 1.45 ** 2));
+    expect(rendaDoNivel('encomenda', 1)).toBe(6); expect(rendaDoNivel('pizza', 1)).toBe(25);
+    expect(rendaDoNivel('encomenda', 3)).toBeCloseTo(6 * 3 * 1.05 ** 2);
+    expect(rendaDoNivel('encomenda', 3, 'barraco')).toBeCloseTo(4 * 3 * 1.05 ** 2);
+    expect(precoDoNivel(c, 'encomenda', { tipo: 'casa', modelo: 'papelao' }, 3).quanto).toBe(Math.round(20 * 1.45 ** 2));
   });
   it('a manutenção só aparece quando a cidade tem prefeitura maior, e é porcentagem', () => {
     const c = caixaPronta(); expect(rendaPorHora(c)).toBeCloseTo(4 + 2 + 6); c.prefeitura = 2; // urso médio, mecânico baixo, boneca alto
@@ -68,7 +68,7 @@ describe('bolinhas', () => {
     const c = caixaPronta(), antes = c.bolinhas, tinha = sucata(c);
     anda(c, 3 * HORA);
     const porta = guardado(c, 'bolinhas'), cacamba = guardado(c, 'sucata'), trouxeram = sucata(c) - tinha;
-    let b = 0, s = 0; for (let i = 0; i < 6; i++) { const v = recolher(c, 'caixa', i); if (v?.moeda === 'bolinhas') b += v.quanto; else if (v) s += v.quanto; }
+    let b = 0, s = 0; for (let i = 0; i < 6; i++) { const v = recolher(c, 'encomenda', i); if (v?.moeda === 'bolinhas') b += v.quanto; else if (v) s += v.quanto; }
     expect([b, s]).toEqual([porta, cacamba]);
     expect(c.bolinhas).toBe(antes + b); expect(sucata(c)).toBe(tinha + trouxeram + s);
     expect(Number.isInteger(c.bolinhas) && Number.isInteger(sucata(c))).toBe(true);
@@ -84,7 +84,7 @@ describe('tempo', () => {
     for (let i = 0; i < 480; i++) rb += anda(b, MINUTO, false).aluguel;
     expect(rb).toBeCloseTo(ra, 4);
     expect(b.monte.punhados).toBe(a.monte.punhados);
-    expect(em(b, { area: 'caixa', lote: 1 }).guardado).toBeCloseTo(em(a, { area: 'caixa', lote: 1 }).guardado, 4);
+    expect(em(b, { area: 'encomenda', lote: 1 }).guardado).toBeCloseTo(em(a, { area: 'encomenda', lote: 1 }).guardado, 4);
     expect(b.quintal.montinhos.reduce((s, m) => s + m.vale, 0)).toBe(a.quintal.montinhos.reduce((s, m) => s + m.vale, 0));
   });
   it('relógio atrasado não tira nada nem trava a cidade', () => {
@@ -198,8 +198,8 @@ describe('conteúdo', () => {
     for (const n of CIDADES) expect(n.length).toBeLessThanOrEqual(24);
   });
   it('a tabela da prefeitura é a combinada: 200 de sucata na segunda, 20.000 bolinhas na terceira', () => {
-    expect(PREFEITURA.map((p) => p.preco)).toEqual([0, 200, 20000, 250000, 1800000, 9000000, 30000000, 90000000]);
+    expect(PREFEITURA.map((p) => p.preco)).toEqual([0, 200, 20000, 400000, 5000000, 40000000, 150000000, 600000000]);
     expect(PREFEITURA.map((p) => p.moeda)).toEqual(['sucata', 'sucata', ...Array(6).fill('bolinhas')]);
-    expect(Object.entries(AREAS).filter(([a]) => !['esquerda', 'direita', 'fundos'].includes(a)).map(([, a]) => [a.lotes, a.preco, a.renda])).toEqual([[6, 20, 6], [8, 150, 25], [10, 900, 90], [10, 5000, 300], [12, 25000, 900], [12, 110000, 2600]]);
+    expect(Object.values(BAIRROS).map((b) => [b.preco, b.renda, b.desde])).toEqual([[20, 6, 1], [150, 25, 2], [900, 90, 3], [5000, 300, 4], [25000, 900, 6], [110000, 2600, 8]]);
   });
 });
