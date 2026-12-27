@@ -1,14 +1,15 @@
 // O correio: quem reclama, com que palavras, e quando a carta some. Ler não resolve nada: a queixa só acaba quando o motivo acaba.
 import { CARTAS_NUMEROS as N, DESEJO, SNOW } from './precos.ts';
-import { CARTAS, type Tipo } from './conteudo/index.ts';
+import { CARTAS, comArtigo, GREVES, type Tipo } from './conteudo/index.ts';
 import { dado, incomoda, quebradosDaCasa, receber, type Carta, type Cidade, type Erguido, type Morador, type Motivo } from './cidade.ts';
 import { adversarios, causa, indicadores, pedidoDe, rua, tem, type Rua } from './humor.ts';
 
 /** As queixas que valem agora. `aberta` diz se ele já estava reclamando: a de humor só some bem acima de onde começou. */
 function motivos(c: Cidade, x: Erguido, m: Morador, antes: readonly Motivo[]): Motivo[] {
   const l: Motivo[] = [];
-  // a bagunça da Snow não vira queixa ao prefeito: ela tem carta própria
-  if (quebradosDaCasa(x.predio).some((k) => !x.predio.comodos[k].snow && incomoda(c, x.predio, k))) l.push('comodo');
+  // a greve vem antes de tudo: é a carta que diz que ele não paga mais nada
+  if (m.greve) l.push('greve');
+  if (quebradosDaCasa(x.predio).some((k) => incomoda(c, x.predio, k))) l.push('comodo');
   if (m.humor < N.reclama || (antes.includes('humor') && m.humor <= N.passa)) l.push('humor');
   if (m.sofreu && c.relogio - m.sofreu.quando < N.pirraca) l.push('pirraca');
   if (m.desejo) l.push('desejo');
@@ -36,16 +37,26 @@ export function frasesDoDesejo(m: Morador): string[] {
 /** De quem a frase fala mal, se fala de alguém. */
 const acusado = (t: Tipo, texto: string): Tipo | null => (Object.entries(CARTAS[t].contra) as [Tipo, readonly string[]][]).find(([, l]) => l.includes(texto))?.[0] ?? null;
 
+/** A carta da greve cita um vizinho da caixa; se o preferido dele não mora ali, entra outro. */
+function cartaDaGreve(x: Erguido, m: Morador, r: Rua): { texto: string; culpa: Tipo | null } | null {
+  const g = GREVES[m.tipo], viz = r.casas.filter((y) => y.area === x.area && y.predio !== x.predio).flatMap((y) => r.quem.get(y.predio)?.tipo ?? []);
+  if (!g) return null;
+  if (viz.includes(g.cita)) return { texto: g.carta, culpa: g.cita };
+  const outro = viz.find((t) => t !== m.tipo) ?? viz[0];
+  return outro ? { texto: g.outro.replace('{vizinho}', comArtigo(outro)), culpa: outro } : { texto: g.sozinho, culpa: null };
+}
 /** Escreve a carta: quase sempre a culpa é do vizinho. A casa é que conta a verdade. */
 function escrever(c: Cidade, x: Erguido, m: Morador, l: Motivo[], r: Rua): Carta {
   const k = CARTAS[m.tipo], i = indicadores(c, x, m, r), real = causa(i), viz = adversarios(c, x, m, r)[0], n = c.ditas[m.tipo]?.length ?? 0, sorte = dado(c, c.relogio, 'frase', m.id, n), acusa = !!viz && dado(c, c.relogio, 'culpa', m.id, n) < N.culpa;
+  const greve = l[0] === 'greve' ? cartaDaGreve(x, m, r) : null;
+  if (greve) return { id: c.proximo++, de: m.id, elogio: false, motivos: l, ...greve, causa: 'imposto', desde: c.relogio, lida: false, chamou: false, injusta: !!greve.culpa, presente: 0 };
   let lista: readonly string[];
   if (!acusa && tem(x.predio, 'tapaOuvidos') && dado(c, c.relogio, 'surdo', m.id) < 0.5) lista = k.surdo;
-  else if (acusa) lista = k.contra[viz.tipo]!;
+  else if (acusa) lista = k.contra[viz.tipo] ?? k.rua;
   else if (l[0] === 'pirraca' && m.sofreu) lista = k.contra[m.sofreu.de] ?? k.rua;
   else if (l[0] === 'desejo') lista = frasesDoDesejo(m);
   else if (l[0] === 'comodo' || real === 'casa') { const q = quebradosDaCasa(x.predio).flatMap((y) => k.comodo[y] ?? []); lista = q.length ? q : k.casa; }
-  else if (real === 'vizinhos' && viz) lista = k.contra[viz.tipo]!;
+  else if (real === 'vizinhos' && viz) lista = k.contra[viz.tipo] ?? k.rua;
   else lista = real === 'imposto' ? k.imposto : real === 'conforto' ? frasesDoDesejo(m) : k.rua;
   const texto = frase(c, m.tipo, lista, sorte, outras(m.tipo)), culpa = acusado(m.tipo, texto);
   return { id: c.proximo++, de: m.id, elogio: false, motivos: l, texto, culpa, causa: real, desde: c.relogio, lida: false, chamou: false, injusta: !!culpa && real !== 'vizinhos' && l[0] !== 'pirraca', presente: 0 };
@@ -54,12 +65,14 @@ function escrever(c: Cidade, x: Erguido, m: Morador, l: Motivo[], r: Rua): Carta
 export function conferir(c: Cidade, aberto: boolean, r: Rua = rua(c)): Carta[] {
   const novas: Carta[] = [], gente = r.casas.flatMap((x) => { const m = r.quem.get(x.predio); return m ? [{ x, m }] : []; }).sort((a, b) => a.m.humor - b.m.humor);
   for (const { x, m } of gente) {
-    const velha = c.cartas.find((k) => !k.elogio && !k.snow && k.de === m.id), l = motivos(c, x, m, velha?.motivos ?? []);
+    const velha = c.cartas.find((k) => !k.elogio && !k.snow && k.de === m.id), l = m.levado === null ? motivos(c, x, m, velha?.motivos ?? []) : [];
     if (velha) {
-      if (l.length) { velha.motivos = l; continue; }
+      // a placa da greve troca a carta, na entrada e na saída; no resto, a queixa dura enquanto houver motivo
+      const virou = m.greve !== velha.motivos.includes('greve');
+      if (l.length && !virou) { velha.motivos = l; continue; }
       c.cartas.splice(c.cartas.indexOf(velha), 1);
       if (velha.injusta && velha.lida) c.missoes.injustas++;
-      continue;
+      if (!m.greve) continue;
     }
     if (!l.length) continue;
     const k = escrever(c, x, m, l, r);

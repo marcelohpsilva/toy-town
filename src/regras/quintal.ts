@@ -1,7 +1,7 @@
-// A sucata do quintal: montinhos que se levam com um toque, os escondidos que a torre avista e a ronda dos soldados.
+// A sucata do quintal: montinhos que se levam com um toque, os escondidos que a torre avista e a ronda da tropa.
 import { QUARTEL, QUINTAL, TORRE } from './precos.ts';
 import { MATERIAIS, type Material } from './conteudo/index.ts';
-import { achar, doNivel, escolher, forca, receber, sortear, type Cidade, type Montinho, type Predio } from './cidade.ts';
+import { achar, doNivel, escolher, forca, receber, sortear, type Cidade, type Montinho } from './cidade.ts';
 
 const aVista = (c: Cidade): Montinho[] => c.quintal.montinhos.filter((m) => !m.oculto);
 const escondidos = (c: Cidade): Montinho[] => c.quintal.montinhos.filter((m) => m.oculto);
@@ -37,9 +37,8 @@ export function catar(c: Cidade, id: number): Montinho | null {
   return m;
 }
 
-export const soldados = (p: Predio | undefined): number => (p ? doNivel(QUARTEL.soldados, p.nivel) : 0);
 /** Onde cada soldado está na ronda, de 0 (saindo) a 1 (chegando com a sucata). */
-export function rondas(c: Cidade, relogio = c.ronda): number[] { const n = soldados(achar(c, 'quartel')?.predio); return Array.from({ length: n }, (_, i) => (relogio / QUARTEL.volta + i / n) % 1); }
+export function rondas(c: Cidade, relogio = c.ronda): number[] { const n = achar(c, 'quartel') ? c.tropa.length : 0; return Array.from({ length: n }, (_, i) => (relogio / QUARTEL.volta + i / n) % 1); }
 
 /** Passa o tempo no quintal. Devolve a sucata que os soldados trouxeram, que já entrou no bolso. */
 export function passarQuintal(c: Cidade, tempo: number, aberto: boolean): number {
@@ -52,9 +51,9 @@ export function passarQuintal(c: Cidade, tempo: number, aberto: boolean): number
     while (q.avista <= 0) { if (escondidos(c).length >= TORRE.cabem) { q.avista = 0; break; } novoMontinho(c, true, doNivel(TORRE.vale, torre.nivel)); q.avista += doNivel(TORRE.acada, torre.nivel); }
   }
   const quartel = achar(c, 'quartel')?.predio;
-  if (!quartel || !aberto) return 0;
+  if (!quartel || !aberto || !c.tropa.length) return 0;
   // espalhados na ronda, os soldados chegam um de cada vez
-  const vezes = () => Math.floor((c.ronda / QUARTEL.volta) * soldados(quartel)), antes = vezes();
+  const vezes = () => Math.floor((c.ronda / QUARTEL.volta) * c.tropa.length), antes = vezes();
   c.ronda += tempo * forca(quartel);
   return receber(c, 'sucata', (vezes() - antes) * QUARTEL.traz);
 }

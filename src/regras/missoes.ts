@@ -6,7 +6,7 @@ import { vizinhas } from './mapa.ts';
 import { rua, type Rua } from './humor.ts';
 
 /** Quanto já andou. Nas que pedem tempo, `vale` diz se a condição está de pé agora. */
-export interface Andamento { tem: number; de: number; unidade: 'horas' | 'casas' | 'cartas' | 'cômodos' | 'dias' | 'brinquedos'; vale: boolean }
+export interface Andamento { tem: number; de: number; unidade: 'horas' | 'casas' | 'cartas' | 'cômodos' | 'dias' | 'brinquedos' | 'festas'; vale: boolean }
 const DURA: Partial<Record<MissaoId, number>> = { pazArmada: MISSAO.paz.dura, bonzinho: MISSAO.bonzinho, casaDeFerreiro: MISSAO.ferreiro };
 
 function vale(c: Cidade, id: MissaoId, r: Rua): boolean {
@@ -32,7 +32,8 @@ function festaJunta(c: Cidade, r: Rua): number {
 export function andamento(c: Cidade, id: MissaoId, r: Rua = rua(c)): Andamento {
   const dura = DURA[id];
   if (dura) { const desde = c.missoes.desde[id], tempo = desde === undefined ? 0 : Math.min(dura, c.relogio - desde), dias = dura > DIA; return { tem: Math.floor(tempo / (dias ? DIA : HORA)), de: dura / (dias ? DIA : HORA), unidade: dias ? 'dias' : 'horas', vale: vale(c, id, r) }; }
-  const [tem, de, unidade]: [number, number, Andamento['unidade']] = id === 'ruaEmFesta' ? [festaJunta(c, r), MISSAO.festa, 'casas'] : id === 'detetive' ? [c.missoes.injustas, MISSAO.detetive, 'cartas'] : id === 'casaDosSonhos' ? [Math.max(0, ...r.casas.map((x) => LISTA_DE_COMODOS.filter((k) => x.predio.comodos[k].nivel === 3).length)), LISTA_DE_COMODOS.length, 'cômodos'] : [new Set(c.moradores.map((m) => m.tipo)).size, TIPOS.length, 'brinquedos'];
+  if (id === 'impossivel') { const ha = c.marcos.includes('impossivel') ? 1 : 0; return { tem: ha, de: 1, unidade: 'festas', vale: !!ha }; }
+  const [tem, de, unidade]: [number, number, Andamento['unidade']] = id === 'ruaEmFesta' ? [festaJunta(c, r), MISSAO.festa, 'casas'] : id === 'detetive' ? [c.missoes.injustas, MISSAO.detetive, 'cartas'] : id === 'casaDosSonhos' ? [Math.max(0, ...r.casas.map((x) => LISTA_DE_COMODOS.filter((k) => x.predio.comodos[k].nivel === 3).length)), LISTA_DE_COMODOS.length, 'cômodos'] : [new Set([...c.moradores, ...c.tropa].map((m) => m.tipo)).size, TIPOS.length, 'brinquedos'];
   return { tem: Math.min(tem, de), de, unidade, vale: tem > 0 };
 }
 export const feita = (c: Cidade, id: MissaoId): boolean => c.missoes.feitas[id] !== undefined;

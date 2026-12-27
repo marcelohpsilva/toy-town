@@ -1,5 +1,5 @@
 // Tudo o que existe na cidade: brinquedos, estragos, casas, ferramentas e achados. Uma expansão entra aqui, sem mexer nas regras.
-import type { AreaId, PredioId } from '../precos.ts';
+import type { MODELOS, PredioId } from '../precos.ts';
 
 /** Os dez brinquedos. Robô, urso e palhaço são os três primeiros e brigam em triângulo. */
 export type Tipo = 'robo' | 'urso' | 'palhaco' | 'soldado' | 'mecanico' | 'boneca' | 'carrinho' | 'articulado' | 'massinha' | 'dinossauro';
@@ -8,7 +8,7 @@ export type Material = 'metal' | 'pano' | 'plastico';
 export type Raridade = 'feira' | 'loja' | 'colecao' | 'limitada' | 'sotao';
 export type FerramentaId = 'esponja' | 'agulha' | 'chave' | 'maos' | 'martelo' | 'tintas';
 export type Estrago = 'sujo' | 'desmontado' | 'amassado' | 'descosturado' | 'frouxo' | 'emperrado' | 'desbotado';
-export type ModeloDeCasa = 'papelao' | 'carretel';
+export type ModeloDeCasa = keyof typeof MODELOS;
 
 export const RARIDADES: Record<Raridade, { nome: string; bonus: number }> = {
   feira: { nome: 'De feira', bonus: 0 }, loja: { nome: 'De loja', bonus: 0.05 }, colecao: { nome: 'De coleção', bonus: 0.1 }, limitada: { nome: 'Edição limitada', bonus: 0.15 }, sotao: { nome: 'Achado do sótão', bonus: 0.25 },
@@ -108,6 +108,9 @@ export const BRINQUEDOS: Record<Tipo, Brinquedo> = {
 };
 /** Como cada pedaço se chama na hora de pintar. */
 export const NOME_DO_PEDACO: Record<string, string> = { corpo: 'corpo', cabeca: 'cabeça', mao: 'mãos', pe: 'pés', touca: 'touca', caixa: 'caixa', sapato: 'sapatos', cabelo: 'cabelo', chapeu: 'chapéu', capacete: 'capacete', macacao: 'macacão', camisa: 'camisa', bone: 'boné', vestido: 'vestido', faixa: 'faixa', roda: 'rodas', calca: 'calça', bolinha: 'bolinha', barriga: 'barriga', espinho: 'espinhos' };
+/** Quem chega estragado à porta da cidade; os outros saem da oficina, porque trabalham. O soldado mora no quartel. */
+export const QUE_CHEGAM: readonly Tipo[] = ['urso', 'palhaco', 'boneca', 'articulado'];
+export const ehTrabalhador = (t: Tipo): boolean => !QUE_CHEGAM.includes(t);
 export const TIPOS: readonly Tipo[] = ['robo', 'urso', 'palhaco', 'soldado', 'mecanico', 'boneca', 'carrinho', 'articulado', 'massinha', 'dinossauro'];
 export const MATERIAIS: readonly Material[] = ['metal', 'pano', 'plastico'];
 export const NOME_DO_MATERIAL: Record<Material, string> = { metal: 'metal', pano: 'pano', plastico: 'plástico' };
@@ -118,19 +121,22 @@ export type Enfeite = (typeof ENFEITES)[number];
 export const POTES = ['#e3202c', '#ff7a24', '#ffc629', '#43b649', '#14b8a6', '#2f7de1', '#8a4be0', '#ff6fae'] as const;
 export const NOME_DO_POTE: Record<string, string> = { '#e3202c': 'Vermelho', '#ff7a24': 'Laranja', '#ffc629': 'Amarelo', '#43b649': 'Verde', '#14b8a6': 'Turquesa', '#2f7de1': 'Azul', '#8a4be0': 'Roxo', '#ff6fae': 'Rosa' };
 
+/** As casas: a piada de cada uma. O preço, o imposto e o que o morador espera ficam em precos.ts. */
 export const CASAS: Record<ModeloDeCasa, { nome: string; frase: string }> = {
   papelao: { nome: 'Casa de papelão', frase: 'Cheira a mudança.' },
   carretel: { nome: 'Casa de carretel', frase: 'Dá voltas, mas é da família.' },
+  lata: { nome: 'Lata de biscoito', frase: 'Todo mundo abre achando que é biscoito. É linha de costura.' },
+  blocos: { nome: 'Casa de blocos', frase: 'Sólida. Desde que ninguém pise descalço.' },
+  console: { nome: 'Videogame antigo', frase: 'Às vezes trava. Assopre a porta e tente de novo.' },
 };
-/** O que dá para levantar. `faz` é a linha da lista de construir; `frase`, a da ficha. */
+/** O que dá para levantar. `frase` é a piada; `faz`, o efeito, com número. */
 export const PREDIOS: Record<PredioId, { nome: string; faz: string; frase: string }> = {
-  barraco: { nome: 'Barraco', faz: 'Abriga um morador, que paga imposto.', frase: 'Em pé por teimosia.' },
-  mineradora: { nome: 'Mineradora', faz: 'Cava sucata sozinha, até com o jogo fechado.', frase: 'Cava primeiro e pergunta depois.' },
-  torre: { nome: 'Torre de vigia', faz: 'Avista montes de sucata escondidos.', frase: 'Balança com o vento e com a opinião dos outros.' },
-  quartel: { nome: 'Quartel', faz: 'Os soldados de tampinha buscam sucata.', frase: 'Meia-volta, volver. A outra meia.' },
-  casa: { nome: 'Casa', faz: 'Vale mais e deixa os cômodos chegarem ao nível 3.', frase: 'Tem porta que fecha.' },
+  barraco: { nome: 'Barraco', faz: 'Casa para 1 morador. Imposto de até 4 por hora.', frase: 'Em pé por teimosia.' },
+  mineradora: { nome: 'Mineradora', faz: '120 de sucata por hora, 60 com o jogo fechado.', frase: 'Cavar é fácil. O buraco é que dá trabalho.' },
+  torre: { nome: 'Torre de vigia', faz: 'Acha um monte de 8 de sucata a cada 100 segundos.', frase: 'Vê tudo. Entende metade.' },
+  quartel: { nome: 'Quartel', faz: 'Escudo contra a Snow por 15 minutos. Cabem 2 soldados.', frase: 'Disciplina, coragem e água com sabão.' },
+  casa: { nome: 'Casa', faz: 'Casa para 1 morador. Os cômodos chegam ao nível 3.', frase: 'Tem porta que fecha.' },
 };
-export const NOME_DA_AREA: Record<AreaId, string> = { caixa: 'Caixa de papelão', esquerda: 'Aba da esquerda', direita: 'Aba da direita', fundos: 'Aba do fundo', varanda: 'Varanda', canteiro: 'Canteiro de flores', gramado: 'Gramado', arvore: 'Casa da árvore', galpao: 'Galpão' };
 
 /** Coisas sem valor nenhum que saem do monte junto com as bolinhas. `forma` diz qual peça voa. */
 export type Forma = 'tampinha' | 'botao' | 'dado' | 'engrenagem' | 'pilha' | 'lapis' | 'roda' | 'parafuso' | 'meia' | 'carretel';
@@ -149,3 +155,9 @@ export * from './utensilios.ts';
 export * from './personagens.ts';
 export * from './cartas.ts';
 export * from './missoes.ts';
+export * from './caixas.ts';
+export * from './pets.ts';
+export * from './greves.ts';
+export * from './tropa.ts';
+export * from './prefeitos.ts';
+export * from './duplas.ts';
