@@ -11,9 +11,9 @@ import { coisa, folha } from '../teatro/coisas';
 import { Ensaio, type Bastidor } from '../teatro/ensaio';
 import { CORES_DO_REMENDO, consertando, noTelhado, semServico } from '../teatro/rua';
 import type { Ator, Elenco, Posto } from './moradores';
-import { LOTES, indice, naRua, noLote } from './planta';
+import { CASA_GRANDE, LOTES, indice, naRua, noLote } from './planta';
 
-const PALMO = 0.3, FRENTE = -Math.PI / 2;
+const PALMO = 0.375, FRENTE = -Math.PI / 2;
 const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
 type Servico = 'conserta' | 'espera' | 'telhado';
 interface Turno { id: number; que: Servico; lote: number; e: Ensaio; dono: Tipo | null; feito: number; rancor: boolean; mudou: number }
@@ -41,7 +41,7 @@ export class Oficio {
     if (p.que === 'telhado') return { x: o.x, z: o.z + 0.02, giro: FRENTE, y: this.telhado(p.lote) };
     if (p.que === 'espera') { const r = naRua(p.lote); return { ...r, giro: FRENTE }; }
     // trabalha do lado da casa que dá para a rua, sem tapar a porta
-    return { x: o.x - l.lado * 0.06, z: o.z + 0.4 * l.jeito.tam, giro: FRENTE };
+    return { x: o.x - l.lado * 0.06, z: o.z + 0.42 * CASA_GRANDE, giro: FRENTE };
   }
   avancar(dt: number, anda: boolean, c: Cidade): void {
     if ((this.confere -= dt) < 0) { this.confere = 0.5; if (anda) this.conferir(c); this.marcar(c); }
@@ -49,7 +49,7 @@ export class Oficio {
   }
   fechar(): void { for (const t of this.turnos) t.e.fecharQuadro(); }
   private conferir(c: Cidade): void {
-    for (const x of moradias(c)) {
+    for (const x of moradias(c).filter((y) => y.area === c.aberta)) {
       const m = moradorDe(c, x.predio); if (m?.tipo !== 'mecanico') continue;
       const a = this.elenco.ator(m.id), t = this.turnos.find((q) => q.id === m.id), p = this.plano(c, m, x);
       if (!a) continue;
@@ -83,11 +83,11 @@ export class Oficio {
   /** Remendo não some: os blocos coloridos ficam na parede até a reforma, e na casa de um desafeto fica também a placa. */
   private marcar(c: Cidade): void {
     const vivas = new Set<number>();
-    for (const x of moradias(c)) {
+    for (const x of moradias(c).filter((y) => y.area === c.aberta)) {
       const l = Object.values(x.predio.comodos).map((q) => q.remendo ?? 0).filter((r) => r > 0), i = indice(x); if (!l.length) continue;
       vivas.add(i); const k = l.join(''), tem = this.marcas.get(i); if (tem?.k === k) continue;
       if (tem) this.grupo.remove(tem.g);
-      const g = new THREE.Group(), o = noLote(i, 'casa'), t = LOTES[i].jeito.tam;
+      const g = new THREE.Group(), o = noLote(i, 'casa'), t = CASA_GRANDE;
       l.forEach((r, n) => { for (const q of [0, 1]) { const b = coisa(`tijolo${CORES_DO_REMENDO[r > 1 ? 'ruim' : 'bom'][(n + q) % 4]}` as 'tijolo0', this.m.reflexo); b.scale.setScalar(0.22 * t); b.position.set(0.2 * (n % 3 - 1) + 0.05 * q, 0.05 + 0.04 * q + 0.12 * Math.floor(n / 3), 0.27 * t); b.rotation.y = 0.3 * (n - 1); g.add(b); } });
       if (l.some((r) => r > 1)) { const f = folha('placa', 'bravo'); f.scale.setScalar(0.24 * t); f.position.set(-0.3 * LOTES[i].lado * t, 0.17, 0.3 * t); g.add(f); }
       g.traverse((q) => { q.raycast = () => {}; }); g.position.set(o.x, LOTES[i].y, o.z); this.grupo.add(g); this.marcas.set(i, { k, g });

@@ -5,7 +5,7 @@ import { arco, giz, mapear, papelao } from '../../nucleo/papelao';
 import { ACO, Cola, encaixe, grupo, malha, material, verniz } from '../../nucleo/pecas';
 import type { FerramentaId } from '../../regras/conteudo';
 import { FERRAMENTAS } from '../../regras/precos';
-import { escritaDeGiz } from '../cidade/maquete';
+import { escritaDeGiz } from '../cidade/giz';
 import { pecinha } from '../cidade/pecinhas';
 import { cabo, cerdas, chaveDeFenda, esponja, linhaEAgulha, martelinho, potinhos } from './ferramentas';
 

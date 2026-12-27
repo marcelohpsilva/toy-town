@@ -3,6 +3,7 @@ import { aparar, nivelar, type Onda } from './dsp';
 import * as E from './efeitos';
 import { FITA, planejarFala, velocidadeDaFita, type FalaDoRobo, type FalaDoUrso, type TipoFala } from './fala';
 import { musica } from './musica';
+import * as X from './caixas';
 import * as C from './cidade';
 import * as O from './construcoes';
 import * as K from './consertos';
@@ -14,7 +15,7 @@ import * as W from './vizinhanca';
 import { TIMBRES, biparCom, falarCom, naFita, type Timbre } from './voz';
 
 export type Canal = 'efeitos' | 'vozes' | 'musica';
-export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Soldado' | 'Mecânico' | 'Boneca' | 'Carrinho' | 'Articulado' | 'Massinha' | 'Dinossauro' | 'Snow' | 'Consertos' | 'Vizinhança' | 'Cidade' | 'Todo mundo' | 'Quintal';
+export type Dono = 'Palhaço de mola' | 'Robô de lata' | 'Urso de pelúcia' | 'Soldado' | 'Mecânico' | 'Boneca' | 'Carrinho' | 'Articulado' | 'Massinha' | 'Dinossauro' | 'Snow' | 'Consertos' | 'Vizinhança' | 'Pets' | 'Quartel' | 'Prefeitura' | 'Cidade' | 'Todo mundo' | 'Quintal';
 
 export interface Receita {
   nome: string;
@@ -315,6 +316,34 @@ export const RECEITAS = {
   tontura: efeito(Q, 'Tontura', -18, 5, L.tontura),
   surge: efeito(Q, 'Coisa aparecendo', -24, 5, L.surge, { baixo: true }),
   clique: efeito(Q, 'Botão', -27, 5, E.clique, { oculto: true, baixo: true }),
+  // rodada 3
+  caozinho: efeito('Pets', 'Au! do cachorro', -17, 5, X.caozinho),
+  miau: efeito('Pets', 'Miau', -18, 5, X.miau),
+  formiguinha: efeito('Pets', 'Seis patas', -28, 5, X.formiguinha, { baixo: true }),
+  enxurrada: efeito('Pets', 'O pato vazou', -18, 5, X.enxurrada),
+  arrasta: efeito('Pets', 'Sofá em mudança', -19, 5, X.arrasta),
+  escudoLiga: efeito('Quartel', 'Escudo ligado', -16.5, 5, X.escudoLiga),
+  escudoRacha: efeito('Quartel', 'Escudo acabou', -17, 5, X.escudoRacha),
+  bolhaEstoura: efeito('Quartel', 'Bolha de sabão', -20, 5, X.bolhaEstoura),
+  bexigada: efeito('Quartel', 'Bexiga d’água', -16.5, 5, X.bexigada),
+  foguete: efeito('Quartel', 'Míssil de espuma', -16.5, 5, X.foguete),
+  alarmada: efeito('Quartel', 'Alarme de latinhas', -17, 5, X.alarmada),
+  ordem: efeito('Prefeitura', 'Martelo da prefeitura', -18, 5, X.ordem),
+  fanfarra: efeito('Prefeitura', 'Fanfarra de posse', -16.5, 5, X.fanfarra),
+  apitaco: efeito('Prefeitura', 'Passeata', -18, 5, X.apitaco),
+  tocToc: efeito(V, 'Alguém na porta', -19, 5, X.tocToc),
+  portaBate: efeito(V, 'Porta batida', -15.5, 5, X.portaBate),
+  violininho: efeito(V, 'Violino de despedida', -19, 5, X.violininho),
+  bercinho: efeito(V, 'Encomenda com furos', -18, 5, X.bercinho),
+  moeda: efeito(V, 'Moeda', -22, 5, X.moeda),
+  alavanca: efeito(V, 'Alavanca do forno', -17.5, 5, X.alavanca),
+  chiaDeGrelha: efeito(V, 'Churrasquinho', -22, 5, X.chiaDeGrelha),
+  caixaNova: efeito(V, 'Caixa nova', -14.5, 5, X.caixaNova),
+  obraLata: efeito(V, 'Casa de lata', -16, 5, X.obraLata),
+  obraBlocos: efeito(V, 'Casa de blocos', -16.5, 5, X.obraBlocos),
+  obraConsole: efeito(V, 'Casa de videogame', -17, 5, X.obraConsole),
+  pausaDaFita: efeito(V, 'Pausa', -21, 5, X.pausaDaFita),
+  voltaDaFita: efeito(V, 'Continuar', -21, 5, X.voltaDaFita),
 } satisfies Record<string, Receita>;
 
 export type NomeSom = keyof typeof RECEITAS;

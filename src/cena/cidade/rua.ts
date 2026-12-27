@@ -16,7 +16,7 @@ import type { Ator, Elenco } from './moradores';
 import { PALCOS, caminho, chaoEm, type Ponto } from './planta';
 
 /** Um palmo do palco da rua: do tamanho dos bonecos da cidade. */
-const PALMO = 0.3, FRENTE = -Math.PI / 2, D = new THREE.Vector3();
+const PALMO = 0.375, FRENTE = -Math.PI / 2, D = new THREE.Vector3();
 const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
 export type Que = 'boing' | 'pirraca' | 'careta' | 'boca' | 'nuvem' | 'amigos';
 export interface Ato { que: Que; de: number; em: number; aoFim?: () => void }

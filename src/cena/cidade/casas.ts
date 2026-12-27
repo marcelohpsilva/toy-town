@@ -7,7 +7,8 @@ import { arco, giz } from '../../nucleo/papelao';
 import { ACO, Cola, PANO, TINTA, caixaPintada, encaixe, grupo, malha, material, type Acabamento } from '../../nucleo/pecas';
 import type { ModeloDeCasa } from '../../regras/conteudo';
 import { CORES_DE_CASA, Construcao, alcance, guardar, tintaDaCidade, type Jeito } from './construcao';
-import { escritaDeGiz } from './maquete';
+import { CORPO, TAMPO, TELHADO } from './casas-novas';
+import { escritaDeGiz } from './giz';
 import { MADEIRA, estrela, tampa } from './retalhos';
 
 const W = 0.74, H = 0.46, D = 0.58, CUME = 0.3, E = 0.032, U = 430, VIDRO: Acabamento = [0, 0.14];
@@ -140,21 +141,27 @@ function enfeites(modelo: ModeloDeCasa, nivel: number, cor: string): THREE.Buffe
 
 // ---------- uma casa no lote ----------
 export class Casinha extends Construcao {
-  private topo: THREE.Mesh | null = null; private extras: THREE.Mesh | null = null;
+  private topo: THREE.Mesh | null = null; private extras: THREE.Mesh | null = null; private assento: number;
   constructor(readonly modelo: ModeloDeCasa, nivel: number, lote: number, env: THREE.Texture | null) {
     super('casa', nivel);
-    const cor = CORES_DE_CASA[lote % 6], v = tintaDaCidade(env);
+    const cor = CORES_DE_CASA[lote % 6], v = tintaDaCidade(env), antiga = modelo === 'papelao' || modelo === 'carretel';
+    this.assento = modelo === 'papelao' || modelo === 'carretel' ? TOPO : TELHADO[modelo];
     if (modelo === 'papelao') this.corpo.add(malha(corpoDePapelao(), pele(cor)), malha(guardar(`p${cor}`, () => trecos(cor)), v));
-    else { this.topo = malha(guardar(`t${cor}`, () => forminha(cor)), v, 0, TOPO, 0); this.corpo.add(malha(guardar(`c${cor}`, () => corpoDeCarretel(cor)), v), this.topo); }
-    if (nivel > 1) this.corpo.add((this.extras = malha(guardar(`e${modelo}${Math.min(6, nivel)}${cor}`, () => enfeites(modelo, nivel, cor)), v)));
+    else if (modelo === 'carretel') { this.topo = malha(guardar(`t${cor}`, () => forminha(cor)), v, 0, TOPO, 0); this.corpo.add(malha(guardar(`c${cor}`, () => corpoDeCarretel(cor)), v), this.topo); }
+    else { this.topo = malha(guardar(`t${modelo}${cor}`, () => TAMPO[modelo](cor)), v, 0, TELHADO[modelo], 0); this.corpo.add(malha(guardar(`c${modelo}${cor}`, () => CORPO[modelo](cor)), v), this.topo); }
+    if (nivel > 1 && antiga) this.corpo.add((this.extras = malha(guardar(`e${modelo}${Math.min(6, nivel)}${cor}`, () => enfeites(modelo, nivel, cor)), v)));
     this.assinar();
   }
-  chamine(em: THREE.Vector3): THREE.Vector3 { return this.corpo.localToWorld(this.modelo === 'papelao' ? em.set(0.3, H + 0.56, -0.1) : em.set(0, 1.15, 0)); }
+  chamine(em: THREE.Vector3): THREE.Vector3 { return this.corpo.localToWorld(this.modelo === 'papelao' ? em.set(0.3, H + 0.56, -0.1) : em.set(this.modelo === 'carretel' ? 0 : -0.2, this.assento + 0.5, 0)); }
   /** A caixa cai dobrada e abre; o carretel chega rolando. */
   protected montagem(t: number, j: Jeito): void {
     if (this.extras) this.extras.visible = t > 1.12;
     if (this.modelo === 'papelao') {
       const cai = limitar(t / 0.38, 0, 1); j.y = 3.4 * (1 - cai * cai); j.sy *= trilha(t, 0.38, 0.05, 0.55, 0.05, 0.76, 1.24, 0.92, 0.9, 1.08, 1.05, 1.24, 1); j.sx *= trilha(t, 0.38, 1.05, 0.44, 1.3, 0.55, 1.22, 0.78, 0.88, 0.94, 1.05, 1.2, 1); j.ry = 1.4 * (1 - cai);
+    } else if (this.modelo !== 'carretel') {
+      // cai inteira e quica; o telhado vem depois, com atraso e com força demais
+      const cai = limitar(t / 0.36, 0, 1), q = t > 0.36 ? Math.exp(-(t - 0.36) * 6) * Math.cos((t - 0.36) * 24) : 0, u = limitar((t - 0.82) / 0.26, 0, 1); j.y = 3.4 * (1 - cai * cai); j.ry = 0.9 * (1 - cai); j.sy *= 1 - 0.18 * q; j.sx *= 1 + 0.09 * q;
+      this.topo!.position.y = this.assento + 1.7 * (1 - u * u); this.topo!.visible = t > 0.82; if (t > 1.08) j.sy *= 1 - 0.12 * Math.exp(-(t - 1.08) * 9) * Math.cos((t - 1.08) * 28);
     } else {
       // rola de lado, bate no lugar e se endireita
       const v = suave(t / 0.62), k = suave((t - 0.62) / 0.24); j.x = 2.4 * (1 - v); j.rz = (Math.PI / 2) * (1 - k); j.y = 0.385 * (1 - k); j.sy *= trilha(t, 0.84, 1, 0.9, 0.86, 1.02, 1.06, 1.14, 1);
@@ -166,7 +173,7 @@ export class Casinha extends Construcao {
     if (this.montando) return;
     const e = suave(this.torta);
     // o telhado do carretel pula com o tranco e fica pendurado quando a casa quebra
-    if (this.topo) { this.topo.visible = true; this.topo.position.set(0.12 * e, TOPO - 0.05 * e + 0.22 * tranco * Math.max(0, Math.sin(tranco * 6)), 0.05 * e); this.topo.rotation.z = -0.3 * e; }
+    if (this.topo) { this.topo.visible = true; this.topo.position.set(0.12 * e, this.assento - 0.05 * e + 0.22 * tranco * Math.max(0, Math.sin(tranco * 6)), 0.05 * e); this.topo.rotation.z = -0.3 * e; }
     if (this.extras) { this.extras.rotation.z = -0.1 * e; this.extras.position.y = -0.03 * e; }
   }
 }

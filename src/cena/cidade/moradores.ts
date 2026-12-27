@@ -31,7 +31,7 @@ import { Balao } from './baloes';
 import { VOLTA, jeito, proseia } from './jeitos';
 import { cartazDeCasa, mala } from './mala';
 import { BANCO_ALTO } from './oficina';
-import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, NA_VARANDA, PASSEIOS, VAGA, caminho, chaoEm, indice, noLote, zona } from './planta';
+import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, PASSEIOS, VAGA, caminho, chaoEm, indice, noLote } from './planta';
 import { andaAssim } from '../teatro/rua';
 import { Trambolho } from './trambolho';
 
@@ -44,9 +44,13 @@ const NEUTRO = deTodos((t) => so(t, { robo: 'montagem', urso: 'costura', palhaco
 const DURA = deTodos<Record<string, number>>((t) => (ehNovo(t) ? { jeito: VOLTA[t] } : so<Record<string, number>>(t, { robo: DURACAO_ROBO, urso: DURACAO_URSO, palhaco: DURACAO_PALHACO }, {})));
 const TOQUE = deTodos<[NomeSom, readonly NomeSom[]]>((t) => so<[NomeSom, readonly NomeSom[]]>(t, { robo: ['lata', ['bipSusto', 'bipDuvida', 'bipOi', 'bipDesculpa']], urso: ['fuic', ['urRisada', 'urHum', 'urUe', 'urAcordou']], palhaco: ['boing', ['opa', 'ai', 'risadinha', 'ue', 'risada']] }, [ENCOSTA[t], [...VOZES[t].susto, ...VOZES[t].oi, ...VOZES[t].feliz]]));
 
-export type Papel = 'mora' | 'fila' | 'espera' | 'maquina' | 'sai';
+export type Papel = 'mora' | 'fila' | 'espera' | 'maquina' | 'sai' | 'filhote';
+/** O filhote é um ator como os outros, com o número do pai ou da mãe ao contrário. */
+export const numeroDoFilhote = (dono: number): number => -dono;
+const PEQUENO = 0.56, CABECAO = 1.42;
 /** `vaga` é o número do lote para quem mora e o da fila para os outros. Negativa: o lugar no banco da oficina. */
 interface Destino { papel: Papel; vaga: number; quem: Boneco; estragos: Estrago[]; servico: number | null }
+const NOVO = (a: Ator): number => (a.papel === 'filhote' ? PEQUENO : 1);
 export interface Ator {
   tipo: Tipo; b: Corpo; roupa: Roupa; quem: Boneco; papel: Papel; vaga: number; estragos: Estrago[]; servico: number | null;
   x: number; z: number; giro: number; gira: number;
@@ -54,7 +58,7 @@ export interface Ator {
   ato: number; t: number; vez: number;
   /** Tempo desde o começo do pulo. Negativo: ainda vai pular. */
   pulo: number; forca: number; soou: boolean; alegre: boolean;
-  /** Pelo ar: saindo do monte ou pulando para a varanda, onde não há escada do tamanho deles. */
+  /** Pelo ar: saindo do monte ou subindo num telhado. */
   voo: { de: THREE.Vector3; t: number; dura: number; alto: number; para?: Posto } | null;
   /** Conversa com um vizinho. O dono da casa é quem fala primeiro. */
   papo: { com: Ator; t: number; fala: boolean; visita: boolean } | null;
@@ -121,18 +125,23 @@ export class Elenco {
   // ---------- quem deve estar onde ----------
   /** Há casa vazia na cidade? Sem nenhuma, quem espera ergue um cartaz. */
   private haCasa = false;
-  /** Compara a cidade das regras com quem está em cena. `ja` põe todos no lugar sem caminhada; `de` é de onde os novos saltam. */
+  /** Compara a caixa aberta com quem está em cena. `ja` põe todos no lugar sem caminhada; `de` é de onde os novos saltam. */
   sincronizar(c: Cidade, ja = false, de?: THREE.Vector3): void {
     const querem = new Map<number, Destino>();
-    this.haCasa = moradias(c).some((x) => x.predio.morador === null);
+    this.haCasa = moradias(c).some((x) => x.predio.morador === null && !x.predio.vago);
     c.oficina.filter((s) => s.origem !== 'maquina').forEach((s, i) => querem.set(s.quem.id, { papel: 'fila', vaga: i, quem: s.quem, estragos: faltaConsertar(s), servico: s.id }));
-    c.esperando.forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: -1 - i, quem: b, estragos: [], servico: null }));
-    for (const x of moradias(c)) { const m = moradorDe(c, x.predio); if (m && !querem.has(m.id)) querem.set(m.id, { papel: 'mora', vaga: indice(x), quem: m, estragos: [], servico: null }); }
+    c.esperando.slice(0, CALCADA_DE_ESPERA.length).forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: -1 - i, quem: b, estragos: [], servico: null }));
+    for (const x of moradias(c)) {
+      const m = x.area === c.aberta ? moradorDe(c, x.predio) : undefined; if (!m || querem.has(m.id)) continue;
+      if (m.levado === null) querem.set(m.id, { papel: 'mora', vaga: indice(x), quem: m, estragos: [], servico: null });
+      if (m.filhote) querem.set(numeroDoFilhote(m.id), { papel: 'filhote', vaga: indice(x), quem: { ...m, id: numeroDoFilhote(m.id), nome: m.filhote.nome, tom: m.tom + 7 }, estragos: [], servico: null });
+    }
     const mq = c.maquina, sm = mq && c.oficina.find((s) => s.origem === 'maquina');
     if (mq) querem.set(mq.quem.id, { papel: 'maquina', vaga: 0, quem: mq.quem, estragos: sm ? faltaConsertar(sm) : [], servico: sm?.id ?? null });
     this.trambolho.maquina = mq;
     for (const a of [...this.gente]) {
       const d = querem.get(a.quem.id);
+      if (!d && a.boca && !ja) continue;
       if (!d) this.despedir(a, ja);
       // mesmo número em outro corpo: é um brinquedo de outra cidade
       else if (d.quem.tipo !== a.tipo) this.liberar(a);
@@ -147,7 +156,7 @@ export class Elenco {
     if (papel === 'fila') return { ...FILA[Math.min(vaga, FILA.length - 1)], giro: FRENTE };
     if (papel === 'maquina') return VAGA;
     if (vaga < 0) return { ...CALCADA_DE_ESPERA[Math.min(-1 - vaga, CALCADA_DE_ESPERA.length - 1)], giro: FRENTE };
-    return { ...noLote(vaga, 'frente'), giro: FRENTE - 0.3 * LOTES[vaga].lado };
+    return { ...noLote(vaga, papel === 'filhote' ? 'cria' : 'frente'), giro: FRENTE - 0.3 * LOTES[vaga].lado };
   }
   private vestir(a: Ator): void { a.roupa.vestir(a.quem, a.estragos.includes('desbotado') ? 'tudo' : []); a.roupa.estragar(a.estragos); }
   private estrear(d: Destino, ja: boolean, de?: THREE.Vector3): void {
@@ -155,11 +164,11 @@ export class Elenco {
     if (!q) return;
     const l = this.lugar(d.papel, d.vaga), i = d.quem.id;
     const a: Ator = {
-      tipo, ...q, ...d, x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, espera: 0, aoChegar: null, ato: (i * 5) % VIDA[tipo].length, t: ((i * 0.618) % 1) * 6, vez: i, pulo: 99, forca: 1, soou: true, alegre: false, voo: null, papo: null, olha: 99, vendo: new THREE.Vector3(), atraso: 0, estreia: 0,
+      tipo, ...q, ...d, x: l.x, z: l.z, giro: l.giro, gira: l.giro, anda: null, espera: 0, aoChegar: null, ato: (Math.abs(i) * 5) % VIDA[tipo].length, t: ((Math.abs(i) * 0.618) % 1) * 6, vez: Math.abs(i), pulo: 99, forca: 1, soou: true, alegre: false, voo: null, papo: null, olha: 99, vendo: new THREE.Vector3(), atraso: 0, estreia: 0,
       balao: new Balao(), mala: null,
     };
     this.gente.push(a); this.grupo.add(a.balao.sprite);
-    a.b.reiniciar(); a.b.raiz.visible = true; this.vestir(a); this.arrumar(a);
+    a.b.escala = TAMANHO[tipo] * NOVO(a); a.b.reiniciar(); a.b.raiz.visible = true; this.vestir(a); this.arrumar(a);
     if (!ja && de) a.voo = { de: de.clone(), t: 0, dura: 0.78, alto: 1.25 };
     else if (!ja) this.pular(a, 0, 1);
   }
@@ -192,9 +201,13 @@ export class Elenco {
     if (a.papel === 'sai') return;
     a.papel = 'sai'; a.estragos = []; a.servico = null; this.vestir(a);
     this.comemorar(a);
-    a.anda = new Caminhada(new Rota([{ x: a.x, z: a.z }, { x: a.x, z: 2.98 }, { x: a.x + 0.35, z: CALCADA }, { x: 3.1, z: CALCADA + 0.05 }]), a.tipo, TAMANHO[a.tipo], 1.15);
+    a.anda = new Caminhada(new Rota(caminho(a, { x: 3.2, z: CALCADA })), a.tipo, a.b.escala, 1.15);
     a.espera = 1.1; a.aoChegar = () => this.liberar(a);
   }
+  /** Sai de cena sem caminhada: a Snow já o levou para longe. */
+  sumir(a: Ator): void { this.liberar(a); }
+  /** Volta pela calçada, enlameado e com uma história para contar. */
+  voltarDeLonge(id: number): void { const a = this.ator(id); if (!a || a.papel !== 'mora') return; Object.assign(a, { x: -3.1, z: CALCADA, anda: null, voo: null, posto: null, atua: null }); a.roupa.estragar(['sujo']); this.levar(a, this.lugarDe(a), 'bravo', () => { a.gira = this.lugarDe(a).giro; a.t = 0; setTimeout(() => { if (this.gente.includes(a)) this.vestir(a); }, 20000); }, 0.9); }
   private liberar(a: Ator): void {
     const i = this.gente.indexOf(a);
     if (i < 0) return;
@@ -209,11 +222,11 @@ export class Elenco {
 
   // ---------- caminhos ----------
   private irPara(a: Ator, para: Ponto, pressa = 1, aoChegar: (() => void) | null = null): void {
-    const l = a.posto?.y !== undefined && this.noAlto(a) ? null : caminho(a, para);
+    const l = this.noAlto(a) ? null : caminho(a, para);
     if (a.papo) this.encerrar(a);
     a.espera = 0; a.aoChegar = aoChegar; a.fora = null; a.dx = a.dz = 0;
-    if (l) { a.anda = new Caminhada(new Rota(l), a.tipo, TAMANHO[a.tipo], pressa); return; }
-    // para a varanda não há rua: vai de mola
+    if (l) { a.anda = new Caminhada(new Rota(l), a.tipo, a.b.escala, pressa); return; }
+    // de cima de um telhado não há rua: desce de um pulo
     this.saltar(a, { ...para, giro: 'giro' in para ? (para.giro as number) : FRENTE });
   }
   private noAlto(a: Ator): boolean { return a.b.raiz.position.y > chaoEm(a) + 0.3; }
@@ -245,26 +258,38 @@ export class Elenco {
   /** De vez em quando alguém atravessa a rua para conversar. */
   private passear(dt: number): void {
     if (this.caseiros) return;
+    this.brincar(dt);
     if ((this.proximaVisita -= dt) > 0) return;
     const casa = this.gente.filter((a) => this.noLar(a)), todos = this.gente.filter((a) => a.papel === 'mora').length, naRua = todos - casa.length;
     this.proximaVisita = (3 + 4 * Math.random()) * (todos > 5 ? 0.6 : 1);
     // sempre tem alguém na rua, e sempre tem alguém em casa: até um terço da cidade passeia de cada vez
     if (!casa.length || naRua >= Math.max(1, Math.round(todos * 0.36))) return;
     if (casa.length < 2 || Math.random() < 0.62) { this.sairAPasseio(sorte(casa)); return; }
-    // de preferência alguém de perto, e nunca do outro lado da varanda: ninguém pula tão alto só para conversar
-    const v = sorte(casa), perto = casa.filter((a) => a !== v && caminho(v, a)).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z)).slice(0, 5);
+    // de preferência alguém de perto
+    const v = sorte(casa), perto = casa.filter((a) => a !== v).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z)).slice(0, 5);
     if (perto.length) this.visitar(v, sorte(perto));
   }
+  /** Os pequenos não param: correm em volta do lote, pulam e voltam. */
+  private brincar(dt: number): void {
+    if ((this.proximaCorrida -= dt) > 0) return;
+    this.proximaCorrida = 1.6 + 2.6 * Math.random();
+    const l = this.gente.filter((a) => a.papel === 'filhote' && !a.anda && !a.voo && !a.atua && a !== this.parado); if (!l.length) return;
+    const a = sorte(l), casa = this.lugar('filhote', a.vaga);
+    if (Math.random() < 0.3) { this.comemorar(a); return; }
+    const l0 = LOTES[a.vaga], q = { x: l0.x + 1.4 * (Math.random() - 0.5), z: l0.z + 0.5 + 0.28 * Math.random() };
+    a.anda = new Caminhada(new Rota([{ x: a.x, z: a.z }, q, casa]), a.tipo, a.b.escala, 2.2); a.aoChegar = () => { a.gira = casa.giro; if (Math.random() < 0.5) this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.35); };
+  }
+  private proximaCorrida = 2;
   /** Vai ao jardim, à calçada ou à esquina, olha a vista, faz o que costuma fazer e volta. */
   sairAPasseio(a: Ator): void {
-    const l = (zona(a) === 'varanda' ? NA_VARANDA : PASSEIOS).filter((p) => !this.gente.some((o) => o !== a && Math.hypot(o.x - p.x, o.z - p.z) < 0.5));
+    const l = PASSEIOS.filter((p) => !this.gente.some((o) => o !== a && Math.hypot(o.x - p.x, o.z - p.z) < 0.5));
     if (!l.length) return;
     const p = sorte(l), q = { x: p.x + 0.16 * (Math.random() - 0.5), z: p.z + 0.12 * (Math.random() - 0.5) };
     this.irPara(a, q, 1, () => { a.gira = FRENTE + 0.9 * (Math.random() - 0.5); a.fora = 4 + 5 * Math.random(); a.t = 0; if (Math.random() < 0.5) this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.3); });
   }
   visitar(v: Ator, h: Ator): void {
     const l = LOTES[h.vaga], dono = this.lugar('mora', h.vaga);
-    this.irPara(v, { x: dono.x - l.lado * (l.area === 'caixa' || l.area === 'varanda' ? 0.45 : 0.33), z: dono.z + 0.02 }, 1, () => {
+    this.irPara(v, { x: dono.x - l.lado * 0.5, z: dono.z + 0.02 }, 1, () => {
       if (h.papel !== 'mora' || h.anda || h.papo || h === this.parado) { this.voltar(v); return; }
       v.gira = perfil(l.lado); h.gira = perfil(-l.lado);
       v.papo = { com: h, t: 0, fala: true, visita: true }; h.papo = { com: v, t: 0, fala: false, visita: false };
@@ -302,7 +327,7 @@ export class Elenco {
   naBocaDela(a: Ator, boca: THREE.Vector3 | null, pose: Ator['atua'] = null, salvo = false): void {
     if (boca) { if (a.papo) this.encerrar(a); Object.assign(a, { boca, atua: pose, anda: null, fora: null, aoChegar: null }); return; }
     if (!a.boca) return; const de = a.b.raiz.position.clone(), l = this.lugarDe(a), z = Math.min(4.3, Math.max(a.z, a.z > 3 ? 3.95 : a.z)), x = limitar(a.x, -2.1, 2.1); a.boca = null; a.atua = null;
-    const para: Posto = salvo || !caminho({ x, z }, l) ? l : { x, z, giro: FRENTE }; a.voo = { de, t: 0, dura: salvo ? 0.95 : 0.5, alto: salvo ? 1.6 : 0.25, para };
+    const para: Posto = salvo ? l : { x, z, giro: FRENTE }; a.voo = { de, t: 0, dura: salvo ? 0.95 : 0.5, alto: salvo ? 1.6 : 0.25, para };
     a.aoChegar = () => { if (salvo) { a.gira = l.giro; this.comemorar(a, 0.2); } else this.paraCasa(a, 'bravo'); };
   }
   comemorar(a: Ator, atraso = 0): void { this.pular(a, atraso, 1.3, true, true); this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.8, atraso + 0.05); }
@@ -375,7 +400,7 @@ export class Elenco {
     const u = t - a.atraso, vira = coro ? deCostas(t, a.atraso) : 0, k = coro ? suave(u / 0.25) * (1 - suave((t - R.fim + 0.5) / 0.4)) : 0;
     const q: Agora = { t: a.t, anda: passo, coro: coro ? u : -1, vira, ergue: a.alegre ? janela(p, -0.05, 0.6, 0.1) : 0, amassa: 1 - 0.2 * Math.max(a.forca, 0.8) * pousa * (p < 1 ? 1 : 0) - 0.12 * prepara, voa: a.voo ? 1 : 0, olha: janela(a.olha, 0, 1.2, 0.14), papo: a.papo ? 1 : 0 };
     const atual = coro || passo || a.papo || a.voo ? NEUTRO[tipo] : tonto ? 'tonto' : quebrado === 'emperrado' ? 'guardado' : quebrado === 'desmontado' ? NEUTRO[tipo] : quebrado || a.papel === 'espera' ? 'parado' : lista[a.ato];
-    b.casa.x = a.x; b.casa.z = a.z; b.casa.giro = misturar(a.giro, volta(FRENTE - a.giro) + a.giro, k) + Math.PI * vira;
+    b.escala = TAMANHO[tipo] * NOVO(a); b.casa.x = a.x; b.casa.z = a.z; b.casa.giro = misturar(a.giro, volta(FRENTE - a.giro) + a.giro, k) + Math.PI * vira;
     if (coro) y += 0.2 * Math.sin(Math.PI * limitar((t - R.bate + 0.24) / 0.24, 0, 1));
     const e = { t: coro ? t : tonto ? Math.max(0, t - 0.3 * ((a.quem.id * 0.618) % 1)) : a.t, camera, outro: a.papo ? P.set(a.papo.com.x, chaoEm(a.papo.com) + ALTURA[a.papo.com.tipo] * a.papo.com.b.escala * 0.8, a.papo.com.z) : a.vendo };
     const pose = !a.voo && (a.boca || (!coro && !tonto)) ? (a.atua ?? (passo ? null : a.naPose)) : null;
@@ -384,6 +409,8 @@ export class Elenco {
     else if (b instanceof Robo) { this.soltarCabeca(a, b, quebrado === 'desmontado'); b.atualizar(dt, { ...e, anim: atual as AnimRobo, vez: a.vez, ajuste: (x) => this.poseRobo(a, x, q, t) }); }
     else if (b instanceof Urso) b.atualizar(dt, { ...e, anim: atual as AnimUrso, vez: a.vez, ajuste: (x) => this.poseUrso(a, x, q, t) });
     else b.atualizar(dt, { ...e, anim: atual as AnimPalhaco, ajuste: (x) => this.posePalhaco(a, x, q, t) });
+    // cabeça grande em corpo pequeno: é assim que se reconhece um filhote de longe
+    if (a.papel === 'filhote') (b instanceof Figura || b instanceof Palhaco ? b.cabeca : b.cab.grupo).scale.multiplyScalar(CABECAO);
     b.raiz.position.y += y + chao;
     // a cambalhota é deste quadro só: quem põe o boneco em pé é esta linha, em todos os outros
     b.raiz.rotation.x = 0; b.raiz.rotation.z = -tomba;

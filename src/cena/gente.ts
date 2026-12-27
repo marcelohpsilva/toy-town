@@ -26,6 +26,6 @@ export const SOZINHO: Record<Tipo, readonly NomeSom[]> = {
 };
 
 /** Tamanho de cada um na cidade, na oficina e dentro de casa, e a altura em palmos. */
-export const NA_CIDADE: Record<Tipo, number> = { robo: 0.3, urso: 0.31, palhaco: 0.25, soldado: 0.29, mecanico: 0.3, boneca: 0.27, carrinho: 0.31, articulado: 0.285, massinha: 0.31, dinossauro: 0.35 };
+export const NA_CIDADE: Record<Tipo, number> = { robo: 0.375, urso: 0.388, palhaco: 0.312, soldado: 0.362, mecanico: 0.375, boneca: 0.338, carrinho: 0.388, articulado: 0.356, massinha: 0.388, dinossauro: 0.438 };
 export const DE_PERTO: Record<Tipo, number> = { robo: 0.42, urso: 0.42, palhaco: 0.33, soldado: 0.42, mecanico: 0.42, boneca: 0.35, carrinho: 0.5, articulado: 0.4, massinha: 0.52, dinossauro: 0.44 };
 export const ALTURA: Record<Tipo, number> = { robo: 2.25, urso: 2.05, palhaco: 2.75, soldado: 2.05, mecanico: 2.0, boneca: 2.75, carrinho: 1.25, articulado: 2.35, massinha: 1.55, dinossauro: 2.1 };
