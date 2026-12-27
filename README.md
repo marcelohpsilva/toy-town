@@ -8,10 +8,16 @@ O jogador cata sucata no quintal, fabrica moradores na oficina, dá uma casa par
 - **Humor:** cinco luzes explicam o humor de cada morador: imposto, vizinhos, casa, conforto e rua. Imposto baixo dá festa, imposto alto dá briga, e as duas coisas têm graça.
 - **Casas por dentro:** seis cômodos com três níveis cada, utensílios que resolvem um problema e criam outro, e cenas de festa, dia comum, quebra-pau e greve para cada brinquedo.
 - **Rua:** pirraças, bate-bocas, encontros de amigos, passeios, cartas e o mecânico de blocos, que conserta tudo com a cor errada.
-- **Cidade:** seis lotes na caixa, mais quatro a cada parede derrubada, e a varanda. Barraco, mineradora, torre de vigia e quartel custam só sucata.
+- **Cidade:** treze caixas de papelão, seis lotes em cada uma. Só a caixa aberta aparece e só ela corre perigo; um arrasto para o lado passa para a próxima. Barraco, mineradora, torre de vigia e quartel custam só sucata.
+- **Prefeitura:** o prefeito é eleito, comenta o que o jogador faz e mostra o que falta para o próximo nível, que abre caixas, casas e melhorias.
+- **Classes:** morador feliz sobe de classe, paga mais e aceita casas melhores. Pode mudar de casa de graça, trocar com um vizinho ou ser mandado embora.
+- **Relações:** cada par vai de desafeto a amigo, conforme o que vivem juntos. Quatro amigos na mesma caixa fazem uma festa.
+- **Pets:** cachorro, gato, pato e formiga. Cada um ajuda, apronta uma vez por dia e tem um morador preferido.
+- **Quartel:** os soldados moram nele e atiram na Snow sozinhos enquanto houver escudo.
+- **Pausa:** para a cidade inteira, mesmo com o jogo fechado, até tocar em continuar.
 - **Minhas cidades:** copiar, abrir, renomear e começar outra. Abrir uma cópia guarda sozinho a cidade que estava na mesa. O progresso fica no aparelho, com versão e cópia de segurança.
 - **Tutorial:** oito passos, com voltar e pular.
-- **Modo de teste:** em "Minhas cidades", para pular horas ou dias, forçar um humor, uma pirraça, um estrago ou a Snow, e desfazer tudo depois.
+- **Modo de teste:** em "Minhas cidades", para pular horas ou dias, forçar um humor, uma pirraça, um estrago, um pet, um filhote, uma festa, o escudo, o nível da prefeitura ou a Snow, e desfazer tudo depois.
 - **Bastidores:** cenas de cada morador, 40 bonecos com medidor de quadros por segundo, "Quem falou?" e a mesa de sons.
 
 ## Rodar
@@ -62,8 +68,9 @@ O progresso vai para o IndexedDB, com a cópia anterior ao lado e uma cópia cur
 - **Jeito, desafeto, amigo e ficha de cada brinquedo:** `src/regras/conteudo/personagens.ts`. O que ele paga e o que cada coisa pesa no humor: `src/regras/precos.ts`.
 - **Cena nova em casa:** uma função do tempo em `src/cena/teatro`, ligada em `index.ts`. **Pirraça nova:** uma entrada em `PIRRACAS`, em `teatro/rua.ts`. `testes/teatro.test.ts` roda todas do começo ao fim.
 - **Utensílio:** texto em `conteudo/utensilios.ts`, efeito em `precos.ts` e desenho em `src/cena/teatro/coisas.ts`.
-- **Casa nova:** desenhe em `src/cena/cidade/casas.ts`. **Estrago novo:** escreva o gesto em `src/cena/cenas/consertos` e ligue em `src/cena/cenas/oficina.ts`.
-- Mudou número? Rode `npm run simular` e confira o ritmo: caixa cheia em 12 minutos de jogo, primeira parede em 14, papelão ocupado em 30, varanda em 40 e prefeitura 3 por volta do dia 4. `testes/ritmo.test.ts` cobra esses números.
+- **Caixa nova:** uma entrada em `AREAS`, em `precos.ts`, e a estampa em `src/cena/cidade/estampas.ts`. **Pet:** frases e bagunça em `conteudo/pets.ts`, efeito em `src/regras/pets.ts` e cenas em `teatro/bichos.ts`. **Prefeito:** falas em `src/regras/conteudo`.
+- **Casa nova:** desenhe em `src/cena/cidade/casas-novas.ts`. **Estrago novo:** escreva o gesto em `src/cena/cenas/consertos` e ligue em `src/cena/cenas/oficina.ts`.
+- Mudou número? Rode `npm run simular` e confira o ritmo: caixa cheia entre 8 e 12 minutos de jogo, prefeitura 2 no primeiro ou segundo dia e prefeitura 3 por volta do dia 4. `testes/ritmo.test.ts` cobra esses números.
 
 ## Como criar uma construção
 
@@ -74,7 +81,7 @@ O progresso vai para o IndexedDB, com a cópia anterior ao lado e uma cópia cur
 ## O que já tem lugar e ainda está desligado
 
 - **Placa solar:** aparece na lista de utensílios como "em breve" (`DE_UTENSILIO.placaSolar.desde`).
-- **Canteiro:** a prefeitura 3 libera massinha e dinossauro, mas os lotes do canteiro ainda estão em obras (`AREAS_PRONTAS`).
+- **Perigos de cada bairro e energia:** os bairros já têm nome, preço e nível, e os perigos aparecem como "em breve".
 
 ## Como criar um som
 
