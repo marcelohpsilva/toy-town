@@ -16,7 +16,9 @@ const ehSoldado = (x: unknown): boolean => ehObjeto(x) && x.tipo === 'soldado';
 
 /** Uma cidade da versão 3. A caixa vira a Encomenda, com cada um no mesmo lote; as abas viram Sapato e Cereal, na ordem; a varanda vira Pizza e Videogame. */
 export function emCaixas(x: Bruto): Bruto {
-  const antigas = ehObjeto(x.areas) ? x.areas : {}, areas: Record<string, unknown[]> = {}, fatia = (l: unknown[], i: number) => Array.from({ length: LOTES_POR_CAIXA }, (_, k) => l[i * LOTES_POR_CAIXA + k] ?? null);
+  // cidade estragada continua estragada: quem confere depois recusa, e o texto original fica guardado
+  if (!ehObjeto(x.areas)) return x;
+  const antigas = x.areas, areas: Record<string, unknown[]> = {}, fatia = (l: unknown[], i: number) => Array.from({ length: LOTES_POR_CAIXA }, (_, k) => l[i * LOTES_POR_CAIXA + k] ?? null);
   const predio = (p: unknown): unknown => (ehObjeto(p) ? arrumar(p, x) : null), cheios = (a: string) => lista(antigas[a]).map(predio).filter(Boolean);
   // quem morava encostado continua junto: a ordem dos lotes não muda, só somem os buracos entre as abas
   const caixa = lista(antigas.caixa).map(predio), sobra = caixa.slice(LOTES_POR_CAIXA).filter(Boolean), abas = ['esquerda', 'direita', 'fundos'].filter((a) => Array.isArray(antigas[a])), doPapelao = [...sobra, ...abas.flatMap(cheios)];
@@ -77,6 +79,8 @@ export function acomodar(c: Cidade): void {
     if (m.imposto > 1 && alvo(c, x, m) < HUMOR.normal) { m.imposto = 1; baixou.push(m.nome); }
     m.humor = alvo(c, x, m);
   }
+  // o palhaço feliz alegra a caixa inteira: a segunda conta já enxerga todo mundo como ficou
+  for (const x of moradias(c)) { const m = moradorDe(c, x.predio); if (m) m.humor = alvo(c, x, m); }
   if (baixou.length) avisos.push(`O imposto de ${baixou.length > 3 ? `${baixou.length} moradores` : baixou.join(', ').replace(/, ([^,]*)$/, ' e $1')} voltou ao recomendado, para ninguém entrar em greve com a mudança.`);
   c.notas = [...NOVIDADES, ...avisos];
 }

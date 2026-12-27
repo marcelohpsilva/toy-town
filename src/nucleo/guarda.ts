@@ -7,7 +7,7 @@ interface Foto { exists: boolean; data(): Record<string, unknown> | undefined; m
 interface Banco { doc(c: string): { get(): Promise<Foto>; set(d: object): Promise<unknown> } }
 type ComClaude = Window & { claude?: { use?: (n: string) => Promise<unknown> } };
 
-const LOJA = 'salvo', SOCORRO = 'toy-town:1:socorro', NUVEM = 'partidas/atual';
+const LOJA = 'salvo', SOCORRO = 'toy-town:1:socorro', NUVEM = 'partidas/atual', ANTES = 'antes-da-v4';
 /** De quanto em quanto tempo a cópia anterior é renovada. */
 const RODIZIO = 10 * 60_000;
 const prazo = <T,>(p: Promise<T>, ms: number): Promise<T> => Promise.race([p, new Promise<never>((_, nao) => setTimeout(() => nao(new Error('demorou')), ms))]);
@@ -39,7 +39,7 @@ export class Guarda {
     const avaliar = async (r: { texto: string; quando: number } | null | undefined, separar: boolean): Promise<void> => {
       if (!r?.texto) return;
       const l = lerSalvo(r.texto);
-      if (l.ok) { achados.push({ salvo: l.salvo, quando: r.quando }); return; }
+      if (l.ok) { if (l.atualizado) await this.guardarAntiga(r); achados.push({ salvo: l.salvo, quando: r.quando }); return; }
       if (l.motivo === 'do futuro') { this.situacao = 'do futuro'; return; }
       if (separar) { this.separou = true; await this.por(`ilegivel-${r.quando}`, { ...r, vez: 0 }).catch(() => {}); }
     };
@@ -68,9 +68,19 @@ export class Guarda {
       const f = await prazo(b.doc(NUVEM).get(), 30_000), d = f.exists ? f.data() : undefined, l = d ? lerSalvo(d.texto) : null;
       // sem certeza do que está lá, não escreve por cima
       if ((!d && f.metadata?.fromCache) || (l && !l.ok) || this.travada) return null;
+      if (l?.ok && l.atualizado && d) await this.guardarAntiga({ texto: String(d.texto), quando: Number(d.quando) || 0 });
       this.nuvem = b; this.onde = 'nuvem';
       return l?.ok ? l.salvo : null;
     } catch { return null; }
+  }
+  /** Antes de uma mudança de formato, o texto original fica guardado à parte, sem ninguém mexer nele. Vale o primeiro: é o que existia antes de qualquer mudança. */
+  private async guardarAntiga(r: { texto: string; quando: number }): Promise<void> {
+    if (await this.antiga()) return;
+    try { if (this.banco) await this.por(ANTES, { ...r, vez: 0 }); else localStorage.setItem(`${SOCORRO}:${ANTES}`, r.texto); } catch { /* sem espaço: a cidade nova é gravada do mesmo jeito, e a anterior continua no rodízio */ }
+  }
+  /** As cidades como estavam antes da última mudança de formato, para baixar. */
+  async antiga(): Promise<string | null> {
+    try { return (this.banco ? (await this.ler(ANTES))?.texto : null) ?? localStorage.getItem(`${SOCORRO}:${ANTES}`); } catch { return null; }
   }
   private ler(chave: string): Promise<Registro | undefined> {
     return new Promise((ok, nao) => { const r = this.banco!.transaction(LOJA).objectStore(LOJA).get(chave) as IDBRequest<Registro | undefined>; r.onsuccess = () => ok(r.result); r.onerror = () => nao(r.error); });

@@ -6,7 +6,7 @@ import { classeInicial, podeMorar, soClasse } from './classes.ts';
 import { conferir } from './correio.ts';
 import { daCaixa, sentir } from './humor.ts';
 import { vizinhas } from './mapa.ts';
-import { esquecer, nivel, peso } from './relacoes.ts';
+import { esquecer, nivel } from './relacoes.ts';
 
 export const casaEm = (c: Cidade, o: Endereco): Erguido | null => { const p = c.areas[o.area]?.[o.lote]; return p && abriga(p) ? { area: o.area, lote: o.lote, predio: p } : null; };
 /** Depois de qualquer ação do jogador: quem piorou sente na hora, as greves começam ou acabam, e as cartas se ajustam. */
@@ -156,7 +156,7 @@ export function seSair(c: Cidade, id: number): Despejo | null {
   const x = casaDe(c, id), m = c.moradores.find((y) => y.id === id);
   if (!x || !m) return null;
   const viz = daCaixa(c, x.area).map((y) => y.m).filter((q) => q !== m);
-  return { quem: m, trabalhador: ehTrabalhador(m.tipo), amigos: viz.filter((q) => nivel(c, m, q) === 'amigo'), festejam: viz.filter((q) => peso(c, q, m) > 0), pet: m.pet?.nome ?? null, filhote: m.filhote?.nome ?? null, pontos: CHEGADA.saudade };
+  return { quem: m, trabalhador: ehTrabalhador(m.tipo), amigos: viz.filter((q) => nivel(c, m, q) === 'amigo'), festejam: viz.filter((q) => ['desafeto', 'implica'].includes(nivel(c, m, q))), pet: m.pet?.nome ?? null, filhote: m.filhote?.nome ?? null, pontos: CHEGADA.saudade };
 }
 /** Morador comum deixa a cidade; trabalhador volta para a oficina, guardado, do jeito que estava. A casa espera uma hora antes de alguém aparecer sozinho. */
 export function mandarEmbora(c: Cidade, id: number): Despejo | null {
