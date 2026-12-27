@@ -546,6 +546,7 @@ em.para{opacity:.45}
 .apartar{align-self:center;margin-bottom:8px;animation:chamar 1.5s infinite}
 /* o botão que nunca fica mudo */
 .tecla.sobe{width:100%;justify-content:flex-start}
+.tecla.apartar{width:auto;max-width:calc(100% - 24px)}
 .contas{display:grid;justify-items:end;gap:2px;flex:none}
 .travado{background:#e3dccb;color:#4c4f5e;box-shadow:0 3px 0 var(--tinta)}
 .travado .valor{opacity:.75}

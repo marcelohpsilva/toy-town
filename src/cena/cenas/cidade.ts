@@ -212,12 +212,14 @@ export class CenaCidade extends Cena {
   private assistir(o: Ponto, largo = false): void { this.olhar(null); this.olhar({ x: o.x, z: o.z, largo, fica: true }); }
   /** Uma novidade na rua merece ser vista de perto, por até seis segundos, desde que o jogador não esteja ocupado. */
   private seguirARua(dt: number): void {
-    const ev = this.eventos.cena, viva = this.rua.ocupada || !!ev;
+    const ev = this.eventos.cena, pet = this.bichos.cena, viva = this.rua.ocupada || !!ev || !!pet;
     if (this.foco) { this.focado += dt; if (!viva || this.ficha || (!this.foco.fica && this.focado > 6)) this.olhar(null); return; }
     if (this.ficha || this.porta || this.ensaio || this.visita.passando || this.m.palco.deslizando) return;
     const c = this.cidade!, o = this.rua.novidade;
     if (ev && !ev.visto) { const k = `zoom|${ev.nome}`, nova = !c.cenas[k] || ev.nome === 'despedida'; if (nova && this.ocioso > (ev.nome === 'despedida' ? 0 : 1.5)) { c.cenas[k] = ['1']; this.eventos.olhou(); this.olhar({ ...ev.onde, largo: ev.nome !== 'despedida', fica: ev.nome === 'despedida' }); } return; }
-    if (o && this.ocioso > (this.rua.encenando.some((x) => x.que === 'boing') ? 0.6 : 2.2)) { this.rua.olhou(); this.olhar({ ...o }); }
+    // bagunça de pet é uma por dia, então vale sempre a visita; os números com o preferido, só na estreia
+    if (pet && !pet.visto && this.ocioso > 0.6) { pet.visto = true; if (!pet.chave || !c.cenas[pet.chave]) { if (pet.chave) c.cenas[pet.chave] = ['1']; this.olhar({ ...pet.onde, largo: pet.largo, fica: true }); return; } }
+    if (o && !pet && this.ocioso > (this.rua.encenando.some((x) => x.que === 'boing') ? 0.6 : 2.2)) { this.rua.olhou(); this.olhar({ ...o }); }
   }
   /** A cena que está esperando plateia, e a casa de onde sai o convite. */
   private get convite(): { x: number; y: number; z: number } | null {

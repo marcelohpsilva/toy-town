@@ -135,7 +135,7 @@ export function BaseDaCidade({ jogo }: { jogo: Jogo }) {
   const cartas = porLer(c), fila = c.oficina.length + c.esperando.length, abrir = (f: Ficha) => () => { if (f.tipo === 'prefeitura') jogo.levar({ a: 'prefeitura' }); else jogo.abrirFicha(f); };
   return (
     <>
-      {jogo.briga && <button className="tecla principal apartar" onClick={() => jogo.apartar()}><Figura nome="proibido" tam={26} /><span><b>Apartar a briga</b><small>Relação +3. Se deixar, cai 5 e sobram 5 de sucata</small></span></button>}
+      {jogo.briga && <button className="tecla principal sobe apartar" onClick={() => jogo.apartar()}><Figura nome="proibido" tam={26} /><span><b>Apartar a briga</b><small>Relação +3. Se deixar, cai 5 e sobram 5 de sucata</small></span></button>}
       <div className="cinco">
         <Botao jogo={jogo} nome="Construir" figura="construir" chama={passo === 'construir' || passo === 'abrir'} aoTocar={abrir(obraDaVez(c))} />
         <Botao jogo={jogo} nome="Oficina" figura="chave" selo={fila} chama={passo === 'fabricar' || passo === 'terminar' || passo === 'receber' || passo === 'morar' || passo === 'oficina'} aoTocar={abrir({ tipo: 'oficina' })} />

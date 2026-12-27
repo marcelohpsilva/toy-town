@@ -251,7 +251,7 @@ export class CenaCasa extends Cena {
     if (qt) {
       const a = this.elenco[0], x = a ? -a.b.passeio.z * DE_PERTO[a.tipo] / PALMO : 0, z = a ? a.b.passeio.x * DE_PERTO[a.tipo] / PALMO : 0, balde = p.utensilios.indexOf('balde'), bx = balde >= 0 ? VAGAS[balde].x : limitar(x, -1.8, 1.8), bz = balde >= 0 ? VAGAS[balde].z : z, alto = balde >= 0 ? 0.42 : 2.1, u = (t % 1.25) / 1.25, y = 3.9 - (3.9 - alto) * Math.min(1, u * 1.6) ** 2;
       if (u < 0.625) (this.gota.visible = true, this.gota.position.set(bx, y, bz)); else if (((t - dt) % 1.25) / 1.25 < 0.625) { this.m.dizer('pinga', { vol: 0.4, tom: balde >= 0 ? 5 : 0 }); this.palco.grupo.localToWorld(P.set(bx, alto, bz)); this.m.sopros.soltar('gota', P, D.set(0.4, 1, 0.6), 0.8); }
-      e.poe('poca', bx, 0.02, bz, { tam: 0.9 + 0.05 * Math.sin(t * 5) });
+      e.poe('agua', bx, 0.02, bz, { tam: 0.9 + 0.05 * Math.sin(t * 5) });
     }
     // cerca em dominó e buraco com formigas, do lado de fora da janela
     const ce = de('cerca'); if (ce) { ce.rotation.x = this.quebrado('cerca') ? -1.25 : 0; ce.position.y = this.quebrado('cerca') ? 0.2 : 0; }

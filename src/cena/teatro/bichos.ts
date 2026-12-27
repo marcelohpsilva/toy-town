@@ -80,7 +80,7 @@ export const ROTINA: Record<PetId, { dura: number; faz: (e: Ensaio, p: PoseDoBic
   } },
   // goteira, para ele, é chuveiro
   pato: { dura: 10, faz(e, p, t, s) {
-    e.poe('poca', 0, 0, 0, { tam: 0.5, tx: 1.1 }); p.y = 0.03 + 0.02 * Math.sin(t * 2.2); p.giro = t * 0.63; p.rola = 0.06 * Math.sin(t * 2.7); const aperta = j(t, 6, 6.35, 0.08); p.amassa = 1 - 0.35 * aperta; p.largo = 1 + 0.2 * aperta; if (e.em(6.05)) s('patinho', 0.35); if (e.cada(0.5, 9.5, 1.3) >= 0) { e.sopro('gota', 0, 1.3, 0, [0, -1, 0], 0.5); s('pinga', 0.18); }
+    e.poe('agua', 0, 0, 0, { tam: 0.5, tx: 1.1 }); p.y = 0.03 + 0.02 * Math.sin(t * 2.2); p.giro = t * 0.63; p.rola = 0.06 * Math.sin(t * 2.7); const aperta = j(t, 6, 6.35, 0.08); p.amassa = 1 - 0.35 * aperta; p.largo = 1 + 0.2 * aperta; if (e.em(6.05)) s('patinho', 0.35); if (e.cada(0.5, 9.5, 1.3) >= 0) { e.sopro('gota', 0, 1.3, 0, [0, -1, 0], 0.5); s('pinga', 0.18); }
   } },
   // anda em fila, sozinha, com um pedaço dez vezes maior que ela
   formiga: { dura: 12, faz(e, p, t, s) {
@@ -125,6 +125,6 @@ export const ENCONTROS: Partial<Record<`${PetId}|${PetId}`, { dura: number; faz:
     if (t < 3.6) { const w = t * 2.3; b.x = 0.8 * Math.sin(w); b.z = 0.5 - 0.5 * Math.cos(w); b.giro = w + Math.PI / 2; b.anda = t * 26; const v = w - 0.9; a.x = 0.8 * Math.sin(v); a.z = 0.5 - 0.5 * Math.cos(v); a.giro = v + Math.PI / 2; a.anda = t * 28; } else { b.x = 0.2; b.z = 0.5; b.giro = 1.35; b.cabX = -0.1; b.amassa = 1 + 0.12 * j(t, 3.7, 6.4, 0.1); const foge = (t - 6.6) / 1.2; a.x = 1; a.z = 0.5; a.giro = -1.35; const pensa = j(t, 4.6, 6.6, 0.15); a.cabY = 0.8 * Math.sin(t * 3) * pensa; a.cabZ = 0.3 * pensa; if (foge > 0) corre(a, foge, [1, 0.5], [2.6, 0.9]); a.rabo = t < 4 ? Math.sin(t * 14) : 0; if (t > 8) b.cabX = 0.3 + 0.12 * Math.sin(t * 9); } if (e.cada(0.2, 3.4, 0.6) >= 0) s('caozinho', 0.4, 2); if (e.em(3.8)) s('miau', 0.5, -4); if (e.em(6.6)) s('caozinho', 0.3, 7);
   } },
   'formiga|pato': { dura: 10, faz(e, a, b, t, s) { // atravessa a poça num barco de folha. Ele cobra passagem
-    e.poe('poca', 0.2, 0, 0.2, { tam: 1, tx: 1.2 }); const u = suave((t - 1) / 3.4), v = suave((t - 6.4) / 2.4), x = misturar(misturar(-0.7, 0.1, u), 1, v); a.x = x; a.z = 0.35; a.y = 0.1 + 0.02 * Math.sin(t * 5); a.giro = 1.2; e.poe('flanela', x, 0.09 + 0.02 * Math.sin(t * 5), 0.35, { tam: 1.5, rz: 0.05 * Math.sin(t * 3) }); b.x = 0.45; b.z = 0.05; b.giro = misturar(-0.9, 0.3, v); b.y = 0.04; const cobra = j(t, 4.4, 6.2, 0.12); b.cabX = 0.25 * cobra * Math.sin(t * 7); if (e.em(4.5)) s('patinho', 0.5); if (t > 5.4) e.poe('bolinha', misturar(0.1, 0.45, suave((t - 5.4) / 0.6)), 0.36, 0.25, { tam: 0.7 }); if (e.em(6)) s('moeda', 0.4);
+    e.poe('agua', 0.2, 0, 0.2, { tam: 1, tx: 1.2 }); const u = suave((t - 1) / 3.4), v = suave((t - 6.4) / 2.4), x = misturar(misturar(-0.7, 0.1, u), 1, v); a.x = x; a.z = 0.35; a.y = 0.1 + 0.02 * Math.sin(t * 5); a.giro = 1.2; e.poe('flanela', x, 0.09 + 0.02 * Math.sin(t * 5), 0.35, { tam: 1.5, rz: 0.05 * Math.sin(t * 3) }); b.x = 0.45; b.z = 0.05; b.giro = misturar(-0.9, 0.3, v); b.y = 0.04; const cobra = j(t, 4.4, 6.2, 0.12); b.cabX = 0.25 * cobra * Math.sin(t * 7); if (e.em(4.5)) s('patinho', 0.5); if (t > 5.4) e.poe('bolinha', misturar(0.1, 0.45, suave((t - 5.4) / 0.6)), 0.36, 0.25, { tam: 0.7 }); if (e.em(6)) s('moeda', 0.4);
   } },
 };
