@@ -73,6 +73,8 @@ export interface Ator {
   dx?: number; dz?: number; dg?: number;
   /** Na boca da Snow: o ponto do mundo de onde ele balança. */
   boca?: THREE.Vector3 | null;
+  /** Está numa cena que não pode ser interrompida por mudança nenhuma: a despedida, a posse, a festa. */
+  preso?: boolean;
   /** Passeando: quanto tempo ainda fica parado olhando a vista. */
   fora?: number | null;
   /** O que o balão dele pede, além do conserto e da casa. */
@@ -141,6 +143,8 @@ export class Elenco {
     this.trambolho.maquina = mq;
     for (const a of [...this.gente]) {
       const d = querem.get(a.quem.id);
+      // na boca da Snow, ou no meio da própria despedida: a cena é que o leva embora
+      if (a.preso && !ja) { querem.delete(a.quem.id); continue; }
       if (!d && a.boca && !ja) continue;
       if (!d) this.despedir(a, ja);
       // mesmo número em outro corpo: é um brinquedo de outra cidade
@@ -213,7 +217,7 @@ export class Elenco {
     if (i < 0) return;
     this.gente.splice(i, 1);
     if (a.papo) this.encerrar(a);
-    a.atua = a.posto = a.naPose = a.boca = null;
+    a.atua = a.posto = a.naPose = a.boca = null; a.preso = false;
     if (this.parado === a) this.parado = null;
     this.largarMala(a); this.grupo.remove(a.balao.sprite);
     a.b.raiz.visible = false; if ('solta' in a.b) a.b.solta.cabeca = null;
@@ -236,7 +240,7 @@ export class Elenco {
   }
   private noLar(a: Ator): boolean { return a.papel === 'mora' && !a.anda && !a.papo && !a.voo && !a.atua && !a.posto && a.fora == null && a !== this.parado; }
   /** Pode largar o que está fazendo para entrar numa cena? Quem espera, está quebrado ou debaixo da lupa, não. */
-  livre(a: Ator | undefined): boolean { return !!a && a.papel === 'mora' && !a.voo && !a.atua && !a.posto && !a.mala && !a.estragos.length && a !== this.parado; }
+  livre(a: Ator | undefined): boolean { return !!a && a.papel === 'mora' && !a.preso && !a.voo && !a.atua && !a.posto && !a.mala && !a.estragos.length && a !== this.parado; }
   /** O lugar dele agora: o posto, se tiver um, ou a porta de casa. */
   private lugarDe(a: Ator): Posto { return a.posto ?? this.lugar(a.papel, a.vaga); }
   /** Leva alguém a um ponto, no jeito de andar que a situação pede. */

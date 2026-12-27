@@ -12,21 +12,21 @@ import type { CenaDeCasa } from './index';
 export const MARCA = { de: 1.25, em: -0.85 } as const;
 const D = 0.95;
 /** Põe o boneco num lugar, de lado para o outro. `vira` 1 encara o vizinho, 0 olha para o jogador, -1 dá as costas ao vizinho. */
-const em = (e: Ensaio, g: G.Gesto, i: number, x: number, z = 0, vira = 1, y = 0): void => e.anda(g, i, x * e.lado, z, vira * (i ? D : -D) * e.lado, y);
+export const em = (e: Ensaio, g: G.Gesto, i: number, x: number, z = 0, vira = 1, y = 0): void => e.anda(g, i, x * e.lado, z, vira * (i ? D : -D) * e.lado, y);
 /** Vai de `a` a `b` entre dois instantes, com os passos dele. Fora disso fica parado na ponta em que estiver. */
-function vai(e: Ensaio, g: G.Gesto, i: number, a: number, b: number, t0: number, t1: number, z = 0, vira = 1): number {
+export function vai(e: Ensaio, g: G.Gesto, i: number, a: number, b: number, t0: number, t1: number, z = 0, vira = 1): number {
   const u = entre(e.t, t0, t1), x = misturar(a, b, u), indo = u > 0 && u < 1;
   if (indo) { e.anda(g, i, x * e.lado, z, 1.3 * Math.sign(b - a) * e.lado); passos(g, e.elenco[i].tipo, Math.abs(b - a) * u); } else em(e, g, i, x, z, vira);
   return x;
 }
 /** A mão do lado do vizinho, e a outra. */
-const la = (e: Ensaio, i: number): 0 | 1 => ((e.lado > 0) === (i === 0) ? 0 : 1), ca = (e: Ensaio, i: number): 0 | 1 => (la(e, i) ? 0 : 1);
+export const la = (e: Ensaio, i: number): 0 | 1 => ((e.lado > 0) === (i === 0) ? 0 : 1), ca = (e: Ensaio, i: number): 0 | 1 => (la(e, i) ? 0 : 1);
 /** Um objeto na mão de alguém. */
-const naMao = (e: Ensaio, g: G.Gesto, i: number, h: 0 | 1, n: Parameters<Ensaio['poe']>[0], dx = 0, dy = 0, dz = 0.05, l: Parameters<Ensaio['poe']>[4] = {}): void => { const [x, y, z] = e.mao(g, i, h); e.poe(n, x + dx * e.lado, y + dy, z + dz, l); };
-const dorme = (e: Ensaio, g: G.Gesto, _i?: number): void => { const { p } = g; G.cara(g, 'dorme'); p.cabT = 0.24; p.cabP = -0.3; p.bolha = 0.5 + 0.5 * Math.sin(e.t * 1.9); p.amassa = 1 + 0.03 * Math.sin(e.t * 1.9); p.rola = 0.06 * Math.sin(e.t * 0.95); };
+export const naMao = (e: Ensaio, g: G.Gesto, i: number, h: 0 | 1, n: Parameters<Ensaio['poe']>[0], dx = 0, dy = 0, dz = 0.05, l: Parameters<Ensaio['poe']>[4] = {}): void => { const [x, y, z] = e.mao(g, i, h); e.poe(n, x + dx * e.lado, y + dy, z + dz, l); };
+export const dorme = (e: Ensaio, g: G.Gesto, _i?: number): void => { const { p } = g; G.cara(g, 'dorme'); p.cabT = 0.24; p.cabP = -0.3; p.bolha = 0.5 + 0.5 * Math.sin(e.t * 1.9); p.amassa = 1 + 0.03 * Math.sin(e.t * 1.9); p.rola = 0.06 * Math.sin(e.t * 0.95); };
 /** Hunf: queixo para cima e braços cruzados. */
-const hunf = (g: G.Gesto, k: number): void => { G.cruza(g, k); G.cara(g, 'bravo', k); g.p.cabP = misturar(g.p.cabP, 0.3, k); };
-const estala = (e: Ensaio, g: G.Gesto, i: number, tipo: 'nota' | 'gota' | 'estrela' | 'vapor' | 'poeira', dy = 0.5): void => { const [x, y, z] = e.cabeca(g, i); e.sopro(tipo, x, y + dy, z); };
+export const hunf = (g: G.Gesto, k: number): void => { G.cruza(g, k); G.cara(g, 'bravo', k); g.p.cabP = misturar(g.p.cabP, 0.3, k); };
+export const estala = (e: Ensaio, g: G.Gesto, i: number, tipo: 'nota' | 'gota' | 'estrela' | 'vapor' | 'poeira', dy = 0.5): void => { const [x, y, z] = e.cabeca(g, i); e.sopro(tipo, x, y + dy, z); };
 
 export type Pirraca = CenaDeCasa;
 /** As pirraças, por quem apronta e contra quem. */

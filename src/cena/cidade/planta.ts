@@ -75,7 +75,7 @@ export function caminho(de: Ponto, para: Ponto): Ponto[] {
 // ---------- câmera ----------
 /** A caixa inteira e a grama da frente, onde a sucata cai. */
 export const vista = (): Enquadro => ({
-  x: 0, y: 0.1, z: 0.9, meiaLargura: 2.78, meiaAltura: 3.4, elevacao: 0.86, folga: 0.9, passeia: { x: 1.7, z: 3 },
+  x: 0, y: 0.1, z: 0.9, meiaLargura: 2.78, meiaAltura: 3.4, elevacao: 0.86, folga: 0.9, desliza: true, passeia: { x: 1.7, z: 3 },
   cabe: { fundo: { y: 1.1, z: CAIXA.z0 }, beira: { y: 0, z: 5.7 } },
 });
 /** De perto, para falar de um lote só. */
