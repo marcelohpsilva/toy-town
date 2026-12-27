@@ -20,12 +20,12 @@ function aqui(jogo: Jogo): Aqui | null { const c = jogo.partida.cidade, o = jogo
 
 /** Voltar, quem mora aqui e o humor dele: a barra tem uma marca em cada mudança de cena, e a seta diz para onde vai. */
 export function TopoDaCasa({ jogo }: { jogo: Jogo }) {
-  const a = aqui(jogo);
-  if (!a) return <span />;
+  const a = aqui(jogo), voltar = <button className="tecla redonda" aria-label="Voltar para a rua" onClick={() => { jogo.motor.tocar('clique'); jogo.sairDaCasa(); }}><Figura nome="voltar" tam={26} /></button>;
+  if (!a) return <>{voltar}{jogo.casaEmCena.quartel && <div className="etiqueta humor"><CaraDe tipo="soldado" /><span><b>{jogo.casaEmCena.morador?.nome ?? 'Quartel'}<small>de sentinela</small></b><small>Quartel por dentro. A guerra é na parede.</small></span></div>}</>;
   const { c, x, m } = a, vai = alvo(c, x, m), para = rumo(m.humor, vai), k = CLIMA[clima(m)], falta = para > 0 ? demora(m.humor, vai) : 0;
   return (
     <>
-      <button className="tecla redonda" aria-label="Voltar para a rua" onClick={() => { jogo.motor.tocar('clique'); jogo.sairDaCasa(); }}><Figura nome="voltar" tam={26} /></button>
+      {voltar}
       <div className={`etiqueta humor ${clima(m)}`}>
         <CaraDe tipo={m.tipo} />
         <span><b>{m.nome}<small>{falta > 0 ? `${Math.round(vai)} em ${duracao(falta)}` : `${Math.round(m.humor)}, ${k.nome}`}</small></b>
@@ -91,7 +91,7 @@ function DoComodo({ jogo, a: { c, x, m }, k }: { jogo: Jogo; a: Aqui; k: ComodoI
 
 export function BaseDaCasa({ jogo }: { jogo: Jogo }) {
   const a = aqui(jogo), [olhado, setOlhado] = useState<IndicadorId | null>(null), [mexeu, setMexeu] = useState(false), foco = jogo.casaEmCena.foco;
-  if (!a) return null;
+  if (!a) { const o = jogo.casaEmCena.onde; return jogo.casaEmCena.quartel && o ? <button className="tecla sobe principal arrumar" onClick={() => jogo.abrirNaRua({ tipo: 'predio', onde: o })}><Figura nome="escudo" tam={30} /><span><b>Escudo e treino</b><small>Recarregar, treinar e chamar mais soldados</small></span></button> : null; }
   const { c, x, m } = a, i = indicadores(c, x, m), real = causa(i), doi = i[real].pontos < 0, qual = olhado ?? (doi && !foco && !m.greve && !m.pazes ? real : null), pedido = m.desejo && 'utensilio' in m.desejo.quer, clique = () => jogo.motor.tocar('clique'), o = { area: x.area, lote: x.lote }, caiu = x.predio.caido === undefined ? null : x.predio.utensilios[x.predio.caido], preso = naoSai(c, m.id), abrir = (f: Parameters<Jogo['abrirFicha']>[0]) => () => jogo.abrirFicha(f);
   return (
     <>

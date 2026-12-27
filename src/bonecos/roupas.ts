@@ -4,7 +4,8 @@ import { TAU, aproximar } from '../nucleo/matematica';
 import { Cola, encaixe, malha } from '../nucleo/pecas';
 import { desbotar, mesmoTom, pintavel, type Pintavel } from '../nucleo/tinta';
 import type { Boneco } from '../regras/cidade';
-import type { Enfeite, Estrago, Tipo } from '../regras/conteudo';
+import { classeInicial } from '../regras/classes';
+import type { Classe, Enfeite, Estrago, Tipo } from '../regras/conteudo';
 import { CORES as PALHACO } from './palhaco/partes';
 import type { Figura } from './novos/figura';
 import { CORES_NOVOS, type TipoNovo } from './novos/partes';
@@ -97,6 +98,17 @@ function fazerEnfeites(t: Tipo, leve: boolean): Record<Exclude<Enfeite, 'nenhum'
   r.curativo.rotation.set(0, -tz * 2.2, tg * 0.6); r.flor.rotation.set(-0.35, -0.5, 0.35);
   return r;
 }
+/** O que ele passa a usar quando sobe de classe: gravata no robô, travesseiro de seda no urso, talão de ingressos no palhaço, e laço dourado em quem não tem mania própria. */
+function fazerDistintivo(t: Tipo, leve: boolean): THREE.Mesh {
+  const n = leve ? 0.4 : 1, q = (x: number) => Math.max(5, Math.round(x * n)), c = new Cola(), [gx, gy] = MEDIDAS[t].gravata, caixa = (l: number, a: number, f: number) => new THREE.BoxGeometry(l, a, f), O = '#ffc21f';
+  if (t === 'robo') {
+    const lamina = new THREE.Shape(); lamina.moveTo(-0.05, 0); lamina.lineTo(0.05, 0); lamina.lineTo(0.1, -0.36); lamina.lineTo(0, -0.46); lamina.lineTo(-0.1, -0.36);
+    c.por(new THREE.ExtrudeGeometry(lamina, { depth: 0.025, bevelEnabled: false }), '#d7263d', encaixe(0, -0.03, 0, 0, Math.PI / 2)).por(new THREE.SphereGeometry(0.06, q(10), q(8)), '#b3122a', encaixe(0.02, 0, 0, 0, 0, 0, 0.7, 0.9, 1)); for (const y of [-0.14, -0.25, -0.36]) c.por(caixa(0.006, 0.028, 0.13), O, encaixe(0.029, y, 0, 0.5));
+  } else if (t === 'urso') { c.por(new THREE.TorusGeometry(0.33, 0.095, q(10), q(26), 4.6), '#c9a6ff', encaixe(-0.32, 0.03, 0, Math.PI / 2, 0, 2.3 + Math.PI, 1, 1.1, 1)); for (const s of [-1, 1]) c.por(new THREE.SphereGeometry(0.035, q(8), q(6)), O, encaixe(0.0, 0.02, s * 0.27)); }
+  else if (t === 'palhaco') { for (let i = 0; i < 3; i++) c.por(caixa(0.012, 0.13, 0.26), i % 2 ? '#fff4dd' : '#ffe07a', encaixe(0.08 + 0.02 * i, -0.1 - 0.115 * i, 0, 0, 0, 0.2 - 0.12 * i)).por(caixa(0.014, 0.05, 0.05), '#d7263d', encaixe(0.082 + 0.02 * i, -0.1 - 0.115 * i, 0, Math.PI / 4, 0, 0.2 - 0.12 * i)); }
+  else { c.por(new THREE.SphereGeometry(0.05, q(10), q(8)), '#e0a000', encaixe(0.02, 0, 0)); for (const s of [1, -1]) c.por(new THREE.ConeGeometry(0.115, 0.22, q(12)), O, encaixe(0.01, 0, s * 0.12, s * -Math.PI / 2, 0, 0, 0.5, 1, 1)).por(caixa(0.02, 0.2, 0.07), O, encaixe(0.015, -0.12, s * 0.06, s * 0.35)); }
+  const m = malha(c.geometria(), tintaDeEnfeite!, gx, gy); m.userData.enfeite = true; m.visible = false; m.receiveShadow = false; return m;
+}
 // ---------- estragos vistos de longe ----------
 /** Galos de quem chega amassado: onde nascem, para onde apontam e o tamanho. O martelinho encontra os mesmos. */
 export interface Galo { em: 'cabeca' | 'corpo'; p: [number, number, number]; n: [number, number, number]; r: number }
@@ -138,7 +150,7 @@ const corDe = (t: Tipo, b: Pick<Boneco, 'cores'>, pedaco: string): string => b.c
 export class Roupa {
   private demaos: Record<string, { de: THREE.Vector4; para: THREE.Vector4; agora: THREE.Vector4; u: number }> = {};
   private lamas: { value: number }[] = [];
-  private enfeites: ReturnType<typeof fazerEnfeites>;
+  private enfeites: ReturnType<typeof fazerEnfeites>; private distintivo: THREE.Mesh;
   private marcas: Partial<Record<Estrago, THREE.Mesh[]>>;
   private lamaAgora = 0;
   /** `juntos`: o corpo é desenhado em lote, e a tinta vai num atributo de cada peça. */
@@ -157,15 +169,17 @@ export class Roupa {
       if (!c) { copias.set(k, (c = pintavel(m.material, r?.base ?? null))); if (r) c.userData.tinta.value = this.demaos[r.pedaco].agora; this.lamas.push(c.userData.lama); }
       m.material = c; m.userData.pedaco = r?.pedaco;
     });
-    this.enfeites = fazerEnfeites(tipo, juntos);
+    this.enfeites = fazerEnfeites(tipo, juntos); this.distintivo = fazerDistintivo(tipo, juntos);
     const { gravata, ...cara } = this.enfeites;
-    cabecaDe(corpo).add(...Object.values(cara)); peitoDe(corpo).add(gravata);
-    if (juntos) for (const m of Object.values(this.enfeites)) { m.userData.tinta = null; m.userData.lama = lama; m.userData.base = null; }
+    cabecaDe(corpo).add(...Object.values(cara)); peitoDe(corpo).add(gravata, this.distintivo);
+    if (juntos) for (const m of [...Object.values(this.enfeites), this.distintivo]) { m.userData.tinta = null; m.userData.lama = lama; m.userData.base = null; }
   }
   /** `sem` são os pedaços que perderam a cor. */
-  vestir(b: Pick<Boneco, 'cores' | 'enfeite'>, sem: readonly string[] | 'tudo' = []): void {
+  vestir(b: Pick<Boneco, 'cores' | 'enfeite'> & { classe?: Classe }, sem: readonly string[] | 'tudo' = []): void {
     for (const p in this.demaos) this.tingir(p, sem === 'tudo' || sem.includes(p) ? null : (b.cores[p] ?? ''), true, corDe(this.tipo, b, p));
     for (const e in this.enfeites) this.enfeites[e as keyof typeof this.enfeites].visible = e === b.enfeite;
+    // subiu de classe: o distintivo toma o lugar da gravata comum
+    if ((this.distintivo.visible = b.classe !== undefined && b.classe > classeInicial(this.tipo))) this.enfeites.gravata.visible = false;
   }
   /** Pinta um pedaço. Texto vazio devolve a cor de fábrica; null desbota. Sem `ja`, a tinta escorre em meio segundo. */
   tingir(pedaco: string, cor: string | null, ja = false, antes = ORIGINAL[this.tipo][pedaco]): void {

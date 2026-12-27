@@ -43,7 +43,7 @@ export function DaPrefeitura({ jogo, c }: Props) {
           <h3>Para chegar ao nível {s.nivel}</h3>
           <ul className="checagem">
             <li className={s.podePagar ? 'ok' : ''}>{certo(s.podePagar)}<span><b>{quantia(s.preco.quanto, s.preco.moeda)}</b><small>{s.podePagar ? 'Já está no cofre.' : faltaPagar(c, s.preco)?.texto}</small></span></li>
-            <li className={s.tem >= s.precisa ? 'ok' : ''}>{certo(s.tem >= s.precisa)}<span><b>{s.precisa} de {s.total} construções no nível {s.teto}</b><small>{s.tem >= s.precisa ? 'Tudo no lugar.' : `Hoje são ${s.tem}. Barraco, mineradora e torre param no 3, e já contam nele.`}</small></span></li>
+            <li className={s.tem >= s.precisa ? 'ok' : ''}>{certo(s.tem >= s.precisa)}<span><b>{s.precisa} de {s.total} construções no nível {s.teto}</b><small>{s.tem >= s.precisa ? 'Tudo no lugar.' : `Hoje: ${s.tem}. Barraco, mineradora e torre param no 3, e já contam nele.`}</small></span></li>
           </ul>
           {s.tem < s.precisa && atraso.length > 0 && <div className="fichas">{atraso.slice(0, s.precisa - s.tem + 1).map((x) => <button key={`${x.area}${x.lote}`} className="tecla pequena" onClick={() => jogo.levar({ a: 'predio', onde: { area: x.area, lote: x.lote } })}><Figura nome={x.predio.tipo === 'casa' ? x.predio.modelo : x.predio.tipo} tam={24} />{x.predio.tipo === 'casa' ? CASAS[x.predio.modelo].nome : PREDIOS[x.predio.tipo].nome}, nível {x.predio.nivel}</button>)}</div>}
           <h3>O nível {s.nivel} abre</h3>

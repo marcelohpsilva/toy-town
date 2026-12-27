@@ -2,12 +2,13 @@
 // Medidas em palmos. A janela é um furo de verdade: o quintal aparece por ela.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { caminhoEstrela, rabisco, tela } from '../../nucleo/desenho';
+import { caminhoEstrela, tela } from '../../nucleo/desenho';
 import { TAU, sorteio } from '../../nucleo/matematica';
-import { ACO, Cola, PAPEL, encaixe as e, malha, type Acabamento } from '../../nucleo/pecas';
+import { Cola, PAPEL, encaixe as e, malha, type Acabamento } from '../../nucleo/pecas';
 import type { Tipo } from '../../regras/conteudo';
 import { materialDeCena } from '../teatro/coisas';
 import { JANELA } from './moveis';
+import { pertences } from './pertences';
 
 export const SALA = { tras: 2.75, frente: 3.05, fundo: -2.6, boca: 1.5, alto: 4.15 } as const;
 type Desenha = (x: CanvasRenderingContext2D, R: () => number) => void;
@@ -17,16 +18,18 @@ const bola = (x: CanvasRenderingContext2D, u: number, v: number, r: number, cor:
 /** Cada parede conta quem mora ali antes de ele aparecer. */
 const ESTILOS: Record<Tipo, Estilo> = {
   // planta de invento, com quadriculado e contas que ninguém pediu
-  robo: { parede: '#2d5fa8', chao: '#8f9aa6', tapete: ['#ffd23c', '#20242f'], moldura: '#8c9aa8', telha: '#d7263d', estampa: (x, R) => {
-    x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 2; for (let i = 0; i < L; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, L); x.moveTo(0, i); x.lineTo(L, i); x.stroke(); }
-    x.strokeStyle = 'rgba(255,255,255,.72)'; x.lineWidth = 4; for (const [u, v, r] of [[64, 70, 30], [186, 176, 40]]) { x.beginPath(); for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU, q = r * (Math.floor(i / 2) % 2 ? 1 : 0.78); x.lineTo(u + q * Math.cos(a), v + q * Math.sin(a)); } x.closePath(); x.stroke(); x.beginPath(); x.arc(u, v, r * 0.34, 0, TAU); x.stroke(); }
-    for (let i = 0; i < 5; i++) rabisco(x, R, 20, 206 + i * 9, 60 + R() * 50, 206 + i * 9, 3, 5);
+  robo: { parede: '#17573f', chao: '#8f9aa6', tapete: ['#ffd23c', '#20242f'], moldura: '#8c9aa8', telha: '#d7263d', estampa: (x) => {
+    x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#4fc48a'; x.lineWidth = 5;
+    for (const l of [[[0, 40], [70, 40], [96, 66], [96, 120]], [[L, 40], [170, 40], [150, 60], [150, 100]], [[30, L], [30, 190], [60, 160]], [[30, 0], [30, 16]], [[210, 0], [210, 30]], [[210, L], [210, 220], [180, 190]]]) { x.beginPath(); l.forEach(([u, v], i) => (i ? x.lineTo(u, v) : x.moveTo(u, v))); x.stroke(); }
+    for (const [u, v] of [[96, 124], [150, 104], [64, 156], [210, 34], [176, 186]]) { bola(x, u, v, 9, '#ffd23c'); bola(x, u, v, 4, '#17573f'); }
+    // tabela de horário: tudo marcado, até o que não existe
+    x.fillStyle = '#fffdf4'; x.fillRect(88, 136, 76, 84); x.fillStyle = '#d7263d'; x.fillRect(88, 136, 76, 14); x.fillStyle = '#1b2747'; for (let j = 0; j < 5; j++) { x.fillRect(95, 157 + j * 12, 14, 5); x.fillRect(114, 157 + j * 12, 28 + ((j * 7) % 12), 5); } x.fillStyle = '#2f9e41'; for (let j = 0; j < 5; j++) x.fillRect(153, 156 + j * 12, 7, 7);
   } },
   // noite de pijama: lua, estrelas e listras fofas
   urso: { parede: '#33407c', chao: '#b98a55', tapete: ['#ffb3c7', '#fff4dd'], moldura: '#8a5a3a', telha: '#5b3f8c', estampa: (x, R) => {
-    x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < L; i += 64) x.fillRect(i, 0, 32, L);
-    for (let i = 0; i < 9; i++) { x.fillStyle = i % 3 ? '#ffe9a8' : '#ffffff'; caminhoEstrela(x, 24 + R() * 208, 24 + R() * 208, 6 + R() * 9); x.fill(); }
-    x.fillStyle = '#ffe07a'; x.beginPath(); x.arc(128, 122, 30, 0.6, 4.4); x.quadraticCurveTo(112, 128, 152, 140); x.fill();
+    for (const [u, v, k] of [[60, 60, 1], [196, 178, 1.15]]) for (const [a, b, r] of [[-26, 5, 15], [-8, -6, 21], [15, -2, 18], [32, 6, 12]]) bola(x, u + a * k, v + b * k, r * k, '#7d8bd0');
+    for (const [u, v] of [[190, 62], [62, 190]]) { bola(x, u, v, 25, '#ffe07a'); bola(x, u + 11, v - 6, 21, '#33407c'); }
+    for (let i = 0; i < 6; i++) { x.fillStyle = '#fff4dd'; caminhoEstrela(x, 20 + R() * 216, 20 + R() * 216, 4 + R() * 5); x.fill(); }
   } },
   // lona de circo
   palhaco: { parede: '#ffd23c', chao: '#d3a05c', tapete: ['#2f7de1', '#ff5fa8'], moldura: '#d7263d', telha: '#ffc629', estampa: (x) => {
@@ -34,10 +37,11 @@ const ESTILOS: Record<Tipo, Estilo> = {
     for (const [u, v, cor] of [[48, 60, '#ffffff'], [176, 124, '#2f7de1'], [112, 200, '#ffffff'], [240, 220, '#2f7de1']] as const) bola(x, u, v, 9, cor);
   } },
   // mapa de operações
-  soldado: { parede: '#6f8f4a', chao: '#8a7350', tapete: ['#d7263d', '#fff4dd'], moldura: '#4c6a34', telha: '#5c7a3c', estampa: (x, R) => {
-    for (let i = 0; i < 16; i++) bola(x, R() * L, R() * L, 14 + R() * 26, i % 2 ? 'rgba(62,92,44,.55)' : 'rgba(176,186,112,.45)');
-    x.setLineDash([12, 9]); x.strokeStyle = '#fff4dd'; x.lineWidth = 5; x.beginPath(); x.moveTo(30, 220); x.bezierCurveTo(60, 120, 170, 210, 196, 74); x.stroke(); x.setLineDash([]);
+  soldado: { parede: '#cfc08a', chao: '#8a7350', tapete: ['#d7263d', '#fff4dd'], moldura: '#4c6a34', telha: '#5c7a3c', estampa: (x, R) => {
+    for (let i = 0; i < 9; i++) bola(x, R() * L, R() * L, 14 + R() * 26, i % 3 ? 'rgba(92,132,70,.5)' : 'rgba(90,160,200,.5)');
+    x.setLineDash([12, 9]); x.strokeStyle = '#7a3d2c'; x.lineWidth = 5; x.beginPath(); x.moveTo(30, 220); x.bezierCurveTo(60, 120, 170, 210, 196, 74); x.stroke(); x.setLineDash([]);
     x.strokeStyle = '#d7263d'; x.lineWidth = 8; x.beginPath(); x.moveTo(182, 50); x.lineTo(212, 80); x.moveTo(212, 50); x.lineTo(182, 80); x.stroke();
+    for (const [u, v, cor] of [[40, 40, '#d7263d'], [120, 84, '#2f7de1'], [230, 160, '#ffc629'], [96, 176, '#d7263d'], [160, 226, '#2f7de1']] as const) { x.strokeStyle = '#59636d'; x.lineWidth = 3; x.beginPath(); x.moveTo(u, v); x.lineTo(u - 7, v + 17); x.stroke(); bola(x, u, v, 8, cor); bola(x, u - 2, v - 3, 2.5, '#ffffff'); }
   } },
   // parede de blocos, nenhuma fileira da mesma cor
   mecanico: { parede: '#f08a24', chao: '#9aa4ad', tapete: ['#2f7de1', '#ffc629'], moldura: '#2f7de1', telha: '#43b649', estampa: (x) => {
@@ -47,19 +51,24 @@ const ESTILOS: Record<Tipo, Estilo> = {
   // camarim
   boneca: { parede: '#ff9ac2', chao: '#e7c9a0', tapete: ['#ffffff', '#ff5fa8'], moldura: '#ffc21f', telha: '#ff5fa8', estampa: (x) => {
     x.fillStyle = 'rgba(255,255,255,.3)'; for (let i = 0; i < L; i += 32) x.fillRect(i, 0, 8, L);
-    for (const [u, v] of [[64, 64], [192, 192]]) { x.fillStyle = '#e8387f'; x.beginPath(); x.moveTo(u, v + 24); x.bezierCurveTo(u - 40, v - 6, u - 20, v - 34, u, v - 12); x.bezierCurveTo(u + 20, v - 34, u + 40, v - 6, u, v + 24); x.fill(); }
-    x.fillStyle = '#ffffff'; caminhoEstrela(x, 192, 64, 15); x.fill(); caminhoEstrela(x, 64, 192, 15); x.fill();
+    // espelhinhos de mão, todos virados para ela
+    for (const [u, v] of [[64, 60], [192, 188]]) { x.fillStyle = '#ffc21f'; x.fillRect(u - 5, v + 22, 10, 34); x.beginPath(); x.ellipse(u, v, 24, 29, 0, 0, TAU); x.fill(); x.fillStyle = '#d8f2ff'; x.beginPath(); x.ellipse(u, v, 18, 23, 0, 0, TAU); x.fill(); x.strokeStyle = '#ffffff'; x.lineWidth = 4; x.beginPath(); x.moveTo(u - 8, v + 6); x.lineTo(u + 6, v - 12); x.stroke(); }
+    x.fillStyle = '#ffffff'; for (const [u, v, r] of [[192, 64, 20], [64, 192, 20], [128, 128, 10], [16, 124, 8], [232, 16, 8]]) { caminhoEstrela(x, u, v, r); x.fill(); }
   } },
   // pista pela parede toda
   carrinho: { parede: '#58b8ea', chao: '#5a626c', tapete: ['#20242f', '#ffffff'], moldura: '#e3202c', telha: '#e3202c', estampa: (x) => {
-    x.fillStyle = '#4b535d'; x.fillRect(0, 96, L, 66); x.fillStyle = '#ffffff'; for (let i = 0; i < L; i += 64) x.fillRect(i + 8, 125, 34, 8);
-    for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#20242f'; x.fillRect(i * 16, 88, 16, 8); x.fillStyle = i % 2 ? '#20242f' : '#ffffff'; x.fillRect(i * 16, 162, 16, 8); }
-    bola(x, 60, 40, 14, '#ffffff'); bola(x, 80, 34, 18, '#ffffff'); bola(x, 100, 42, 13, '#ffffff');
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 2 ? '#ffffff' : '#20242f'; x.fillRect(i * 32, j * 32, 32, 32); }
+    x.fillStyle = '#e3202c'; x.fillRect(0, 128, L, 10); x.fillRect(0, L - 10, L, 10); x.fillStyle = '#4b535d'; x.fillRect(0, 158, L, 66); x.fillStyle = '#ffffff'; for (let i = 0; i < L; i += 64) x.fillRect(i + 8, 187, 34, 8);
   } },
   // estúdio: fundo escuro, fachos de luz
-  articulado: { parede: '#4a3a6b', chao: '#c98a4a', tapete: ['#ff7a24', '#ffd23c'], moldura: '#20242f', telha: '#20242f', estampa: (x) => {
-    for (const [u, cor] of [[40, 'rgba(255,220,120,.3)'], [140, 'rgba(255,150,200,.26)'], [220, 'rgba(130,220,255,.26)']] as const) { x.fillStyle = cor; x.beginPath(); x.moveTo(u, 0); x.lineTo(u + 46, L); x.lineTo(u - 46, L); x.fill(); }
-    x.fillStyle = '#ffd23c'; for (const [u, v] of [[30, 60], [120, 180], [210, 90]]) { caminhoEstrela(x, u, v, 11); x.fill(); }
+  articulado: { parede: '#4a3a6b', chao: '#c98a4a', tapete: ['#ff7a24', '#ffd23c'], moldura: '#20242f', telha: '#20242f', estampa: (x, R) => {
+    // quarenta fotos dele, nenhuma pose repetida, segundo ele
+    const C = ['#ffd23c', '#ff8fd0', '#8fd8ff', '#ff9d5c', '#a6e39a']; x.lineCap = 'round';
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) {
+      const u = i * 51.2 + 25.6, v = j * 64 + 32, b = (k: number) => (R() - 0.5) * k; x.fillStyle = '#ffffff'; x.fillRect(u - 21, v - 27, 42, 54); x.fillStyle = C[(i + j * 2) % 5]; x.fillRect(u - 17, v - 23, 34, 40);
+      x.strokeStyle = '#1b2747'; x.lineWidth = 5; for (const [x0, y0, x1, y1] of [[0, -7, 0, 4], [0, -5, -11, -5 + b(18)], [0, -5, 11, -5 + b(18)], [0, 4, -8 + b(5), 13], [0, 4, 8 + b(5), 13]]) { x.beginPath(); x.moveTo(u + x0, v + y0); x.lineTo(u + x1, v + y1); x.stroke(); }
+      x.fillStyle = '#1b2747'; x.beginPath(); x.arc(u + b(3), v - 14, 5, 0, TAU); x.fill();
+    }
   } },
   // manchas de massa, com marcas de dedo
   massinha: { parede: '#fff1c9', chao: '#d9b98a', tapete: ['#43b649', '#ff8fd0'], moldura: '#8a4be0', telha: '#43b649', estampa: (x, R) => {
@@ -67,9 +76,12 @@ const ESTILOS: Record<Tipo, Estilo> = {
     for (let i = 0; i < 11; i++) { const u = R() * L, v = R() * L, r = 12 + R() * 16; bola(x, u, v, r, C[i % 5]); bola(x, u + r * 0.8, v + r * 0.5, r * 0.6, C[i % 5]); bola(x, u - r * 0.2, v - r * 0.2, r * 0.3, 'rgba(255,255,255,.35)'); }
   } },
   // ninho: folhas, ovos e uma pegada
-  dinossauro: { parede: '#3f9a5a', chao: '#a97c4a', tapete: ['#ff7a24', '#fff4dd'], moldura: '#7a4a22', telha: '#2f7a3a', estampa: (x, R) => {
-    x.lineCap = 'round'; for (let i = 0; i < 9; i++) { const u = R() * L, v = R() * L, a = R() * TAU; x.strokeStyle = i % 2 ? '#2f7a3a' : '#63be74'; x.lineWidth = 13; x.beginPath(); x.moveTo(u, v); x.lineTo(u + 34 * Math.cos(a), v + 34 * Math.sin(a)); x.stroke(); }
-    for (const [u, v] of [[70, 80], [190, 190]]) { x.fillStyle = '#fff4dd'; x.beginPath(); x.ellipse(u, v, 17, 22, 0.2, 0, TAU); x.fill(); bola(x, u - 5, v - 4, 4, '#8fd6a0'); bola(x, u + 6, v + 6, 5, '#8fd6a0'); }
+  dinossauro: { parede: '#bfe6c4', chao: '#a97c4a', tapete: ['#ff7a24', '#fff4dd'], moldura: '#7a4a22', telha: '#2f7a3a', estampa: (x) => {
+    // o vulcão, no fundo, e as folhas maiores que ele
+    x.fillStyle = '#8a5a3a'; x.beginPath(); x.moveTo(58, 176); x.lineTo(108, 74); x.lineTo(148, 74); x.lineTo(198, 176); x.fill(); x.fillStyle = '#ff5a24'; x.beginPath(); x.moveTo(108, 74); x.lineTo(148, 74); x.lineTo(142, 104); x.lineTo(132, 90); x.lineTo(124, 122); x.lineTo(116, 92); x.fill(); for (const [u, v, r] of [[128, 50, 13], [146, 34, 10], [112, 30, 9]]) bola(x, u, v, r, '#e8f2ea');
+    const folha = (u: number, v: number, a: number, k: number, cor: string) => { x.save(); x.translate(u, v); x.rotate(a); x.fillStyle = cor; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(k * 0.5, -k * 0.2, k * 0.42, -k * 0.9, 0, -k * 1.2); x.bezierCurveTo(-k * 0.42, -k * 0.9, -k * 0.5, -k * 0.2, 0, 0); x.fill(); x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -4); x.lineTo(0, -k * 1.05); x.stroke(); x.restore(); };
+    for (const du of [0, L]) { folha(du, 250, 0.7, 84, '#2f7a3a'); folha(du, 250, -0.7, 84, '#43a35a'); folha(du, 252, 0, 96, '#58b86e'); }
+    folha(128, 254, 1.05, 74, '#43a35a'); folha(128, 254, -1.05, 74, '#2f7a3a');
   } },
 };
 
@@ -87,7 +99,7 @@ export function sala(t: Tipo, env: THREE.Texture | null): THREE.Group {
   // parede do fundo, com o furo da janela
   const f = new THREE.Shape([[-tras, 0], [tras, 0], [tras, alto], [-tras, alto]].map(([a, b]) => new THREE.Vector2(a, b))), { x: jx, y: jy, l: jl, a: ja2 } = JANELA;
   f.holes.push(new THREE.Path([[jx - jl / 2, jy - ja2 / 2], [jx - jl / 2, jy + ja2 / 2], [jx + jl / 2, jy + ja2 / 2], [jx + jl / 2, jy - ja2 / 2]].map(([a, b]) => new THREE.Vector2(a, b))));
-  const papel = papelDeParede(t, s), tFundo = liso(new THREE.ShapeGeometry(f), papel); tFundo.position.z = fundo; tFundo.userData.parte = 'parede';
+  const papel = papelDeParede(t, s), tFundo = liso(new THREE.ShapeGeometry(f), papel); tFundo.position.z = fundo; tFundo.userData.parte = 'parede'; tFundo.name = 'fundo';
   // paredes dos lados, abertas para a frente
   for (const l of [-1, 1]) {
     const d = boca - fundo, w = Math.hypot(d, frente - tras), geo = new THREE.PlaneGeometry(w, alto), uv = geo.getAttribute('uv') as THREE.BufferAttribute;
@@ -114,34 +126,8 @@ export function sala(t: Tipo, env: THREE.Texture | null): THREE.Group {
   k.por(caixa(tras * 2, 0.16, 0.05), '#ffd86b', [0, 0.08, fundo + 0.03], T); for (let i = 0; i < 27; i++) k.por(caixa(0.014, i % 5 ? 0.05 : 0.1, 0.01, 0.003), '#4a3a14', [-tras + 0.12 + i * 0.205, 0.13, fundo + 0.062], T);
   for (const [x, y, r] of [[1.9, 3.7, 0.7], [-2.5, 3.75, -0.7], [2.5, 0.7, -0.6]]) k.por(caixa(0.5, 0.16, 0.008, 0.003), '#f4ecd2', e(x, y, fundo + 0.012, 0, 0, r), [0, 0.35]);
   const m = malha(k.geometria(), materialDeCena(env)); m.castShadow = false; m.userData.parte = 'parede'; g.add(m);
-  // as coisas dele na parede do fundo, à direita da janela
-  const x = malha(PERTENCES[t]().geometria(), materialDeCena(env)); x.position.set(0.55, 2.72, fundo + 0.06); x.userData.parte = 'parede'; g.add(x);
+  // as coisas dele: o que muda de uma casa para a outra, além do papel de parede
+  g.add(pertences(t, env));
   PRONTAS.set(t, g);
   return g;
 }
-
-const cil = (r: number, a: number, n = 18) => new THREE.CylinderGeometry(r, r, a, n), esf = (r: number, n = 12) => new THREE.SphereGeometry(r, n, 9), aro = (r: number, q: number, arco = TAU) => new THREE.TorusGeometry(r, q, 7, 20, arco), D = Math.PI / 2;
-const BR: Acabamento = [0, 0.22], quadro = (k: Cola, x: number, y: number, l: number, a: number, cor: string, fundo = '#fffdf4', r = 0) => k.por(caixa(l, a, 0.06, 0.02), cor, e(x, y, 0, 0, 0, r), BR).por(caixa(l - 0.12, a - 0.12, 0.07, 0.01), fundo, e(x, y, 0, 0, 0, r), PAPEL);
-/** O objeto que diz de quem é a casa, mesmo com ele fora. */
-const PERTENCES: Record<Tipo, () => Cola> = {
-  // prateleira com parafusos em ordem de tamanho, e um torto que ele já separou
-  robo: () => { const k = new Cola().por(caixa(1.9, 0.08, 0.34), '#c98a4a', [0, -0.3, 0.14], PAPEL).por(caixa(1.9, 0.08, 0.34), '#c98a4a', [0, 0.42, 0.14], PAPEL); for (let i = 0; i < 7; i++) { const a = 0.16 + i * 0.045, x = -0.8 + i * 0.26; k.por(cil(0.035, a, 8), '#c8d3dc', e(x, -0.26 + a / 2, 0.14, 0, 0, i === 5 ? 0.4 : 0), ACO).por(cil(0.075, 0.05, 6), '#8c9aa8', e(x - (i === 5 ? 0.09 : 0), -0.24 + a, 0.14, 0, 0, i === 5 ? 0.4 : 0), ACO); } for (const [x, cor] of [[-0.6, '#e3202c'], [0, '#ffc629'], [0.6, '#43b649']] as const) k.por(cil(0.17, 0.3), cor, [x, 0.61, 0.14], BR).por(cil(0.175, 0.05), '#c8d3dc', [x, 0.78, 0.14], ACO).por(caixa(0.2, 0.14, 0.01, 0.003), '#fffdf4', [x, 0.6, 0.315], PAPEL); return k; },
-  // lua acesa e três medalhas de soneca
-  urso: () => { const k = new Cola().por(cil(0.46, 0.08, 28), '#ffe07a', e(-0.45, 0.2, 0.05, D), BR).por(cil(0.36, 0.09, 28), '#33407c', e(-0.24, 0.32, 0.055, D), PAPEL); for (let i = 0; i < 3; i++) k.por(caixa(0.1, 0.34, 0.02, 0.005), ['#e3202c', '#2f7de1', '#43b649'][i], [0.36 + i * 0.32, 0.3, 0.02], PAPEL).por(cil(0.13, 0.04, 20), '#ffc21f', e(0.36 + i * 0.32, 0.06, 0.04, D), ACO); return k.por(caixa(1.1, 0.07, 0.05), '#8a5a3a', [0.68, 0.5, 0.02], PAPEL); },
-  // máscaras de teatro e uma buzina
-  palhaco: () => { const k = new Cola(); for (const [x, cor, s] of [[-0.5, '#ffffff', 1], [0.35, '#ff9ac2', -1]] as const) k.por(cil(0.34, 0.07, 26), cor, e(x, 0.2, 0.04, D), BR).por(esf(0.055), '#1b2747', [x - 0.12, 0.29, 0.08], BR).por(esf(0.055), '#1b2747', [x + 0.12, 0.29, 0.08], BR).por(aro(0.15, 0.03, Math.PI), '#d7263d', e(x, s > 0 ? 0.13 : 0, 0.08, 0, 0, s > 0 ? Math.PI : 0), BR).por(esf(0.075), '#e3202c', [x, 0.2, 0.1], BR); return k.por(new THREE.ConeGeometry(0.2, 0.42, 18), '#ffc21f', e(1.05, 0.1, 0.12, 0, 0, D), ACO).por(esf(0.13), '#1b2747', [1.34, 0.1, 0.12], BR); },
-  // bandeira, apito e a lista de chamada com um nome só
-  soldado: () => quadro(new Cola(), 0.5, 0.12, 0.8, 0.95, '#4c6a34').por(caixa(0.07, 0.07, 0.02, 0.005), '#43b649', [0.24, 0.42, 0.04], PAPEL).por(caixa(0.36, 0.05, 0.02, 0.005), '#1b2747', [0.55, 0.42, 0.04], PAPEL).por(caixa(0.5, 0.012, 0.02, 0.003), '#b9b09a', [0.5, 0.2, 0.04], PAPEL).por(caixa(0.5, 0.012, 0.02, 0.003), '#b9b09a', [0.5, 0.02, 0.04], PAPEL).por(caixa(0.5, 0.012, 0.02, 0.003), '#b9b09a', [0.5, -0.16, 0.04], PAPEL).por(cil(0.03, 1.3, 8), '#c98a4a', e(-0.75, 0.1, 0.08, 0, 0, 0.12), PAPEL).por(caixa(0.7, 0.44, 0.03, 0.01), '#d7263d', e(-0.46, 0.56, 0.08, 0, 0, 0.12), PAPEL).por(cil(0.11, 0.035, 5), '#ffc21f', e(-0.46, 0.56, 0.1, D), BR),
-  // painel de chaves, cada uma de uma cor que não combina
-  mecanico: () => { const k = new Cola().por(caixa(1.9, 1.05, 0.05), '#dfae6e', [0, 0.12, 0], PAPEL); for (let i = 0; i < 5; i++) { const x = -0.74 + i * 0.37, a = 0.36 + 0.1 * (i % 3), cor = ['#e3202c', '#43b649', '#ff8fd0', '#2f7de1', '#ffc629'][i]; k.por(caixa(0.09, a, 0.05), cor, [x, 0.16, 0.06], BR).por(aro(0.09, 0.04, 4.6), '#c8d3dc', e(x, 0.2 + a / 2 + 0.06, 0.06, 0, 0, 2.4), ACO); } return k; },
-  // o espelho dela, e um retrato dela, e outro
-  boneca: () => { const k = new Cola().por(cil(0.5, 0.06, 32), '#ffc21f', e(-0.4, 0.15, 0.02, D, 0, 0, 1, 1, 1.25), ACO).por(cil(0.42, 0.07, 32), '#cfeeff', e(-0.4, 0.15, 0.025, D, 0, 0, 1, 1, 1.25), [0.6, 0.12]); for (const [x, y] of [[0.55, 0.42], [0.95, -0.12]]) quadro(k, x, y, 0.5, 0.58, '#e8387f', '#ffe3ef').por(esf(0.11), '#f4bf98', [x, y + 0.04, 0.05], PAPEL).por(esf(0.15), '#8a4b22', e(x, y + 0.09, 0.02, 0, 0, 0, 1, 1, 0.5), PAPEL); return k; },
-  // três troféus de segundo lugar, muito bem escondidos atrás do primeiro
-  carrinho: () => { const k = new Cola().por(caixa(1.8, 0.08, 0.36), '#20242f', [0, -0.2, 0.14], PAPEL); for (const [x, s, cor] of [[0, 1.35, '#ffc21f'], [-0.62, 0.8, '#c8d3dc'], [0.62, 0.8, '#c8d3dc']] as const) k.por(caixa(0.26 * s, 0.1 * s, 0.2 * s), '#7a4a22', [x, -0.11, 0.14], PAPEL).por(cil(0.04 * s, 0.16 * s, 10), cor, [x, 0.02 * s, 0.14], ACO).por(new THREE.CylinderGeometry(0.17 * s, 0.08 * s, 0.24 * s, 16), cor, [x, 0.2 * s, 0.14], ACO).por(aro(0.09 * s, 0.022 * s), cor, [x - 0.18 * s, 0.22 * s, 0.14], ACO).por(aro(0.09 * s, 0.022 * s), cor, [x + 0.18 * s, 0.22 * s, 0.14], ACO); return k; },
-  // cartazes dos filmes dele: em todos, a mesma pose
-  articulado: () => { const k = new Cola(); for (const [x, cor, r] of [[-0.62, '#ff7a24', 0.04], [0.1, '#2f7de1', -0.03], [0.82, '#d7263d', 0.05]] as const) quadro(k, x, 0.15, 0.62, 0.92, '#20242f', cor, r).por(caixa(0.1, 0.34, 0.02, 0.01), '#1b2747', [x, 0.08, 0.05], PAPEL).por(esf(0.08), '#1b2747', [x, 0.34, 0.05], PAPEL).por(caixa(0.36, 0.07, 0.02, 0.01), '#1b2747', e(x + 0.03, 0.22, 0.05, 0, 0, 0.6), PAPEL).por(caixa(0.4, 0.05, 0.02, 0.005), '#fff4dd', [x, -0.2, 0.05], PAPEL); return k; },
-  // marcas das mãos dela, e de quem ela abraçou
-  massinha: () => { const k = new Cola(); for (const [x, y, cor, r] of [[-0.6, 0.2, '#ff7ac0', 0.2], [0.1, 0.42, '#5cc8ff', -0.3], [0.7, 0.1, '#ffc629', 0.1]] as const) { k.por(cil(0.2, 0.06, 18), cor, e(x, y, 0.03, D), [0, 0.6]); for (let i = 0; i < 4; i++) { const a = r + D + (i - 1.5) * 0.42; k.por(esf(0.075), cor, e(x + 0.28 * Math.cos(a), y + 0.28 * Math.sin(a), 0.03, 0, 0, 0, 1, 1, 0.5), [0, 0.6]); } k.por(esf(0.075), cor, e(x + 0.24 * Math.cos(r - 0.3), y + 0.24 * Math.sin(r - 0.3), 0.03, 0, 0, 0, 1, 1, 0.5), [0, 0.6]); } return k; },
-  // osso de borracha, e o desenho de um meteoro com um X em cima
-  dinossauro: () => quadro(new Cola(), 0.6, 0.15, 0.9, 0.8, '#7a4a22', '#bfe6ff').por(esf(0.14), '#8a5a3a', e(0.62, 0.2, 0.05, 0, 0, 0, 1, 1, 0.4), PAPEL).por(new THREE.ConeGeometry(0.12, 0.34, 10), '#ff7a24', e(0.78, 0.36, 0.045, 0, 0, -0.8), PAPEL).por(caixa(0.7, 0.07, 0.02, 0.01), '#d7263d', e(0.6, 0.15, 0.08, 0, 0, 0.7), PAPEL).por(caixa(0.7, 0.07, 0.02, 0.01), '#d7263d', e(0.6, 0.15, 0.08, 0, 0, -0.7), PAPEL).por(cil(0.09, 0.8, 12), '#fff4dd', e(-0.5, 0.15, 0.1, 0, 0, D + 0.25), [0, 0.6]).por(esf(0.14), '#fff4dd', [-0.92, 0.16, 0.1], [0, 0.6]).por(esf(0.14), '#fff4dd', [-0.86, -0.04, 0.1], [0, 0.6]).por(esf(0.14), '#fff4dd', [-0.08, 0.34, 0.1], [0, 0.6]).por(esf(0.14), '#fff4dd', [-0.14, 0.14, 0.1], [0, 0.6]),
-};

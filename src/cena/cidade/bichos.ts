@@ -10,6 +10,7 @@ import type { Travessura } from '../../regras/pets';
 import { NA_CIDADE, VOZES } from '../gente';
 import type { Mundo } from '../mundo';
 import { Bicho, DUETOS, ENCONTROS, ROTINA, novaPoseDoBicho, type PoseDoBicho } from '../teatro/bichos';
+import { coisa } from '../teatro/coisas';
 import { Ensaio, type Bastidor } from '../teatro/ensaio';
 import type { Ator, Elenco } from './moradores';
 import { LOTES, indice, noLote, type Ponto } from './planta';
@@ -34,7 +35,12 @@ export class Bichos {
       const b = this.livres.get(pet.tipo)?.pop() ?? new Bicho(pet.tipo, this.m.reflexo), e = this.ensaios.pop() ?? new Ensaio(this.m.reflexo, this.palco, PALMO); e.letreiro = 1.3; this.grupo.add(b.raiz, e.grupo); b.raiz.visible = true;
       const k: Casa = { dono: m.id, quem: m.tipo, pet: pet.tipo, nome: pet.nome, lote, ativo, b, e, em: new THREE.Vector3(), t: Math.random() * 5, ato: null, pulo: 9 }; this.assentar(k); this.casas.push(k);
     }
+    // o sofá que a formiga levou fica no quintal do vizinho até alguém ir buscar
+    const fora = moradias(c).flatMap((x) => (x.predio.sofa?.area === c.aberta ? [x.predio.sofa] : []));
+    fora.forEach((o, i) => { let f = this.sofas[i]; if (!f) { this.sofas.push((f = coisa('sofazinho', this.m.reflexo))); f.scale.setScalar(PALMO * 1.15); this.grupo.add(f); } const q = noLote(indice(o), 'cria'); f.position.set(q.x + 0.12, LOTES[indice(o)].y, q.z - 0.1); f.rotation.y = 0.6; f.visible = true; });
+    this.sofas.slice(fora.length).forEach((f) => { f.visible = false; });
   }
+  private sofas: THREE.Mesh[] = [];
   private assentar(k: Casa): void { const o = noLote(k.lote, k.ativo ? 'pet' : 'cria'); k.em.set(o.x, LOTES[k.lote].y, o.z + (k.ativo ? 0 : 0.06)); k.ato = null; k.t = 0; this.centrar(k, k.em); k.e.comecar([{ tipo: k.quem, escala: NA_CIDADE[k.quem] }]); }
   private centrar(k: Casa, o: { x: number; y: number; z: number }): void { k.e.grupo.position.set(o.x, o.y, o.z); k.e.grupo.updateMatrixWorld(true); }
   parar(): void { for (const k of this.casas) this.largar(k); this.casas = []; }

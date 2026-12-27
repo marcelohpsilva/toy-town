@@ -142,6 +142,7 @@ function Tropa({ jogo, c }: Props) {
         {c.tropa.map((s) => <li key={s.id}><CaraDe tipo="soldado" /><span><b>{s.nome}</b><small><Figura nome={s.arma} tam={16} /> {ARMAS[s.arma].nome}: {ARMAS[s.arma].faz}</small></span><button className="tecla pequena" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'soldado', id: s.id }); }}>Treinar</button></li>)}
         {vagas > 0 && <li><span className="cara falta-um">?</span><span><b>{vagas === 1 ? 'Uma cama vaga' : `${vagas} camas vagas`}</b><small>Mais soldados deixam a cena maior, não o escudo mais longo.</small></span><button className="tecla pequena principal" onClick={() => jogo.levar({ a: 'oficina', tipo: 'soldado' })}>Fabricar</button></li>}
       </ul>
+      {c.tropa.length > 0 && <button className="tecla sobe" onClick={() => jogo.entrarNaCasa(achar(c, 'quartel')!)}><CaraDe tipo="soldado" /><span><b>Entrar no quartel</b><small>O mapa da guerra, o beliche e o patinho com medalha</small></span></button>}
     </>
   );
 }

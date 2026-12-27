@@ -216,7 +216,7 @@ nav button:active svg{transform:scale(1.12,.86)}
 .casas{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .tecla.casa{flex-direction:column;gap:4px;padding:10px 6px 12px;background:var(--branco)}
 .casa b{font-weight:400;font-size:17px}
-.casa small{font-family:"Nunito Variable",ui-rounded,sans-serif;text-align:center;min-height:2.5em;display:grid;align-items:center}
+.tecla.casa small{font-family:"Nunito Variable",ui-rounded,sans-serif;text-align:center;min-height:2.5em;display:grid;align-items:center}
 .casas.curtas .tecla{flex-direction:row;gap:7px;padding:6px 6px 8px;justify-content:flex-start}
 .curtas span:not(.valor){display:grid;gap:3px;text-align:left}
 .curtas b{font-size:15px;line-height:1.05}
@@ -237,10 +237,10 @@ nav button:active svg{transform:scale(1.12,.86)}
 .custo small{color:#b3122a;font-weight:900;font-size:12.5px;white-space:nowrap}
 .falta span{color:var(--tinta);font-weight:700}
 .elo{margin:-10px 0;padding:10px 0 10px 28px;font-weight:900;text-decoration:underline;text-underline-offset:3px}
-.sobe{min-height:54px;gap:11px;padding:6px 13px 7px 11px;border-radius:17px}
-.sobe>span:nth-child(2){flex:1;text-align:left}
-.sobe b{font-weight:400;font-size:19px}
-.sobe small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;line-height:1.15;margin-top:2px}
+.tecla.sobe{min-height:54px;gap:11px;padding:6px 13px 7px 11px;border-radius:17px}
+.tecla.sobe>span:nth-child(2){flex:1;text-align:left}
+.tecla.sobe b{font-weight:400;font-size:19px}
+.tecla.sobe small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;line-height:1.15;margin-top:2px}
 .sobra{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .campo{display:flex;gap:9px}
 .campo input{flex:1;min-width:0;height:52px;padding:0 14px;border:3px solid var(--tinta);border-radius:15px;background:var(--branco);font-family:var(--titulo);font-size:23px}
@@ -524,9 +524,9 @@ em.para{opacity:.45}
 .rostos.cheio{background:#c9f0c4}
 .falta-um{border-style:dashed!important;border-radius:50%;background:var(--areia);font-family:var(--titulo);font-size:17px;color:#8b7a52}
 /* o que cai do alto */
-.avisos{position:fixed;z-index:7;left:50%;top:calc(116px + var(--cima));transform:translateX(-50%);width:min(94vw,400px);display:grid;justify-items:center;gap:7px;pointer-events:none}
+.avisos{position:fixed;z-index:7;left:50%;top:calc(116px + var(--cima));transform:translateX(-50%);width:min(94vw,400px);display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:7px;pointer-events:none}
 .avisos.em-oficina{top:calc(70px + var(--cima))}
-.avisos .recado,.avisos .balao,.lugar-cidade .balao{position:static;translate:none;transform:none;left:auto;top:auto;margin:0;max-width:100%;width:max-content}
+.avisos .recado,.avisos .balao,.lugar-cidade .balao{position:static;translate:none;transform:none;left:auto;top:auto;margin:0;max-width:100%;width:fit-content}
 .avisos .recado{animation:cairAviso .32s cubic-bezier(.3,1.5,.6,1)}
 .avisos .balao{border:3px solid var(--tinta)}
 @keyframes cairAviso{from{transform:translateY(-26px) scale(.9);opacity:0}}
@@ -543,7 +543,7 @@ em.para{opacity:.45}
 .botao.chama{background:var(--sol);animation:chamar 2.1s infinite}
 .apartar{align-self:center;margin-bottom:8px;animation:chamar 1.5s infinite}
 /* o botão que nunca fica mudo */
-.sobe{width:100%;justify-content:flex-start}
+.tecla.sobe{width:100%;justify-content:flex-start}
 .contas{display:grid;justify-items:end;gap:2px;flex:none}
 .travado{background:#e3dccb;color:#4c4f5e;box-shadow:0 3px 0 var(--tinta)}
 .travado .valor{opacity:.75}
@@ -625,7 +625,7 @@ em.para{opacity:.45}
 .fichas{display:flex;flex-wrap:wrap;gap:8px 7px}
 .fichas .tecla{gap:6px;padding:0 11px 0 7px;font-size:14.5px;background:var(--branco)}
 /* gente */
-.lista-de-casas{display:grid;gap:9px;max-height:38dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:2px 6px 7px}
+.lista-de-casas{display:grid;gap:9px;max-height:31dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:2px 6px 7px}
 .lista-de-casas h3{padding:0;border:0;font-size:16px}
 .opcao-de-casa{min-height:54px}
 .opcao-de-casa.escolhida{background:var(--sol)}

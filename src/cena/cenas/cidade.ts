@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { sorteio } from '../../nucleo/matematica';
 import type { NomeDaFigura } from '../../nucleo/figuras';
 import { Partida, type Acontecimento, type Ficha } from '../../partida';
-import { abriga, achar, cacamba, clima, forca, marteladas, podePagar, precoDeConstruir, precoDoRemendo, predios, quebradosDaCasa, receber, semComeco, sucata, terraDeSucata, type Boneco, type Carta, type Cidade, type Endereco, type Erguido, type Morador, type Predio, type Preco } from '../../regras/cidade';
+import { abriga, achar, cacamba, casaDe, clima, forca, marteladas, podePagar, precoDeConstruir, precoDoRemendo, predios, quebradosDaCasa, receber, semComeco, sucata, terraDeSucata, type Boneco, type Carta, type Cidade, type Endereco, type Erguido, type Morador, type Predio, type Preco } from '../../regras/cidade';
 import { naoMuda, nasceMorador } from '../../regras/casa';
 import { podeMorar } from '../../regras/classes';
 import { carinha } from '../../regras/humor';
@@ -193,8 +193,9 @@ export class CenaCidade extends Cena {
     else if (this.foco && !f) e = perto(this.foco.x, chaoEm(this.foco) + 0.38, this.foco.z, this.foco.largo ? 1.75 : 1.15, this.foco.largo ? 1.25 : 0.85, 0.5);
     else if (f?.tipo === 'construir' && f.onde && aqui(f.onde)) e = vistaDoLote(indice(f.onde));
     else if (f?.tipo === 'oficina' || f?.tipo === 'fabrica') e = perto(OFICINA_EM.x - 0.2, 0.4, OFICINA_EM.z + 0.2, 1.35, 1, 0.6);
-    else if ((f?.tipo === 'predio' || f?.tipo === 'vender') && aqui(f.onde)) e = vistaDoLote(indice(f.onde));
+    else if ((f?.tipo === 'predio' || f?.tipo === 'vender' || f?.tipo === 'morar') && f.onde && aqui(f.onde)) e = vistaDoLote(indice(f.onde));
     else if ((f?.tipo === 'prefeitura' || f?.tipo === 'eleicao') && praca) e = vistaDaPraca();
+    else if (f && 'id' in f && f.tipo !== 'carta' && f.tipo !== 'soldado' && this.cidade) { const x = casaDe(this.cidade, f.id); if (x && aqui(x)) e = vistaDoLote(indice(x)); }
     else if (f?.tipo === 'maquina') e = perto(VAGA.x, 0.4, VAGA.z - 0.1, 1.3, 0.9, 0.5);
     else if (f?.tipo === 'tutorial') e = [vista(), perto(0, 0.2, 3.9, 2.7, 1.9, 0.74), perto(1.35, 0.4, 3.3, 1.5, 1.15, 0.58), perto(0, 0.2, 0.9, 2.7, 2.5, 0.8), vistaDoLote(0), vistaDoLote(0), perto(-0.9, 0.35, 1.7, 1.5, 1.1, 0.55), vista()][f.passo];
     this.m.palco.enquadrar(e, voltar);
@@ -362,7 +363,7 @@ export class CenaCidade extends Cena {
     if (p.chegaram.length) { elenco.sincronizar(c, false, new THREE.Vector3(3.3, 0.1, CALCADA)); m.dizer('tocToc'); }
     if (p.voltaram.length) { elenco.sincronizar(c, true); for (const id of p.voltaram) { const q = c.moradores.find((y) => y.id === id); elenco.voltarDeLonge(id); if (q) m.recado(`${q.nome}: ${sorte(HISTORIAS)}`, 'coracao'); } }
     if (p.filhotes.length || p.grevistas.length) { elenco.sincronizar(c); this.bichos.sincronizar(c); }
-    for (const id of p.subiram) { const x = elenco.ator(id); if (x) { elenco.comemorar(x, 0.2); this.confete(x); } }
+    for (const id of p.subiram) { const x = elenco.ator(id); if (x) { x.roupa.vestir(c.moradores.find((q) => q.id === id) ?? x.quem); elenco.comemorar(x, 0.2); this.confete(x); } }
     for (const f of p.festas) if (f.area === c.aberta) { this.eventos.festa(f); this.aoEvento('festa'); }
     if (p.passeata?.area === c.aberta) this.eventos.passeata(p.passeata.quem);
     for (const q of p.travessuras) if (q.onde.area === c.aberta) this.bichos.aprontar(q, () => { this.pilhas(); this.erguer(); });

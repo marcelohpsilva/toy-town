@@ -385,7 +385,7 @@ export class Jogo {
   /** Cômodo quebrado se conserta com um toque. Inteiro, o toque mostra o que dá para fazer nele. */
   tocarNoComodo(k: ComodoId): void {
     const casa = this.casaEmCena, o = casa.onde, q = casa.predio?.comodos[k];
-    if (!o || !q) return;
+    if (!o || !q || casa.quartel) return;
     if (q.quebrou === null) { this.motor.tocar('clique'); this.olharComodo(casa.foco === k ? null : k); return; }
     casa.olhar(k);
     if (this.partida.consertarComodo(o, k)) this.partida.marcar('comodo'); else this.motor.tocar('semBolinhas');

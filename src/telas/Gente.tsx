@@ -103,7 +103,7 @@ export function Relacoes({ jogo, c, id }: DoMorador) {
         return <li key={q.id}><CaraDe tipo={q.tipo} humor={n === 'amigo' ? 'feliz' : n === 'desafeto' ? 'bravo' : undefined} /><span><b>{q.nome}</b><small className={n}>{NOME_DA_RELACAO[n]}, {v > 0 ? `+${v}` : String(v).replace('-', '−')}</small><i className="regua" aria-hidden="true"><i style={{ left: `${(v + 100) / 2}%` }} /></i></span>
           {hoje ? <small className="ja">já foi hoje</small> : <button className={`tecla pequena${falta ? ' travado' : ' principal'}`} aria-label={`Presente para ${q.nome}, ${preco.quanto} de sucata`} onClick={() => (falta ? jogo.levar(falta.leva) : jogo.presentear(id, q.id))}><Figura nome={falta ? 'cadeado' : 'presente'} tam={22} />{preco.quanto}</button>}</li>;
       })}</ul>
-      {viz.length > 0 && <p className="miudo">Um presente custa {preco.quanto} de sucata, vale +{RELACAO.presente} e pode ser dado uma vez por dia para cada dupla. Acima de {RELACAO.implica} acabam as brigas; de {RELACAO.amigo} em diante, viram amigos.</p>}
+      {viz.length > 0 && <p className="miudo">Um presente custa {preco.quanto} de sucata, vale +{RELACAO.presente} e pode ser dado uma vez por dia para cada dupla. Acima de −{Math.abs(RELACAO.implica)} acabam as brigas; de {RELACAO.amigo} em diante, viram amigos.</p>}
     </>
   );
 }

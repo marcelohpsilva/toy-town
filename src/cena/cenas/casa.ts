@@ -7,6 +7,7 @@ import { TAU, janela, limitar, misturar, sorteio, suave } from '../../nucleo/mat
 import { ACO, Cola, malha } from '../../nucleo/pecas';
 import type { Acontecimento } from '../../partida';
 import { clima, moradias, moradorDe, type Clima, type Endereco, type Morador, type Predio } from '../../regras/cidade';
+import { nasceMorador } from '../../regras/casa';
 import { LISTA_DE_COMODOS, relacao, type ComodoId, type Tipo, type UtensilioId } from '../../regras/conteudo';
 import { CONVERSA_DO_MECANICO, RESMUNGOS } from '../../regras/conteudo/cartas';
 import { tela } from '../../nucleo/desenho';
@@ -89,7 +90,17 @@ export class CenaCasa extends Cena {
   // ---------- de quem é a casa ----------
   preparar(onde: Endereco): void { this.onde = { area: onde.area, lote: onde.lote }; this.foco = null; }
   get predio(): Predio | null { const c = this.m.partida?.cidade, o = this.onde; return (c && o && c.areas[o.area]?.[o.lote]) || null; }
-  get morador(): Morador | null { const c = this.m.partida?.cidade; return (c && moradorDe(c, this.predio)) || null; }
+  /** O quartel também se visita por dentro. Soldado não paga nem fica bravo: aqui ele faz papel de morador, sempre de bom humor, e os outros revezam. */
+  get quartel(): boolean { return this.predio?.tipo === 'quartel'; }
+  private sentinela: Morador | null = null; private turno = 0;
+  get morador(): Morador | null {
+    const c = this.m.partida?.cidade;
+    if (!c || !this.quartel) return (c && moradorDe(c, this.predio)) || null;
+    const s = c.tropa[this.turno % Math.max(1, c.tropa.length)];
+    if (!s) return null;
+    if (this.sentinela?.id !== s.id) this.sentinela = nasceMorador(c, s);
+    return this.sentinela;
+  }
   get vale(): boolean { return !!this.predio && !!this.morador; }
 
   // ---------- entrar e sair ----------
@@ -117,7 +128,7 @@ export class CenaCasa extends Cena {
   /** A câmera mostra a sala inteira ou chega perto do cômodo em que se está mexendo. */
   olhar(k: ComodoId | null): void { if (k === this.foco) return; this.foco = k; this.enquadrar(false); }
   private enquadrar(voltar = true): void {
-    const v = this.foco && LUGAR[this.foco].ve, e: Enquadro = v ? { x: v.x * PALMO, y: v.y * PALMO, z: v.z * PALMO, meiaLargura: v.l * PALMO, meiaAltura: v.a * PALMO, elevacao: this.foco === 'telhado' ? 0.05 : 0.16, folga: 0.3 } : { x: 0, y: 2.05 * PALMO, z: 0, meiaLargura: 2.62 * PALMO, meiaAltura: 2.3 * PALMO, elevacao: 0.1, folga: 0.34 };
+    const v = this.foco && LUGAR[this.foco].ve, e: Enquadro = v ? { x: v.x * PALMO, y: v.y * PALMO, z: v.z * PALMO, meiaLargura: v.l * PALMO, meiaAltura: v.a * PALMO, elevacao: this.foco === 'telhado' ? 0.05 : 0.16, folga: 0.3 } : { x: 0, y: 1.72 * PALMO, z: 0, meiaLargura: 1.95 * PALMO, meiaAltura: 1.78 * PALMO, elevacao: 0.1, folga: 0.34 };
     this.m.palco.enquadrar(e, voltar);
   }
 
@@ -169,13 +180,16 @@ export class CenaCasa extends Cena {
       const mec = this.morador && this.obraDoMecanico(k), blocos = mec ? Math.min(BLOCOS_POR_REMENDO - 1, Math.floor(mec.feito * BLOCOS_POR_REMENDO)) : q.quebrou === null && q.remendo ? BLOCOS_POR_REMENDO : 0, tipo = mec ? mec.tipo : ((q.remendo || 1) as 1 | 2), chave = `${q.nivel}|${blocos}|${tipo}`;
       let x = this.moveis.get(k);
       if (!x) { x = { chave: '', o: new THREE.Group(), blocos: 0 }; const l = LUGAR[k]; x.o.position.set(l.x, l.y, l.z); x.o.rotation.y = l.giro; x.o.userData.comodo = k; this.moveis.set(k, x); this.dentro.add(x.o); }
+      x.o.visible = (k === 'sala' ? !p.sofa : true) && !(this.quartel && (k === 'sala' || k === 'quarto' || k === 'cozinha'));
       if (x.chave === chave) continue;
       x.chave = chave; x.o.clear(); x.blocos = blocos;
       const a = movel(k, q.nivel, env); if (k === 'telhado') a.castShadow = false; x.o.add(a);
       if (blocos) { const b = blocosDoRemendo(k, tipo, blocos, (this.morador?.id ?? 0) + k.length, env); x.o.add(b); if (tipo === 2 && !mec) x.o.add(this.plaquinha(k)); }
     }
+    // com a televisão do último nível, o que ele pendurou no meio da parede sobe um palmo
+    const meio = this.casca?.getObjectByName('meio'); if (meio) { const tv = !this.quartel && p.comodos.sala.nivel === 3; meio.position.y = tv ? 3.12 : 2.72; meio.scale.setScalar(tv ? 0.72 : 1); }
     this.uten.forEach((v, i) => {
-      const u = p.utensilios[i] ?? null;
+      const u = p.utensilios[i] ?? null; if (v.o) { const caiu = p.caido === i; v.o.rotation.z = caiu ? (i ? 1.35 : -1.35) : 0; v.o.position.y = caiu ? 0.24 : 0; }
       if (u === v.u) return;
       if (v.o) this.dentro.remove(v.o);
       v.u = u; v.o = null; v.t = ja ? 9 : 0;
@@ -356,6 +370,8 @@ export class CenaCasa extends Cena {
     const cam = this.m.palco.camera.position, dono = this.elenco[0].b.raiz.position;
     this.elenco.forEach((a, i) => { a.roupa.avancar(dt); mover(a.b, dt, { t: this.palco.t, camera: cam, outro: i ? dono : this.elenco[1]?.b.raiz.position ?? null, pose: (g) => this.pose(g, i) }); });
     this.palco.fecharQuadro();
+    // as manchas da massinha trocam de cor devagar, sem ninguém pedir
+    if (m.tipo === 'massinha') { const f = this.casca?.getObjectByName('fundo') as THREE.Mesh | undefined; if (f) (f.material as THREE.MeshStandardMaterial).color.setHSL((this.tempo * 0.035) % 1, 0.75, 0.8); }
     this.desgracas(dt, this.tempo); this.clima(dt, this.tempo); this.janelaDaSnow(dt);
   }
 }
