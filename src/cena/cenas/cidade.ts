@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { sorteio } from '../../nucleo/matematica';
 import type { NomeDaFigura } from '../../nucleo/figuras';
 import { Partida, type Acontecimento, type Ficha } from '../../partida';
-import { abriga, achar, cacamba, clima, forca, marteladas, podePagar, precoDeConstruir, precoDoRemendo, predios, quebradosDaCasa, receber, semComeco, sucata, terraDeSucata, type Boneco, type Carta, type Cidade, type Endereco, type Erguido, type Predio, type Preco } from '../../regras/cidade';
-import { nasceMorador } from '../../regras/casa';
+import { abriga, achar, cacamba, clima, forca, marteladas, podePagar, precoDeConstruir, precoDoRemendo, predios, quebradosDaCasa, receber, semComeco, sucata, terraDeSucata, type Boneco, type Carta, type Cidade, type Endereco, type Erguido, type Morador, type Predio, type Preco } from '../../regras/cidade';
+import { naoMuda, nasceMorador } from '../../regras/casa';
+import { podeMorar } from '../../regras/classes';
 import { carinha } from '../../regras/humor';
 import { mesmo } from '../../regras/mapa';
 import { escudoResta, protegida } from '../../regras/quartel';
@@ -385,7 +386,7 @@ export class CenaCidade extends Cena {
   }
 
   private confete(a: Ator): void { for (let i = 0; i < 12; i++) this.m.sopros.soltar('folha', P.set(a.x, 0.8, a.z), D.set(Math.cos(i * 0.52), 1.1, Math.sin(i * 0.52)), 1.3, ['#ffc629', '#e3202c', '#2f7de1', '#43b649'][i % 4]); this.m.dizer('confete', { vol: 0.7 }); }
-  private aoRoubo(r: Extract<Acontecimento, { que: 'roubou' }>['roubo'], c: Cidade): void { const q = r.quem === null ? null : c.moradores.find((x) => x.id === r.quem)?.nome ?? null; this.m.recado(r.que === 'morador' ? `A Snow levou ${q ?? 'um morador'}. ${r.metade ? 'Metade ficou: a massinha se dividiu.' : 'Costuma devolver em meia hora.'}` : r.que === 'sucata' ? `A Snow levou ${r.quanto} de sucata. Com escudo, ela foge.` : `A Snow levou o imposto da porta: ${r.quanto} bolinhas.`, 'aviso'); }
+  private aoRoubo(r: Extract<Acontecimento, { que: 'roubou' }>['roubo'], c: Cidade): void { const q = r.quem === null ? null : c.moradores.find((x) => x.id === r.quem)?.nome ?? null; this.m.recado(r.que === 'morador' ? `A Snow levou ${q ?? 'um morador'}. ${r.metade ? 'Metade ficou: a massinha se dividiu.' : 'Volta sozinho em 10 minutos.'}` : r.que === 'sucata' ? `A Snow levou ${r.quanto} de sucata. Com escudo, ela foge.` : `A Snow levou o imposto da porta: ${r.quanto} bolinhas.`, 'aviso'); }
   /** A caixa antiga sai por um lado e a nova entra pelo outro. A que acabou de ser aberta cai do céu. */
   private trocarDeCaixa(area: AreaId, de: AreaId): void {
     const { m } = this, l = Object.keys(AREAS), dir = l.indexOf(area) > l.indexOf(de) ? 1 : -1, cai = this.caindo; this.caindo = false; this.agenda = []; m.dizer('papelao', { vol: 0.5, tom: dir * 2 });
@@ -480,12 +481,16 @@ export class CenaCidade extends Cena {
   private chamou(id: number): Carta | undefined { return this.cidade?.cartas.find((k) => k.de === id && k.chamou && !k.lida); }
   /** Com a ficha de mudança aberta, tocar numa casa a escolhe. */
   private escolherCasa(i: number, id: number): void {
-    const { m } = this, p = this.predio(i), v = this.obras[i], b = m.partida!.achar(id), vai = !!p && abriga(p) && p.morador !== id && (p.morador === null || !this.cidade!.esperando.some((x) => x.id === id));
+    const { m } = this, p = this.predio(i), v = this.obras[i], b = m.partida!.achar(id), c = this.cidade!, vai = !!p && abriga(p) && (c.moradores.some((x) => x.id === id) ? !naoMuda(c, id, this.onde(i)) : p.morador === null && !!b && 'classe' in b && podeMorar(b as Morador, p));
     v?.balancar(); m.dizer(vai ? 'toco' : 'semBolinhas', { vol: 0.7, tom: vai ? 4 : 0 });
     if (vai && b) m.abrirFicha({ tipo: 'morar', id, onde: this.onde(i) });
   }
   /** Onde mora quem acabou de ser tocado: a casa balança e uma seta pula em cima dela. */
   private lar: { x: number; y: number; z: number; t: number } | null = null;
+  /** Um botão da tela mandou olhar esta construção: ela balança, e a seta pula em cima. */
+  mostrar(o: Endereco): void { const i = indice(o), q = this.predio(i), v = this.obras[i]; if (!q) return; if (v && !v.montando) v.balancar(); const e = noLote(i, 'casa'); this.lar = { x: e.x, y: this.topoDe(i, q), z: e.z, t: -2 }; }
+  /** O monte de sucata mais à mão. False: a grama está limpa. */
+  mostrarSucata(): boolean { const l = this.cidade?.quintal.montinhos ?? [], x = l.reduce<(typeof l)[number] | null>((a, b) => (!a || b.vale > a.vale ? b : a), null); if (!x) { this.lar = { x: MONTE_EM.x, y: this.monte.topo.y + 0.16, z: MONTE_EM.z, t: -2 }; return false; } const o = lugarDoMontinho(x); this.lar = { x: o.x, y: o.y + 0.3, z: o.z, t: -2 }; return true; }
   private ondeMora(a: Ator): void {
     this.lar = null;
     if (a.papel === 'maquina') { this.elenco.trambolho.mostrarCasa(); this.lar = { x: LATA.x, y: LATA.alto + 0.08, z: LATA.z, t: 0 }; }
@@ -740,6 +745,7 @@ export class CenaCidade extends Cena {
       const b = (this.ensaio ?? this.m.partida!).achar(f.id), banco = c.esperando.some((q) => q.id === f.id), escolhida = !!f.onde && mesmo(f.onde, x);
       if (!b || id === f.id || (banco && id !== null)) return b?.tipo === 'mecanico' && f.onde && this.aoAlcance(c, f.onde, x) ? { figura: 'martelo', chama: 0, cor: '#a9e59f' } : null;
       if (b.tipo === 'mecanico' && f.onde && !escolhida && this.aoAlcance(c, f.onde, x)) return { figura: 'martelo', chama: 0, cor: '#a9e59f' };
+      if (!podeMorar(b as Morador, x.predio)) return { figura: 'cadeado', chama: 0 };
       const k = carinha(c, b, x, b.id).cara;
       return { figura: k === 'brava' ? 'bravo' : k === 'feliz' ? 'feliz' : 'casa', chama: escolhida ? 1 : 0, cor: escolhida ? '#ffd23c' : k === 'brava' ? '#ffb3a5' : k === 'feliz' ? '#c9f0c4' : undefined };
     }

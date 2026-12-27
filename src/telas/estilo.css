@@ -497,3 +497,198 @@ em.para{opacity:.45}
 .lados .simbolo{width:46px;height:46px;border-radius:50%}
 .lados .simbolo svg{width:28px;height:28px}
 .simbolo .nome.lado{bottom:auto;left:auto;right:calc(100% + 10px);top:50%;translate:0 -50%}
+
+/* ---------- rodada 3 ---------- */
+/* o alto: sucata, bolinhas, escudo e pausa; embaixo deles, a faixa da caixa */
+.topo.cidade:not(.casa):not(.oficina){flex-wrap:wrap;justify-content:flex-start;gap:7px}
+.contador{height:46px;padding:0 10px 1px 7px;min-width:0}
+.contador span{gap:5px}
+.contador b{font-size:19px}
+.contador.escudo{gap:4px;padding-left:5px}
+.contador.escudo b{font-size:16px}
+.contador.escudo.acaba{animation:piscar .9s infinite}
+.contador.escudo.caiu{background:#ffd9cf}
+@keyframes piscar{0%,49%{background:var(--creme)}50%,100%{background:#ffb3a5}}
+.topo.cidade .pausar{margin-left:auto;width:46px;height:46px}
+.so-contador .pausar,.so-contador .escudo{visibility:hidden}
+.faixa-da-caixa{flex-basis:100%;display:flex;align-items:center;gap:4px;height:42px}
+.faixa-da-caixa>button{height:38px;background:var(--creme);border:2.5px solid var(--tinta);border-radius:13px;box-shadow:0 3px 0 var(--tinta);display:flex;align-items:center;justify-content:center}
+.faixa-da-caixa>button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--tinta)}
+.faixa-da-caixa>button:not(.nome-da-caixa):not(.rostos){width:34px;flex:none}
+.faixa-da-caixa>button:disabled{opacity:.35}
+.nome-da-caixa{gap:7px;padding:0 11px;min-width:0}
+.nome-da-caixa b{font-family:var(--titulo);font-weight:400;font-size:16.5px;line-height:1.05;text-align:left}
+.nome-da-caixa small{font-weight:900;font-size:12px;white-space:nowrap}
+.faixa-da-caixa .rostos{margin-left:auto;padding:0 4px;gap:1px;flex:none}
+.rostos .cara{width:29px;height:29px;border-width:2px;border-radius:50%}
+.rostos.cheio{background:#c9f0c4}
+.falta-um{border-style:dashed!important;border-radius:50%;background:var(--areia);font-family:var(--titulo);font-size:17px;color:#8b7a52}
+/* o que cai do alto */
+.avisos{position:fixed;z-index:7;left:50%;top:calc(116px + var(--cima));transform:translateX(-50%);width:min(94vw,400px);display:grid;justify-items:center;gap:7px;pointer-events:none}
+.avisos.em-oficina{top:calc(70px + var(--cima))}
+.avisos .recado,.avisos .balao,.lugar-cidade .balao{position:static;translate:none;transform:none;left:auto;top:auto;margin:0;max-width:100%;width:max-content}
+.avisos .recado{animation:cairAviso .32s cubic-bezier(.3,1.5,.6,1)}
+.avisos .balao{border:3px solid var(--tinta)}
+@keyframes cairAviso{from{transform:translateY(-26px) scale(.9);opacity:0}}
+.prefeito{pointer-events:auto;display:flex;align-items:center;gap:10px;width:100%;padding:8px 13px 9px 9px;text-align:left;background:#fffdf4;border:3px solid var(--tinta);border-radius:18px 18px 18px 5px;box-shadow:0 4px 0 var(--tinta);font-weight:800;font-size:15.5px;line-height:1.27;animation:cairAviso .34s cubic-bezier(.3,1.5,.6,1)}
+.prefeito .cara{width:52px;height:52px;background:#ffe9a8}
+.prefeito>span:nth-child(2){flex:1;min-width:0}
+.prefeito small{display:block;margin-bottom:1px;font-family:var(--titulo);font-weight:400;font-size:12.5px;color:#8a5a00}
+.prefeito em{flex:none;align-self:end;padding:5px 9px 6px;border-radius:10px;background:var(--sol);border:2px solid var(--tinta);font-style:normal;font-family:var(--titulo);font-weight:400;font-size:14px;line-height:1}
+/* os cinco botões com nome */
+.cinco{gap:6px;padding:6px 0 0}
+.botao{flex:1;min-width:0;flex-direction:column;gap:2px;height:62px;border-radius:17px;padding-top:2px}
+.botao span{font-size:12.5px;letter-spacing:-.01em}
+.botao em{position:absolute;right:-3px;top:-8px;min-width:25px;height:25px;padding:0 5px;display:grid;place-items:center;border:2.5px solid var(--tinta);border-radius:13px;background:var(--vermelho);color:var(--creme);font-style:normal;font-size:15px}
+.botao.chama{background:var(--sol);animation:chamar 2.1s infinite}
+.apartar{align-self:center;margin-bottom:8px;animation:chamar 1.5s infinite}
+/* o botão que nunca fica mudo */
+.sobe{width:100%;justify-content:flex-start}
+.contas{display:grid;justify-items:end;gap:2px;flex:none}
+.travado{background:#e3dccb;color:#4c4f5e;box-shadow:0 3px 0 var(--tinta)}
+.travado .valor{opacity:.75}
+.travada{background:#f3ead2;box-shadow:0 2px 0 var(--tinta)}
+.travada .cara{filter:saturate(.35);opacity:.75}
+.papel .motivo{display:flex;align-items:center;gap:4px;margin-top:3px;color:#8a3a12;font-weight:900}
+.papel .piada{font-style:normal;color:#6a5a3a}
+.obra b i{font-style:normal;font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;font-size:13px}
+.efeito{display:grid;gap:4px}
+.efeito p:last-child{display:flex;align-items:flex-start;gap:6px;font-weight:800}
+.antes-depois{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:9px;padding:7px 11px 8px;border:2.5px solid var(--areia);border-radius:14px;background:var(--branco)}
+.antes-depois>svg{transform:scaleX(-1)}
+.antes-depois span:last-child{text-align:right}
+.antes-depois small{font-weight:800;font-size:12.5px;color:#7a6b48}
+.antes-depois b{display:block;font-weight:900;font-size:14px;line-height:1.2}
+.papel .elo{margin:0;padding:9px 4px;display:inline-flex;align-items:center;gap:7px;justify-self:start}
+.perigo{background:#ffb3a5}
+.perigo.principal{background:var(--vermelho);color:var(--creme)}
+/* escudo e tropa */
+.escudo-grande{display:flex;align-items:center;gap:12px;padding:10px 13px;border:3px solid var(--tinta);border-radius:17px;background:#d9efff}
+.escudo-grande.caiu{background:#ffe0d6}
+.escudo-grande>span{flex:1;display:grid;gap:4px}
+.escudo-grande b{font-family:var(--titulo);font-weight:400;font-size:18px;line-height:1.1}
+.escudo-grande .barra,.classe-dele .barra{height:13px;border-width:2.5px}
+.escudo-grande .barra i{background:#57b7ff}
+.fila small .figura{display:inline-block;vertical-align:-3px}
+.alavanca{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.alavanca .tecla{flex-direction:column;gap:3px;padding:9px 6px 11px;background:var(--branco)}
+.alavanca .tecla[aria-pressed=true]{background:var(--sol)}
+.alavanca b{font-weight:400;font-size:16px}
+.alavanca small{font-family:"Nunito Variable",ui-rounded,sans-serif;text-align:center}
+.alavanca p{grid-column:1/-1}
+.tipos-de-sucata{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tipos-de-sucata span{display:grid;justify-items:center;gap:1px;padding:9px 4px;border:2.5px solid var(--areia);border-radius:14px;background:var(--branco)}
+.tipos-de-sucata b{font-family:var(--titulo);font-weight:400;font-size:22px;line-height:1.1}
+/* caixas e o mapa da cidade */
+.caixinha{position:relative;background:none;border:0}
+.caixinha i{position:absolute;left:5px;right:5px;bottom:5px;height:30px;background:linear-gradient(var(--detalhe),var(--detalhe)) 50% 45%/100% 6px no-repeat,var(--papel);border:2.5px solid var(--tinta);border-radius:4px}
+.caixinha i:first-child{left:1px;right:1px;top:6px;bottom:auto;height:12px;background:var(--papel);filter:brightness(1.08);transform:perspective(40px) rotateX(28deg)}
+.mapa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 10px;padding:2px 0 4px}
+.quadra{position:relative;display:grid;align-content:start;gap:4px;min-height:92px;padding:9px 9px 8px;text-align:left;border:3px solid var(--tinta);border-radius:13px;background:linear-gradient(var(--detalhe),var(--detalhe)) 0 0/100% 7px no-repeat,linear-gradient(rgba(255,250,238,.8),rgba(255,250,238,.8)),var(--papel);box-shadow:0 5px 0 var(--tinta);padding-top:14px}
+.quadra:active{transform:translateY(3px);box-shadow:0 2px 0 var(--tinta)}
+.quadra b{font-family:var(--titulo);font-weight:400;font-size:15.5px;line-height:1.05}
+.papel .quadra small{font-size:12.5px;font-weight:800}
+.quadra .moradores{display:flex;min-height:32px;align-items:center}
+.quadra .moradores .cara{width:32px;height:32px;border-width:2px;margin-right:-6px}
+.quadra em{position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border:2.5px solid var(--tinta);border-radius:50%;background:#ffb3a5}
+.quadra em.bom{background:#c9f0c4}
+.quadra.aqui{outline:4px solid var(--sol);outline-offset:1px}
+.quadra.fechada{grid-template-columns:auto 1fr;align-items:center;align-content:center;min-height:64px;padding:6px 8px;background:var(--areia);border-style:dashed;box-shadow:none;column-gap:7px}
+.quadra.fechada .caixinha{grid-row:span 2;width:40px;height:42px;filter:saturate(.4)}
+.quadra.fechada.avenda{background:#fff0bf;border-style:solid;box-shadow:0 4px 0 var(--tinta)}
+.quadra.fechada.avenda .caixinha{filter:none}
+.quadra .valor{font-size:15px}
+.pe .tecla{min-height:44px;font-size:15.5px}
+.acoes.uma .tecla{flex:1}
+.de-ausencia{gap:8px}
+.de-ausencia .acoes .tecla{min-height:42px;font-size:14.5px;padding:0 4px}
+/* a prefeitura */
+.quem-manda{display:grid;gap:9px;justify-items:center;text-align:center}
+.quem-manda h2{padding:0}
+.candidato{display:grid;justify-items:center;gap:5px;min-height:250px;align-content:start}
+.candidato .cara{width:118px;height:118px;border-width:3px;background:#ffe9a8}
+.candidato h3{padding:0;border:0;font-size:22px}
+.candidato .mania{font-size:18px;line-height:1.28;text-wrap:balance}
+.cabecas{display:flex;justify-content:center;gap:4px;width:100%}
+.cabecas button{border-radius:50%;padding:1px}
+.cabecas .cara{width:44px;height:44px}
+.cabecas button[aria-pressed=true] .cara{background:var(--sol);transform:translateY(-4px) scale(1.12);box-shadow:0 4px 0 var(--tinta)}
+.eleger{width:100%;min-height:58px;font-size:25px;color:var(--branco);background:#2f9e41;border-radius:18px}
+.quem-manda .elo{justify-self:center}
+.checagem,.abre{list-style:none;display:grid;gap:8px}
+.checagem li{display:flex;align-items:center;gap:11px}
+.checagem b{font-weight:900}
+.checagem .ok b{color:#1d7a2b}
+.checagem li:not(.ok) svg{filter:saturate(.8)}
+.abre li{padding-left:21px;position:relative}
+.abre li::before{content:"";position:absolute;left:4px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--sol2);border:2px solid var(--tinta)}
+.fichas{display:flex;flex-wrap:wrap;gap:8px 7px}
+.fichas .tecla{gap:6px;padding:0 11px 0 7px;font-size:14.5px;background:var(--branco)}
+/* gente */
+.lista-de-casas{display:grid;gap:9px;max-height:38dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:2px 6px 7px}
+.lista-de-casas h3{padding:0;border:0;font-size:16px}
+.opcao-de-casa{min-height:54px}
+.opcao-de-casa.escolhida{background:var(--sol)}
+.carinha{flex:none;display:grid;place-items:center;width:42px;height:42px}
+.obra:disabled .carinha{opacity:.7}
+.troca{display:flex;align-items:center;gap:3px;flex:none}
+.troca .cara{width:36px;height:36px;border:2px solid var(--tinta);border-radius:50%}
+.confirma{display:grid;gap:7px}
+.contas-do-despejo li{align-items:flex-start}
+.classe-dele{display:flex;align-items:center;gap:11px;padding:9px 12px;border:2.5px solid var(--areia);border-radius:15px;background:var(--branco)}
+.classe-dele>span{flex:1;display:grid;gap:4px}
+.classe-dele b{font-family:var(--titulo);font-weight:400;font-size:17px;line-height:1.1}
+.regua{position:relative;display:block;height:9px;margin-top:5px;border:2px solid var(--tinta);border-radius:6px;background:linear-gradient(90deg,#ff9d8a 0 30%,#ffe08a 30% 45%,#f1ead6 45% 65%,#a9e59f 65%)}
+.regua i{position:absolute;top:-5px;width:9px;height:15px;margin-left:-4px;border:2px solid var(--tinta);border-radius:4px;background:var(--branco)}
+.papel small.desafeto{color:#b3122a}.papel small.implica{color:#9a5a00}.papel small.amigo{color:#1d7a2b}
+.relacoes .pequena{padding:0 9px;gap:4px;font-size:15px}
+.ja{flex:none;max-width:52px;text-align:center}
+.malinhas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.malinhas .tecla{flex-direction:column;gap:2px;padding:8px 2px 9px;background:var(--branco)}
+.malinhas .tecla[aria-pressed=true]{background:var(--sol)}
+.malinhas small{font-family:"Nunito Variable",ui-rounded,sans-serif}
+.malinhas em{position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:26px;height:26px;border:2.5px solid var(--tinta);border-radius:50%;background:var(--branco)}
+.mesa-de-quatro{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mesa-de-quatro>span{display:grid;justify-items:center;gap:8px;text-align:center}
+.mesa-de-quatro>span>.cara{width:58px;height:58px}
+/* dentro da casa */
+.contas-da-casa{display:flex}
+.cofre-da-casa{gap:7px}
+.cofre-da-casa .contador b{font-size:17px}
+.farois{gap:4px}
+.farol{flex:1;width:auto;max-width:66px;height:48px;border-radius:15px;gap:0;align-content:center;line-height:1}
+.farol small{font-weight:900;font-size:10.5px;letter-spacing:-.02em}
+.exemplo .farol{max-width:38px}
+.comodos .tecla{height:62px;gap:1px}
+.comodos small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:900;font-size:10.5px;letter-spacing:-.02em}
+.comodos span{height:9px}
+.comodos i{width:8px;height:8px}
+.recomendar{gap:7px;min-height:42px;font-size:18px;color:var(--branco);background:#2f9e41;border-radius:14px}
+.recomendar .figura path{stroke:#fff}
+.aviso-de-greve,.aviso-de-paz{align-self:center;width:100%;max-width:460px;margin:0 auto;padding:9px 15px 10px;border:3px solid var(--tinta);border-radius:17px;font-weight:800;font-size:15.5px;line-height:1.3;background:#ff6f5a;color:#fff}
+.aviso-de-paz{background:#c9f0c4;color:var(--tinta)}
+.do-comodo{display:grid;gap:7px;align-items:stretch;min-height:0}
+.do-comodo p{font-size:14.5px;font-weight:800;line-height:1.25}
+.do-comodo p b{display:inline;font-family:inherit;font-weight:900;font-size:inherit}
+.do-comodo .antes-depois span{display:block}
+.do-comodo .antes-depois b{font-family:inherit;font-weight:900;font-size:13.5px}
+.do-comodo .tecla.sobe{flex-direction:row;gap:10px;padding:5px 12px 7px 10px;min-height:48px}
+.do-comodo .tecla.sobe>span:nth-child(2){display:block;flex:1;text-align:left}
+.do-comodo .tecla.sobe>.contas{display:grid;gap:1px}
+.do-comodo .tecla.sobe b{font-size:17px}
+.do-comodo .elo{justify-self:start;margin:0;padding:3px 0;font-size:14px}
+.mudancas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mudancas .tecla{flex-direction:column;align-items:flex-start;gap:2px;padding:7px 10px 8px;text-align:left;background:var(--branco);border-radius:14px}
+.mudancas b{display:flex;align-items:center;gap:6px;font-weight:400;font-size:15.5px}
+.mudancas small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:700;font-size:12px;line-height:1.2}
+.arrumar{width:min(100%,460px);margin:0 auto;background:#ffe9a8}
+/* pausa */
+.pausa{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:20px;background:rgba(20,28,54,.66);animation:surgir .2s ease-out}
+.pausa>div{width:min(100%,340px);display:grid;justify-items:center;gap:12px;padding:24px 20px 20px;text-align:center;background:var(--creme);border:4px solid var(--tinta);border-radius:28px;box-shadow:0 8px 0 var(--tinta)}
+.pausa h2{font-family:var(--titulo);font-weight:400;font-size:31px;line-height:1}
+.pausa p{font-weight:700;font-size:16px;line-height:1.35}
+.pausa .enorme{animation:none;height:64px;font-size:29px;background:#2f9e41}
+.pausa small{font-weight:700;font-size:13.5px}
+@media (max-width:350px){.contador b{font-size:16px}.contador{padding-right:7px}.nome-da-caixa b{font-size:14.5px}.botao span{font-size:11px}.rostos .cara{width:25px;height:25px}}
+@media (max-height:460px){.avisos{top:calc(64px + var(--cima));left:auto;right:calc(10px + var(--dir));transform:none;width:min(300px,42vw)}.cinco{width:min(420px,56vw);margin-left:auto}.botao{height:52px}.faixa-da-caixa{flex-basis:auto;height:46px}.topo.cidade .pausar{order:9}.candidato{min-height:0}.lista-de-casas{max-height:34dvh}.mudancas small{display:none}}
+@media (prefers-reduced-motion:reduce){.botao.chama,.apartar,.contador.escudo.acaba,.prefeito,.avisos .recado{animation:none}}

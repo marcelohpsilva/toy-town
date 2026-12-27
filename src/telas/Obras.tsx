@@ -1,21 +1,21 @@
-// As fichas da cidade que cresce: construir, melhorar, reformar, abrir uma aba do papelão, abrir o portão e o que há no cofre.
+// As fichas da cidade que cresce: construir, melhorar, trocar de modelo, vender, abrir outra caixa e o que há no cofre.
 import { useEffect } from 'react';
 import type { Jogo } from '../jogo';
-import { cacamba, doNivel, escavaPorHora, lotesLivres, marteladas, moradorDe, nivelMaximo, precoDaAba, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, predios, rendaDoNivel, rendaPorHora, saldo, terraDeSucata, type Cidade, type Endereco, type Preco, type Predio } from '../regras/cidade';
-import { CASAS, NOME_DA_AREA, PREDIOS, type ModeloDeCasa } from '../regras/conteudo';
-import { sugestao } from '../regras/guia';
-import { noLimite, podeAbrirAba, precoDaMelhoria, prefeituraPronta } from '../regras/obras';
-import { ABAS, AREAS, DE_SUCATA, FAIXAS, MINUTO, NIVEL, PREFEITURA, QUARTEL, REFORMA, SEGUNDO, TORRE, type AreaId, type DeSucata } from '../regras/precos';
-import { soldados } from '../regras/quintal';
-import { Figura, numero, quantia, ritmo, Valor } from './Figura';
+import { abriga, achar, cacamba, doNivel, escavaPorHora, lotesLivres, marteladas, melhorias, moradorDe, nivelMaximo, precoDeConstruir, precoDoRemendo, predios, recomendado, rendaDoNivel, rendaPorHora, terraDeSucata, vidroPorHora, type Cidade, type Endereco, type Morador, type Preco, type Predio } from '../regras/cidade';
+import { ARMAS, CASAS, LISTA_DE_ARMAS, MATERIAIS, NOME_DA_AREA, NOME_DO_MATERIAL, PREDIOS, TEXTO_DA_CAIXA, type ModeloDeCasa } from '../regras/conteudo';
+import { faltaPagar, naoMelhora, naoTroca, sugestao, type Porque } from '../regras/guia';
+import { mesmo } from '../regras/mapa';
+import { caixaCheia, modeloLiberado, noLimite, podeAbrirCaixa, precoDaCaixa, precoDaMelhoria, precoDoModelo, proximaCaixa, temForno } from '../regras/obras';
+import { DE_SUCATA, EXIGENTE, MODELOS, QUARTEL, SEGUNDO, TORRE, type AreaId, type DeSucata } from '../regras/precos';
+import { ensina, escudoInteiro, escudoResta, lugares, precoDaRecarga } from '../regras/quartel';
+import { naoVende, valorDeVenda } from '../regras/vender';
+import { AgoraEDepois, Cabeca, Efeito, Fazer, horaDe } from './Comum';
+import { CaraDe, duracao, Figura, numero, quantia, ritmo, Valor } from './Figura';
 
 type Props = { jogo: Jogo; c: Cidade };
-const mesmo = (a: Endereco, b: Endereco | null) => a.area === b?.area && a.lote === b.lote;
-/** "Lote 3" na caixa; fora dela, o lugar vem junto. */
-export const nomeDoLote = ({ area, lote }: Endereco): string => (area === 'caixa' ? `Lote ${lote + 1}` : `${NOME_DA_AREA[area]}, lote ${lote + 1}`);
-const falta = (c: Cidade, p: Preco): number => Math.max(0, Math.ceil(p.quanto - saldo(c, p.moeda)));
-const DE_ONDE = { sucata: 'Cate na grama, cave o monte ou esvazie as mineradoras.', bolinhas: 'Elas vêm do imposto. Toque nas casas para recolher.' };
-const Falta = ({ c, preco }: { c: Cidade; preco: Preco }) => { const n = falta(c, preco); return n > 0 ? <p className="falta">{n === 1 ? 'Falta' : 'Faltam'} {quantia(n, preco.moeda)}. <span>{DE_ONDE[preco.moeda]}</span></p> : null; };
+/** "Lote 3" na caixa que está na tela; nas outras, o nome dela vem junto. */
+export const nomeDoLote = ({ area, lote }: Endereco, aberta?: AreaId): string => (area === aberta ? `Lote ${lote + 1}` : `${NOME_DA_AREA[area]}, lote ${lote + 1}`);
+
 
 /** Título com setas para passear entre lugares parecidos. */
 function ComSetas<T>({ jogo, lista, atual, titulo, abaixo, ir }: { jogo: Jogo; lista: readonly T[]; atual: number; titulo: string; abaixo?: string; ir: (x: T) => void }) {
@@ -28,123 +28,174 @@ function ComSetas<T>({ jogo, lista, atual, titulo, abaixo, ir }: { jogo: Jogo; l
 }
 
 /** O que a lista diz quando a cidade já tem todas as que cabem. */
-const CHEIO: Record<DeSucata, string> = { barraco: '', mineradora: `Já são ${DE_SUCATA.mineradora.limite}. A terra pediu uma folga.`, torre: 'Você já tem a sua. Só cabe uma.', quartel: 'Você já tem o seu. Só cabe um.' };
+const CHEIO: Record<DeSucata, string> = { barraco: '', mineradora: 'Você já tem a sua. Só cabe uma por cidade.', torre: 'Você já tem a sua. Só cabe uma por cidade.', quartel: 'Você já tem o seu. Ele vale para a cidade inteira.' };
+/** Uma linha da lista de obras. Sem dinheiro, o toque leva ao que falta. */
+export function Obra({ jogo, figura, nome, frase, faz, preco, porque, cheio, dica = false, aoTocar }: { jogo: Jogo; figura: React.ReactNode; nome: string; frase: string; faz: React.ReactNode; preco: Preco | null; porque: Porque | null; /** Não há mais o que fazer aqui. */ cheio?: string; dica?: boolean; aoTocar: () => void }) {
+  return (
+    <button className={`obra${dica && !porque ? ' boa' : ''}${porque ? ' travada' : ''}`} disabled={!!cheio} onClick={() => (porque ? jogo.levar(porque.leva) : aoTocar())}>
+      <span className="cara">{figura}</span>
+      <span><b>{nome}{dica && !cheio && <em>Sugestão</em>}</b><small className="piada">“{frase}”</small><small>{cheio ?? faz}</small>{porque && !cheio && <small className="motivo"><Figura nome="cadeado" tam={14} />{porque.texto}</small>}</span>
+      {!cheio && preco && <span className="custo"><Valor n={preco.quanto} moeda={preco.moeda} /></span>}
+    </button>
+  );
+}
+/** O que um modelo rende e cobra de reforma. */
+const doModelo = (area: AreaId, m: ModeloDeCasa, nivel: number): React.ReactNode => <>{ritmo(rendaDoNivel(area, nivel, 'casa', m))} por hora para classe média.{MODELOS[m].espera > 0 && ` Pede ${MODELOS[m].espera} melhorias.`}</>;
+const LISTA_DE_MODELOS = Object.keys(CASAS) as ModeloDeCasa[];
 export function Construir({ jogo, c, onde }: Props & { onde: Endereco | null }) {
-  const livres = lotesLivres(c), dica = sugestao(c), i = livres.findIndex((x) => mesmo(x, onde)), em = livres[i] ?? livres.find((x) => terraDeSucata(x.area) === !!dica) ?? livres[0], quem = c.esperando[0];
-  // a câmera mostra o lote que está em discussão
-  useEffect(() => { if (em && !mesmo(em, onde)) jogo.abrirFicha({ tipo: 'construir', onde: em }); }, [em, onde, jogo]);
-  if (!em) return <><h2>Não cabe mais nada</h2><p>Os lotes acabaram. A cidade cresce quando você abre terreno novo.</p></>;
-  const setas = <ComSetas jogo={jogo} lista={livres} atual={livres.indexOf(em)} titulo={`Lote ${em.lote + 1}`} abaixo={NOME_DA_AREA[em.area]} ir={(x) => jogo.abrirFicha({ tipo: 'construir', onde: x })} />, espera = quem && <p>{quem.nome} está no banco, de mala pronta.</p>;
-  if (!terraDeSucata(em.area)) {
-    const preco = precoDeConstruir('casa', em.area);
-    return (
-      <>
-        {setas}{espera}
-        <Modelos preco={preco} c={c} escolher={(m) => jogo.construir(em, 'casa', m)} />
-        {falta(c, preco) ? <Falta c={c} preco={preco} /> : <p>As duas rendem {ritmo(rendaDoNivel(em.area, 1))} por hora. A diferença é o gosto.</p>}
-      </>
-    );
-  }
+  const livres = lotesLivres(c), dica = sugestao(c), i = livres.findIndex((x) => onde && mesmo(x, onde)), em = livres[i] ?? livres.find((x) => x.area === c.aberta) ?? livres.find((x) => terraDeSucata(x.area) === !!dica) ?? livres[0], quem = c.esperando.find((m) => !m.guardado);
+  // a câmera mostra o lote que está em discussão, mesmo que ele fique em outra caixa
+  useEffect(() => { if (em && !(onde && mesmo(em, onde))) { jogo.cidadeEmCena.irPara(em.area); jogo.abrirFicha({ tipo: 'construir', onde: em }); } }, [em, onde, jogo]);
+  if (!em) return <><h2>Não cabe mais nada</h2><p>Os lotes acabaram. A cidade cresce quando você abre outra caixa.</p></>;
+  const ir = (x: Endereco) => { jogo.cidadeEmCena.irPara(x.area); jogo.abrirFicha({ tipo: 'construir', onde: x }); }, outra = proximaCaixa(c);
+  const casas = !terraDeSucata(em.area);
   return (
     <>
-      {setas}{espera}
+      <ComSetas jogo={jogo} lista={livres} atual={livres.indexOf(em)} titulo={`Lote ${em.lote + 1}`} abaixo={NOME_DA_AREA[em.area]} ir={ir} />
+      {quem && <p>{quem.nome} está no banco, de mala pronta.</p>}
       <div className="obras">
-        {(Object.keys(DE_SUCATA) as DeSucata[]).map((t) => {
-          const preco = precoDeConstruir(t, em.area), cheio = noLimite(c, t), n = falta(c, preco);
-          return (
-            <button key={t} className={t === dica ? 'obra boa' : 'obra'} disabled={cheio || n > 0} onClick={() => jogo.construir(em, t)}>
-              <span className="cara"><Figura nome={t} tam={40} /></span>
-              <span><b>{PREDIOS[t].nome}{t === dica && <em>Sugestão</em>}</b><small>{cheio ? CHEIO[t] : PREDIOS[t].faz}</small></span>
-              {!cheio && <span className="custo"><Valor n={preco.quanto} moeda={preco.moeda} />{n > 0 && <small>{n === 1 ? 'falta 1' : `faltam ${n}`}</small>}</span>}
-            </button>
-          );
-        })}
+        {casas ? LISTA_DE_MODELOS.map((m) => { const preco = precoDeConstruir(c, 'casa', em.area, m), livre = modeloLiberado(c, m), porque: Porque | null = livre ? faltaPagar(c, preco) : { texto: `Precisa da prefeitura ${MODELOS[m].desde}`, leva: { a: 'prefeitura' } }; return <Obra key={m} jogo={jogo} figura={<Figura nome={m} tam={40} />} nome={CASAS[m].nome} frase={CASAS[m].frase} faz={doModelo(em.area, m, 1)} preco={preco} porque={porque} aoTocar={() => jogo.construir(em, 'casa', m)} />; })
+          : (Object.keys(DE_SUCATA) as DeSucata[]).map((t) => { const preco = precoDeConstruir(c, t, em.area); return <Obra key={t} jogo={jogo} figura={<Figura nome={t} tam={40} />} nome={PREDIOS[t].nome} frase={PREDIOS[t].frase} faz={PREDIOS[t].faz} preco={preco} porque={faltaPagar(c, preco)} cheio={noLimite(c, t) ? CHEIO[t] : undefined} dica={t === dica} aoTocar={() => jogo.construir(em, t)} />; })}
       </div>
+      {outra && podeAbrirCaixa(c, outra) && <button className="elo" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'caixa', area: outra }); }}>Abrir outra caixa</button>}
     </>
   );
 }
-/** Os dois jeitos de casa, na varanda e na reforma. */
-const Modelos = ({ preco, c, escolher, curto = false }: { preco: Preco; c: Cidade; escolher: (m: ModeloDeCasa) => void; curto?: boolean }) => (
-  <div className={curto ? 'casas curtas' : 'casas'}>
-    {(Object.keys(CASAS) as ModeloDeCasa[]).map((m) => (
-      <button key={m} className="tecla casa" disabled={falta(c, preco) > 0} onClick={() => escolher(m)}><Figura nome={m} tam={curto ? 44 : 58} />{curto ? <span><b>{CASAS[m].nome}</b><Valor n={preco.quanto} moeda={preco.moeda} /></span> : <><b>{CASAS[m].nome}</b><small>{CASAS[m].frase}</small><Valor n={preco.quanto} moeda={preco.moeda} /></>}</button>
-    ))}
-  </div>
-);
 
 /** O que a construção faz em cada nível, em uma linha. */
-function rende(area: AreaId, p: Pick<Predio, 'tipo'>, nivel: number): string {
+function rende(c: Cidade, area: AreaId, p: Pick<Predio, 'tipo' | 'modelo'>, nivel: number, dono?: Morador): string {
   if (p.tipo === 'mineradora') return `${ritmo(escavaPorHora(nivel, true))} de sucata por hora`;
-  if (p.tipo === 'torre') return `${doNivel(TORRE.vale, nivel)} a cada ${doNivel(TORRE.acada, nivel) / SEGUNDO}\u00a0s`;
-  if (p.tipo === 'quartel') return `${doNivel(QUARTEL.soldados, nivel)} soldados`;
-  return `${ritmo(rendaDoNivel(area, nivel, p.tipo))} bolinhas por hora`;
+  if (p.tipo === 'torre') return `${doNivel(TORRE.vale, nivel)} de sucata a cada ${doNivel(TORRE.acada, nivel) / SEGUNDO}\u00a0s`;
+  if (p.tipo === 'quartel') { const q = QUARTEL.niveis[nivel - 1]; return `escudo de ${duracao(q.escudo)}, ${lugares(nivel)} soldados`; }
+  const x = c.areas[area]!.find((y) => y === p) as Predio | undefined;
+  return `imposto de ${ritmo(dono && x ? recomendado(area, { ...x, nivel }, dono) : rendaDoNivel(area, nivel, p.tipo, p.modelo))} por hora`;
+}
+/** Trocar de modelo: paga só a diferença, e nada do que já foi feito se perde. */
+function Modelos({ jogo, c, onde, p, dono }: Props & { onde: Endereco; p: Predio; dono?: Morador }) {
+  return (
+    <div className="obras">{LISTA_DE_MODELOS.filter((m) => p.tipo === 'barraco' || p.modelo !== m).map((m) => {
+      const porque = naoTroca(c, { ...onde, predio: p }, m, dono ?? null), pede = Math.max(0, MODELOS[m].espera - melhorias(p));
+      return <Obra key={m} jogo={jogo} figura={<Figura nome={m} tam={40} />} nome={CASAS[m].nome} frase={CASAS[m].frase} faz={<>{dono ? `Imposto de ${ritmo(recomendado(onde.area, { ...p, tipo: 'casa', modelo: m }, dono))} por hora` : doModelo(onde.area, m, p.nivel)}{dono && pede > 0 && `. Faltariam ${pede} ${pede === 1 ? 'melhoria' : 'melhorias'}: −${pede * -EXIGENTE} de felicidade`}</>} preco={precoDoModelo(onde.area, p, m)} porque={porque} aoTocar={() => jogo.reformar(onde, m)} />;
+    })}</div>
+  );
 }
 export function DoPredio({ jogo, c, onde }: Props & { onde: Endereco }) {
   const p = c.areas[onde.area]?.[onde.lote];
   if (!p) return null;
-  const { nome, frase } = PREDIOS[p.tipo], maximo = nivelMaximo(c, p.tipo), sobe = precoDaMelhoria(c, onde.area, p), dono = moradorDe(c, p), remendo = precoDoRemendo(p), titulo = p.tipo === 'casa' ? CASAS[p.modelo].nome : nome;
+  const { nome, frase, faz } = PREDIOS[p.tipo], maximo = nivelMaximo(c, p.tipo), sobe = precoDaMelhoria(c, onde.area, p), dono = moradorDe(c, p), remendo = precoDoRemendo(p), mora = abriga(p), titulo = p.tipo === 'casa' ? CASAS[p.modelo].nome : nome, semVenda = naoVende(c, p);
   return (
     <>
-      <div className="quem"><span className="cara"><Figura nome={p.tipo === 'casa' ? p.modelo : p.tipo} tam={42} /></span><span><h2>{titulo}</h2><small>{nomeDoLote(onde)}, nível {p.nivel}{p.nivel < maximo && ` de ${maximo}`}</small></span></div>
-      {p.quebrado ? <p><b>Em pedaços, trabalha pela metade.</b> Toque na construção: {marteladas(p)} marteladas e {numero(remendo.quanto)} de sucata resolvem.</p> : <p className="mania">{frase}</p>}
-      <dl>
-        {(p.tipo === 'barraco' || p.tipo === 'casa') && <><dt>Morador</dt><dd>{dono ? <button className="elo" onClick={() => jogo.entrarNaCasa(onde)}>{dono.nome}</button> : 'vazio'}</dd><dt>Imposto recomendado</dt><dd>{dono ? rende(onde.area, p, p.nivel) : 'só com morador'}</dd></>}
-        {p.tipo === 'mineradora' && <><dt>Cava</dt><dd>{rende(onde.area, p, p.nivel)}</dd><dt>Com o jogo fechado</dt><dd>{ritmo(escavaPorHora(p.nivel, false))} por hora, até {numero(cacamba(p.nivel))}</dd></>}
-        {p.tipo === 'torre' && <><dt>Sucata que avista</dt><dd>{rende(onde.area, p, p.nivel)}</dd><dt>Perigos</dt><dd>nenhum por enquanto</dd></>}
-        {p.tipo === 'quartel' && <><dt>Tropa</dt><dd>{rende(onde.area, p, p.nivel)}</dd><dt>Trazem, com o jogo aberto</dt><dd>{ritmo((soldados({ ...p, quebrado: false }) * QUARTEL.traz * MINUTO) / QUARTEL.volta)} por minuto</dd></>}
-      </dl>
-      {p.quebrado && <Falta c={c} preco={remendo} />}
-      {!p.quebrado && sobe && (
-        <button className="tecla principal sobe" disabled={falta(c, sobe) > 0} onClick={() => jogo.melhorar(onde)}><Figura nome="subir" tam={30} /><span><b>Melhorar</b><small>Nível {p.nivel + 1}: {rende(onde.area, p, p.nivel + 1)}</small></span><Valor n={sobe.quanto} moeda={sobe.moeda} /></button>
-      )}
-      {!p.quebrado && sobe && <Falta c={c} preco={sobe} />}
-      {!sobe && p.tipo === 'casa' && <p className="miudo">Nível máximo por enquanto. A prefeitura {c.prefeitura + 1} libera mais.</p>}
-      {!sobe && p.tipo !== 'casa' && p.tipo !== 'barraco' && <p className="miudo">Nível máximo: a sucata não aguenta mais que isso.</p>}
-      {p.tipo === 'barraco' && <><h3>Virar casa</h3><p>Rende {ritmo(rendaDoNivel(onde.area, p.nivel))} por hora, aguenta o dobro do tempo e passa do nível {NIVEL.sucata}.</p><Modelos curto preco={{ quanto: REFORMA, moeda: 'bolinhas' }} c={c} escolher={(m) => jogo.reformar(onde, m)} /><Falta c={c} preco={{ quanto: REFORMA, moeda: 'bolinhas' }} /></>}
+      <Cabeca cara={<span className="cara"><Figura nome={p.tipo === 'casa' ? p.modelo : p.tipo} tam={42} /></span>} titulo={titulo} abaixo={`${nomeDoLote(onde, c.aberta)}, nível ${p.nivel}${p.nivel < maximo ? ` de ${maximo}` : ''}`} />
+      {p.quebrado ? <p><b>Em pedaços, trabalha pela metade.</b> Toque na construção: {marteladas(p)} marteladas e {numero(remendo.quanto)} de sucata resolvem.</p>
+        : p.desligada ? <p><b>Desligada.</b> Agora só cabe uma mineradora por cidade. Esta pode ser vendida pelo valor inteiro.</p>
+        : <Efeito frase={p.tipo === 'casa' ? CASAS[p.modelo].frase : frase} faz={p.tipo === 'mineradora' ? `${ritmo(escavaPorHora(p.nivel, true))} de sucata por hora, ${ritmo(escavaPorHora(p.nivel, false))} com o jogo fechado, até ${numero(cacamba(p.nivel))}.` : p.tipo === 'torre' ? `Acha um monte de ${rende(c, onde.area, p, p.nivel)}.` : p.tipo === 'quartel' ? `Escudo contra a Snow por ${duracao(escudoInteiro(c))}, na cidade inteira. Cabem ${lugares(p.nivel)} soldados.` : dono ? `Mora ${dono.nome}. Paga ${rende(c, onde.area, p, p.nivel, dono)}.` : faz} />}
+      {dono && <button className="tecla sobe" onClick={() => jogo.entrarNaCasa(onde)}><CaraDe tipo={dono.tipo} /><span><b>Entrar na casa</b><small>Cômodos, imposto, mudar e mandar embora</small></span></button>}
+      {mora && !dono && <p className="miudo">{p.vago && p.vago > c.relogio ? `A fama do prefeito se espalhou: ninguém chega sozinho por mais ${duracao(p.vago - c.relogio)}. Mudar um morador para cá pode ser agora.` : 'Vazia. Com a oficina pronta, alguém aparece em até 1 minuto.'}</p>}
+      {p.tipo === 'quartel' && !p.quebrado && <Tropa jogo={jogo} c={c} />}
+      {p.tipo === 'mineradora' && !p.desligada && temForno(c) && <Alavanca jogo={jogo} c={c} onde={onde} p={p} />}
+      {!p.quebrado && !p.desligada && (sobe || !(p.nivel >= maximo && p.tipo === 'barraco')) && <>
+        {sobe && <AgoraEDepois agora={rende(c, onde.area, p, p.nivel, dono)} depois={rende(c, onde.area, p, p.nivel + 1, dono)} />}
+        <Fazer jogo={jogo} porque={naoMelhora(c, { ...onde, predio: p })} figura="subir" nome={`Melhorar para o nível ${p.nivel + 1}`} depois={rende(c, onde.area, p, p.nivel + 1, dono)} preco={sobe} aoTocar={() => jogo.melhorar(onde)} />
+      </>}
+      {mora && !p.quebrado && <details open={p.tipo === 'barraco'}><summary>{p.tipo === 'barraco' ? 'Virar casa de verdade' : 'Trocar de modelo'}</summary><p className="miudo">Paga só a diferença. Nível, reformas e morador continuam.</p><Modelos jogo={jogo} c={c} onde={onde} p={p} dono={dono} /></details>}
+      {semVenda ? <p className="miudo">{semVenda}</p> : <button className="elo" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'vender', onde }); }}><Figura nome="vender" tam={20} />Vender</button>}
+    </>
+  );
+}
+/** Mostra quanto volta e para onde vai cada coisa, antes de confirmar. */
+export function Vender({ jogo, c, onde }: Props & { onde: Endereco }) {
+  const p = c.areas[onde.area]?.[onde.lote];
+  if (!p) return null;
+  const v = valorDeVenda(p), dono = moradorDe(c, p), nome = p.tipo === 'casa' ? CASAS[p.modelo].nome : PREDIOS[p.tipo].nome, trastes = p.utensilios.filter(Boolean).length;
+  return (
+    <>
+      <Cabeca cara={<span className="cara"><Figura nome="vender" tam={40} /></span>} titulo={`Vender: ${nome}`} abaixo={nomeDoLote(onde, c.aberta)} />
+      <p className="sobra">Você recebe: {v.sucata > 0 && <Valor n={v.sucata} moeda="sucata" mais />}{v.bolinhas > 0 && <Valor n={v.bolinhas} mais />}{!v.sucata && !v.bolinhas && 'nada'}</p>
+      <p>{p.desligada ? 'O valor inteiro, porque foi a regra que mudou.' : 'Metade do que foi gasto, contando melhorias e reformas.'}</p>
+      {dono && <p>{dono.nome} não some: vai para uma casa vaga ou espera na oficina, sem pagar.{dono.pet && ` ${dono.pet.nome} vai junto.`}</p>}
+      {trastes > 0 && <p>{trastes === 1 ? 'O utensílio volta' : 'Os utensílios voltam'} para o estoque.</p>}
+      {p.tipo === 'quartel' && <p className="falta">Sem quartel não há escudo. Os soldados esperam o próximo.</p>}
+      <div className="acoes"><button className="tecla" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'predio', onde }); }}>Desistir</button><button className="tecla principal" onClick={() => jogo.vender(onde)}><Figura nome="vender" />Vender</button></div>
     </>
   );
 }
 
-export function DaAba({ jogo, c, area }: Props & { area: AreaId }) {
-  const fechadas = ABAS.filter((a) => podeAbrirAba(c, a)), preco = precoDaAba(c);
-  if (!preco || !fechadas.includes(area as (typeof ABAS)[number])) return null;
+/** Mineradora com forno: dois lados, e a tela mostra o número de verdade. */
+function Alavanca({ jogo, c, onde, p }: Props & { onde: Endereco; p: Predio }) {
+  const vidro = vidroPorHora(c, p.nivel, true);
   return (
-    <>
-      <ComSetas jogo={jogo} lista={fechadas} atual={fechadas.findIndex((a) => a === area)} titulo={NOME_DA_AREA[area]} abaixo="Mais quatro lotes, na grama" ir={(a) => jogo.abrirFicha({ tipo: 'aba', area: a })} />
-      <p>A parede cai para fora e vira chão. Escolha o lado: as três abas custam {FAIXAS.slice(0, -1).join(', ')} e {FAIXAS.at(-1)} de sucata, na ordem em que você abrir.</p>
-      <button className="tecla principal sobe" disabled={falta(c, preco) > 0} onClick={() => jogo.abrirAbaDaCaixa(area)}><Figura nome="parede" tam={32} /><span><b>Derrubar a parede</b></span><Valor n={preco.quanto} moeda={preco.moeda} /></button>
-      <Falta c={c} preco={preco} />
-    </>
+    <div className="alavanca" role="group" aria-label="Alavanca do forno">
+      <button className="tecla" aria-pressed={!p.forno} onClick={() => p.forno && jogo.virarAlavanca(onde)}><Figura nome="sucata" tam={30} /><b>Guardar sucata</b><small>{ritmo(escavaPorHora(p.nivel, true))} por hora</small></button>
+      <button className="tecla" aria-pressed={!!p.forno} onClick={() => !p.forno && jogo.virarAlavanca(onde)}><Figura nome="forno" tam={30} /><b>Derreter vidro</b><small>Rende {ritmo(vidro)} {vidro === 1 ? 'bolinha' : 'bolinhas'} por hora</small></button>
+      <p className="miudo">Derretendo, não junta sucata. No máximo 5% do imposto da cidade.</p>
+    </div>
   );
 }
-
-export function DoPortao({ jogo, c }: Props) {
-  const nivel = c.prefeitura + 1, preco = precoDaPrefeitura(nivel), alvo = PREFEITURA[c.prefeitura];
-  if (!preco || !alvo) return <><h2>Prefeitura no topo</h2><p>Não há mais para onde subir.</p></>;
-  const pronta = prefeituraPronta(c), n = saldo(c, preco.moeda), area = alvo.abre, nome = area ? NOME_DA_AREA[area] : `Prefeitura ${nivel}`;
+/** O escudo e quem o mantém de pé. */
+function Tropa({ jogo, c }: Props) {
+  const resta = escudoResta(c), inteiro = escudoInteiro(c), recarga = precoDaRecarga(c), n = lugares(achar(c, 'quartel')!.predio.nivel), vagas = Math.max(0, n - c.tropa.length);
   return (
     <>
-      <div className="quem"><span className="cara"><Figura nome="portao" tam={40} /></span><span><h2>{nome}</h2><small>Prefeitura {nivel}{area && `, mais ${AREAS[area].lotes} lotes`}</small></span></div>
-      <div className="barra"><i style={{ width: `${Math.min(100, (100 * n) / preco.quanto)}%` }} /></div>
-      {pronta ? <p>Do outro lado do portão cabem casas de verdade: rendem {ritmo(rendaDoNivel(area!, 1))} bolinhas por hora cada uma, e tudo passa a chegar ao nível {alvo.maximo}.</p>
-        : falta(c, preco) ? <p>Sobe com {quantia(preco.quanto, preco.moeda)}. Faltam <b>{numero(falta(c, preco))}</b>.</p> : <p><b>Você já tem as {numero(preco.quanto)}.</b> Este terreno está em obras e abre na próxima etapa do jogo. O que você juntou espera com você.</p>}
-      {pronta && <button className="tecla principal sobe" disabled={falta(c, preco) > 0} onClick={() => jogo.subirPrefeitura()}><Figura nome="abrir" tam={28} /><span><b>Abrir o portão</b></span><Valor n={preco.quanto} moeda={preco.moeda} /></button>}
-      {pronta && <Falta c={c} preco={preco} />}
-    </>
-  );
-}
-
-/** O que há na mão, de onde vem e para que serve. */
-export function Cofre({ jogo, c }: Props) {
-  const l = predios(c).map((x) => x.predio), cava = l.filter((p) => p.tipo === 'mineradora').reduce((s, p) => s + escavaPorHora(p.nivel, true), 0), renda = rendaPorHora(c);
-  return (
-    <>
-      <h2>No cofre</h2>
+      <div className={`escudo-grande${resta ? '' : ' caiu'}`}><Figura nome={resta ? 'escudo' : 'escudoRachado'} tam={40} /><span><b>{resta ? `Protegida até ${horaDe(Date.now() + resta)}` : c.tropa.length ? 'O escudo caiu' : 'Sem soldado, sem escudo'}</b><i className="barra"><i style={{ width: `${inteiro ? (100 * resta) / inteiro : 0}%` }} /></i><small>{resta ? 'A Snow ainda vem, mas foge sem levar nada.' : c.tropa.length ? 'A Snow rouba até você recarregar.' : 'Fabrique um na oficina: ele já entra com o escudo cheio.'}</small></span></div>
+      {c.tropa.length > 0 && <Fazer jogo={jogo} porque={recarga && recarga.quanto > 0 ? faltaPagar(c, recarga) : { texto: 'Munição completa', leva: null }} figura="escudo" nome="Recarregar tudo" depois={`Volta a ${duracao(inteiro)}. Paga só a parte que falta`} preco={recarga} aoTocar={() => jogo.recarregar()} />}
       <ul className="fila">
-        <li><span className="cara"><Figura nome="sucata" tam={36} /></span><span><b>{numero(jogo.sucata)} de sucata</b><small>Constrói, melhora e conserta. {cava ? `As mineradoras cavam ${ritmo(cava)} por hora; o resto é com o seu dedo.` : 'Está na grama, no monte e nos brinquedos que você conserta.'}</small></span></li>
-        <li><span className="cara"><Figura nome="gude" tam={36} /></span><span><b>{quantia(jogo.bolinhas, 'bolinhas')}</b><small>{renda ? `O imposto rende ${ritmo(renda)} por hora. ` : 'Vêm do imposto dos moradores. '}Reforma barraco, compra ferramenta e sustenta a varanda.</small></span></li>
+        {c.tropa.map((s) => <li key={s.id}><CaraDe tipo="soldado" /><span><b>{s.nome}</b><small><Figura nome={s.arma} tam={16} /> {ARMAS[s.arma].nome}: {ARMAS[s.arma].faz}</small></span><button className="tecla pequena" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'soldado', id: s.id }); }}>Treinar</button></li>)}
+        {vagas > 0 && <li><span className="cara falta-um">?</span><span><b>{vagas === 1 ? 'Uma cama vaga' : `${vagas} camas vagas`}</b><small>Mais soldados deixam a cena maior, não o escudo mais longo.</small></span><button className="tecla pequena principal" onClick={() => jogo.levar({ a: 'oficina', tipo: 'soldado' })}>Fabricar</button></li>}
       </ul>
+    </>
+  );
+}
+/** Trocar o tiro de um soldado. Dá para mudar quando quiser. */
+export function DoSoldado({ jogo, c, id }: Props & { id: number }) {
+  const s = c.tropa.find((x) => x.id === id), preco: Preco = { quanto: QUARTEL.treino, moeda: 'sucata' };
+  if (!s) return <><h2>Fugiu do treino</h2><p>Ele já não está no quartel.</p></>;
+  return (
+    <>
+      <Cabeca cara={<CaraDe tipo="soldado" />} titulo={s.nome} abaixo={`Atira ${ARMAS[s.arma].nome.toLowerCase()}`} />
+      <div className="obras">{LISTA_DE_ARMAS.map((a) => <Obra key={a} jogo={jogo} figura={<Figura nome={a} tam={40} />} nome={ARMAS[a].nome} frase={ARMAS[a].frase} faz={ARMAS[a].faz} preco={preco} cheio={s.arma === a ? 'É o tiro dele agora.' : undefined} porque={ensina(c, a) ? faltaPagar(c, preco) : { texto: `Precisa do quartel no nível ${ARMAS[a].nivel}`, leva: { a: 'quartel' } }} aoTocar={() => jogo.treinar(id, a)} />)}</div>
+      <p className="miudo">Todos espantam a Snow do mesmo jeito. O que muda é a cena, e o que dá errado.</p>
+    </>
+  );
+}
+
+/** Outra caixa ao lado: mais seis lotes. */
+export function DaCaixa({ jogo, c, area }: Props & { area: AreaId }) {
+  const t = TEXTO_DA_CAIXA[area], preco = precoDaCaixa(c, area), pode = podeAbrirCaixa(c, area), porque: Porque | null = pode && preco ? faltaPagar(c, preco) : area === 'sapato' && !caixaCheia(c) ? { texto: 'Encha a primeira caixa antes', leva: { a: 'construir' } } : { texto: 'Abra as caixas anteriores primeiro', leva: null };
+  if (c.areas[area]) return null;
+  return (
+    <>
+      <Cabeca cara={<Caixinha area={area} />} titulo={t.nome} abaixo={t.marca} />
+      <Efeito frase={t.frase} faz="Mais 6 lotes, em outro quarteirão. Quem mora na mesma caixa é vizinho: briga, faz festa e recebe o mecânico." />
+      <Fazer jogo={jogo} porque={porque} figura="caixa" nome="Abrir a caixa" depois={`A cidade passa a ter ${6 * (Object.keys(c.areas).length + 1)} lotes`} preco={preco} aoTocar={() => jogo.abrirCaixa(area)} />
+    </>
+  );
+}
+/** A caixa em miniatura, com o papelão, a tinta e o detalhe dela. */
+export const Caixinha = ({ area, fechada = false }: { area: AreaId; fechada?: boolean }) => { const t = TEXTO_DA_CAIXA[area]; return <span className={`cara caixinha${fechada ? ' fechada' : ''}`} style={{ '--papel': t.papel, '--tinta-dela': t.tinta, '--detalhe': t.detalhe } as React.CSSProperties}><i /><i /></span>; };
+
+/** As bolinhas: de onde vêm e para que servem. */
+export function Cofre({ jogo, c }: Props) {
+  const renda = rendaPorHora(c), greve = c.moradores.filter((m) => m.greve).length, rica = predios(c).filter((x) => abriga(x.predio) && x.predio.guardado >= 1).sort((a, b) => b.predio.guardado - a.predio.guardado)[0];
+  return (
+    <>
+      <Cabeca cara={<span className="cara"><Figura nome="gude" tam={36} /></span>} titulo={quantia(jogo.bolinhas, 'bolinhas')} abaixo={renda ? `O imposto rende ${ritmo(renda)} por hora` : 'Vêm do imposto dos moradores'} />
+      <p>{c.prefeitura >= 3 ? 'Pagam tudo o que se constrói, melhora ou reforma.' : 'Reformam barraco, compram casa melhor e, da prefeitura 3 em diante, pagam todas as obras.'}</p>
+      {greve > 0 && <p className="falta">{greve === 1 ? 'Um morador está em greve e não paga' : `${greve} moradores estão em greve e não pagam`}. <span>Volte ao imposto recomendado.</span></p>}
+      {rica && <button className="tecla sobe" onClick={() => jogo.levar({ a: 'imposto', onde: rica })}><Figura nome="gude" tam={28} /><span><b>Ver onde recolher</b><small>{nomeDoLote(rica, c.aberta)} tem {numero(rica.predio.guardado)} na porta</small></span></button>}
       <p className="miudo">Uma não vira a outra: sucata é trabalho, bolinha é imposto.</p>
     </>
   );
 }
+/** A sucata aberta nos três tipos. */
+export function Recursos({ jogo, c }: Props) {
+  const cava = predios(c).filter((x) => x.predio.tipo === 'mineradora' && !x.predio.desligada && !x.predio.forno).reduce((s, x) => s + escavaPorHora(x.predio.nivel, true), 0);
+  return (
+    <>
+      <Cabeca cara={<span className="cara"><Figura nome="sucata" tam={36} /></span>} titulo={`${numero(jogo.sucata)} de sucata`} abaixo={cava ? `A mineradora cava ${ritmo(cava)} por hora` : 'Está na grama, no monte e nos consertos'} />
+      <div className="tipos-de-sucata">{MATERIAIS.map((m) => <span key={m}><Figura nome={m} tam={34} /><b>{numero(jogo.material(m))}</b><small>{NOME_DO_MATERIAL[m]}</small></span>)}</div>
+      <p>{c.prefeitura >= 3 ? 'Serve para consertos, brinquedos, utensílios, presentes e munição.' : 'Constrói, melhora, conserta e fabrica. Os brinquedos pedem o tipo certo; o resto aceita qualquer um.'}</p>
+      <button className="tecla sobe" onClick={() => jogo.levar({ a: 'sucata' })}><Figura nome="sucata" tam={28} /><span><b>Ver onde catar</b><small>Sempre aparece mais na grama</small></span></button>
+    </>
+  );
+}
+

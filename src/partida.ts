@@ -41,8 +41,8 @@ export type Acontecimento =
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
-  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'mudar'; id: number } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'chegou'; servico: number } | { tipo: 'pedeCasa'; id: number } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'presente'; de: number; em: number } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null }
-  | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'portao' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
+  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null }
+  | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
   | { tipo: 'cidades' } | { tipo: 'backup' } | { tipo: 'ausencia' } | { tipo: 'som' };
 
 /** Menos que isto fora do jogo não conta como uma visita nova. */
@@ -205,6 +205,8 @@ export class Partida {
   snowRouba(alvo: NonNullable<Visita['alvo']>): Roubo | null { return this.agir((c) => roubar(c, alvo), (roubo) => ({ que: 'roubou', roubo })); }
   snowVai(v: Visita): Carta | null { const c = this.cidade; if (!c) return null; if (v.protegida || v.primeira || v.artes.some((a) => a.que === 'lixo')) this.avisar({ que: 'revirou', montinhos: revirar(c) }); const k = irEmbora(c, v, v.alvo?.quem ?? null); this.avisar({ que: 'mudou' }); return k; }
   pintar(b: Boneco, pedaco: string, cor: string | null): void { pintar(b, pedaco, cor); this.avisar({ que: 'mudou' }); }
+  /** As novidades da atualização já foram lidas. */
+  lerNotas(): void { const c = this.cidade; if (c?.notas.length) { c.notas = []; this.aoMudar(); } }
   mudou(): void { this.avisar({ que: 'mudou' }); }
   /** Primeira vez que algo acontece nesta cidade. */
   marcar(m: string): boolean { const c = this.cidade, foi = !!c && marcar(c, m); if (foi) this.aoMudar(); return foi; }

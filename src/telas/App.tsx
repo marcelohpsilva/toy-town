@@ -6,7 +6,7 @@ import type { Aba, Estado, Jogo, Morador } from '../jogo';
 import { semComeco } from '../regras/cidade';
 import { Motor } from '../som/motor';
 import { BaseDaCasa, CofreDaCasa, TopoDaCasa } from './Casa';
-import { BaseDaCidade, Recado, TopoDaCidade } from './Cidade';
+import { Avisos, BaseDaCidade, FaixaDaCaixa, Pausa, TopoDaCidade } from './Cidade';
 import { PapelAberto } from './Fichas';
 import { Figura } from './Figura';
 import { IconeSnow, IconeCenas, IconeOficina, IconePalhaco, IconeRobo, IconeSons, IconeUrso, IconeVolume } from './icones';
@@ -136,10 +136,10 @@ function Dica({ jogo }: { jogo: Jogo }) {
 function NaCidade({ jogo }: { jogo: Jogo }) {
   const topo = useMargem(jogo, 'topo', 0), base = useMargem(jogo, 'base', 0, 'canto'), { ficha } = jogo.estado, c = jogo.partida.cidade;
   // no tutorial os contadores só chegam junto com a sucata
-  const aula = ficha?.tipo === 'tutorial', conta = aula && ficha.passo > 0, guardado = !conta && (aula || (!!c && semComeco(c)));
+  const aula = ficha?.tipo === 'tutorial', conta = aula && ficha.passo > 0, guardado = !conta && (aula || (!!c && (semComeco(c) || !c.prefeito)));
   return (
     <>
-      <div className={`topo cidade${guardado ? ' guardado' : conta ? ' so-contador' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} /></div>
+      <div className={`topo cidade${guardado ? ' guardado' : conta ? ' so-contador' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} />{!aula && <FaixaDaCaixa jogo={jogo} />}</div>
       <div className="base cidade lugar-cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
       <PapelAberto jogo={jogo} />
     </>
@@ -175,7 +175,8 @@ export function App({ jogo }: { jogo: Jogo }) {
   return (
     <>
       {e.lugar === 'bastidores' ? <Bastidores jogo={jogo} /> : e.tela === 'cidade' ? <NaCidade jogo={jogo} /> : e.tela === 'oficina' ? <NaOficina jogo={jogo} /> : e.tela === 'casa' ? <NaCasa jogo={jogo} /> : null}
-      <Recado jogo={jogo} />
+      {e.lugar !== 'bastidores' && !e.cortina && <Avisos jogo={jogo} />}
+      {jogo.partida.pausada && e.lugar !== 'bastidores' && !e.cortina && <Pausa jogo={jogo} />}
       <div className={e.cortina ? 'cortina fechada' : 'cortina'} aria-hidden="true"><i /><i /></div>
     </>
   );
