@@ -6,15 +6,15 @@ import { nasceMorador } from '../src/regras/casa';
 import { comodosNovos, marcar, semComeco, sucata, type Boneco, type Cidade } from '../src/regras/cidade';
 import type { Tipo } from '../src/regras/conteudo';
 import { novaCidade } from '../src/regras/nova';
-import { FAIXAS, HORA } from '../src/regras/precos';
+import { AREAS, HORA } from '../src/regras/precos';
 import { lerCidade } from '../src/regras/salvo';
 import { montar } from './palco-falso';
 
 const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
 /** Já tem morador, casa, fila, Trambolho e dinheiro. */
 function emAndamento(p: Partida): Cidade {
-  const c = p.comecar('Vila Teimosa')!;
-  c.temOficina = true; c.moradores.push(nasceMorador(c, quem(1, 'palhaco'), 65)); c.areas.caixa![2] = { tipo: 'casa', modelo: 'carretel', nivel: 1, morador: 1, guardado: 9, uso: 0, quebrado: false, comodos: comodosNovos(), utensilios: [null, null], abalo: null };
+  const c = p.comecar('Vila Teimosa')!; p.eleger('boneca');
+  c.temOficina = true; c.moradores.push(nasceMorador(c, quem(1, 'palhaco'), 65)); c.areas.encomenda![2] = { tipo: 'casa', modelo: 'carretel', nivel: 1, morador: 1, guardado: 9, uso: 0, quebrado: false, gasto: { sucata: 0, bolinhas: 0 }, comodos: comodosNovos(), utensilios: [null, null], abalo: null };
   c.oficina.push({ id: 9, origem: 'monte', quem: quem(3, 'urso'), estragos: ['sujo'], feitos: [] });
   c.maquina = { quem: quem(4, 'robo'), pronta: true, corda: HORA, rumo: 0, gasto: 0 };
   c.monte = { punhados: 4, cavados: 19, seco: 0 }; c.bolinhas = 240; c.proximo = 30;
@@ -35,19 +35,20 @@ describe('tutorial', () => {
   });
   it('sobe depois que o giz escreve o nome, e até lá a cena não aceita toques', () => {
     const { cena, partida, fichas, roda } = montar();
-    cena.entrar('parado', true); cena.aEscrever = true; partida.comecar('Alto do Grampeador');
+    cena.entrar('parado', true); cena.aEscrever = true; partida.comecar('Alto do Grampeador'); partida.eleger('boneca');
     roda(1);
     expect(fichas).toEqual([]);
     expect(cena.alvo(0, 0)?.quem).toBe('lugar'); expect(cena.alvo(0, 0)?.objeto).toBeNull();
     roda(2);
     expect(fichas).toEqual([{ tipo: 'tutorial', passo: 0 }]);
   });
+  it('sem prefeito, a eleição vem antes de tudo', () => { const { cena, partida, fichas, roda } = montar(); partida.comecar('Vila'); cena.entrar('parado', true); roda(3); expect(fichas).toEqual([{ tipo: 'eleicao' }]); });
   it('fechou o jogo no meio: volta do começo. Quem já joga, ou já viu, entra direto', () => {
-    const a = montar(); a.partida.comecar('Vila'); a.cena.entrar('parado', true); a.roda(1.5);
+    const a = montar(); a.partida.comecar('Vila'); a.partida.eleger('boneca'); a.cena.entrar('parado', true); a.roda(1.5);
     expect(a.fichas).toEqual([{ tipo: 'tutorial', passo: 0 }]);
     const b = montar(); emAndamento(b.partida); b.cena.entrar('parado', true); b.roda(1.5);
     expect(b.fichas).toEqual([]);
-    const v = montar(); v.partida.comecar('Vila'); v.partida.marcar('tutorial'); v.cena.entrar('parado', true); v.roda(1.5);
+    const v = montar(); v.partida.comecar('Vila'); v.partida.eleger('boneca'); v.partida.marcar('tutorial'); v.cena.entrar('parado', true); v.roda(1.5);
     expect(v.fichas).toEqual([]);
   });
   it('nenhum passo mexe no progresso, nem com o dedo em tudo', () => {
@@ -71,8 +72,8 @@ describe('tutorial', () => {
     expect(antes).toEqual(['1 palhaco mora 2', '3 urso fila 0', '4 robo maquina 0']);
     for (const passo of PASSOS) {
       abrir(passo); roda(9);
-      // a cidade de mentira tem a gente dela: ninguém, o robô que saiu da oficina, e depois o urso com o robô longe dele
-      expect(cena.elenco.gente.map((a) => `${a.tipo} ${a.papel} ${a.vaga}`).sort()).toEqual(passo < 2 ? [] : passo === 2 ? ['robo espera -1'] : ['robo mora 5', 'urso mora 0']);
+      // a cidade de mentira tem a gente dela: ninguém, o robô que saiu da oficina, depois o urso com o robô longe dele, e no fim a caixa nova, vazia
+      expect(cena.elenco.gente.map((a) => `${a.tipo} ${a.papel} ${a.vaga}`).sort()).toEqual(passo < 2 || passo === 7 ? [] : passo === 2 ? ['robo espera -1'] : ['robo mora 5', 'urso mora 0']);
       expect(m.gudes.naPilha('c2')).toBe(0);
       cena.mostrarFicha(null); roda(0.2);
       expect(gente()).toEqual(antes);
@@ -105,17 +106,17 @@ describe('tutorial', () => {
     expect(m.aCaminho).toEqual({ sucata: 0, bolinhas: 0 });
   });
   it('conta a história inteira com as regras de verdade: oficina, robô, casa certa, carta, caixa cheia e uma parede no chão', () => {
-    const { cena, partida, abrir, roda } = montar(), e = () => cena.demonstracao!, tipos = () => e().areas.caixa!.map((p) => p?.tipo ?? null);
+    const { cena, partida, abrir, roda } = montar(), e = () => cena.demonstracao!, tipos = () => e().areas.encomenda!.map((p) => p?.tipo ?? null);
     partida.comecar('Vila'); cena.entrar('parado', true); const tinha = sucata(partida.cidade!);
     abrir(1); roda(7); expect(e().temOficina).toBe(true); expect(e().quintal.montinhos.length).toBeGreaterThan(0);
     abrir(2); roda(7); expect(e().esperando.map((b) => b.tipo)).toEqual(['robo']); expect(e().oficina).toHaveLength(0);
-    abrir(3); roda(8.5); expect(e().moradores.map((m) => m.tipo).sort()).toEqual(['robo', 'urso']); expect(e().areas.caixa![5]!.morador).not.toBeNull();
+    abrir(3); roda(8.5); expect(e().moradores.map((m) => m.tipo).sort()).toEqual(['robo', 'urso']); expect(e().areas.encomenda![5]!.morador).not.toBeNull();
     abrir(6); roda(2); expect(e().cartas.map((k) => k.culpa)).toEqual(['palhaco']);
     // o contador mostra o que dá para encher a caixa e abrir uma parede, e termina em zero
-    abrir(7); roda(0.5); expect(sucata(e())).toBeGreaterThan(FAIXAS[0]);
-    roda(9); expect(tipos().every(Boolean)).toBe(true); expect(e().areas.direita).toHaveLength(4); expect(Math.floor(sucata(e()))).toBe(0);
+    abrir(7); roda(0.5); expect(sucata(e())).toBeGreaterThan(AREAS.sapato.abre!);
+    roda(9); expect(tipos().every(Boolean)).toBe(true); expect(e().areas.sapato).toHaveLength(6); expect(Math.floor(sucata(e()))).toBe(0);
     cena.mostrarFicha(null);
-    expect(cena.demonstracao).toBeNull(); expect(partida.cidade!.areas.caixa!.every((p) => p === null)).toBe(true); expect(sucata(partida.cidade!)).toBe(tinha);
+    expect(cena.demonstracao).toBeNull(); expect(partida.cidade!.areas.encomenda!.every((p) => p === null)).toBe(true); expect(sucata(partida.cidade!)).toBe(tinha);
   });
   it('voltar um passo mostra a cena dele de novo, inteira, sem desfazer nada da cidade de quem joga', () => {
     const { cena, partida, abrir, roda } = montar();

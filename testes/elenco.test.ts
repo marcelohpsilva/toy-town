@@ -16,11 +16,11 @@ import { novaCidade } from '../src/regras/nova';
 const CORPO = (t: Tipo) => (t === 'robo' ? Robo : t === 'urso' ? Urso : t === 'palhaco' ? Palhaco : Figura);
 const mundo = () => ({ reflexo: new THREE.Texture(), anim: 'parado', quieto: true, som: null, sopros: { soltar() {} }, palco: { camera: new THREE.PerspectiveCamera() }, naTela: () => [0, 0] }) as unknown as Mundo;
 const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
-const casa = (morador: number): Predio => ({ tipo: 'casa', modelo: 'papelao', nivel: 1, morador, guardado: 0, uso: 0, quebrado: false, comodos: comodosNovos(), utensilios: [null, null], abalo: null });
+const casa = (morador: number): Predio => ({ tipo: 'casa', modelo: 'papelao', nivel: 1, morador, guardado: 0, uso: 0, quebrado: false, gasto: { sucata: 0, bolinhas: 0 }, comodos: comodosNovos(), utensilios: [null, null], abalo: null });
 /** Cidade com um morador e um brinquedo na fila. */
 const cidade = (id: string, mora: Boneco, quebrado: Boneco, estragos: Estrago[]): Cidade => {
   const c = novaCidade(id, id, 0);
-  c.moradores.push(nasceMorador(c, mora, 65)); c.areas.caixa![0] = casa(mora.id);
+  c.moradores.push(nasceMorador(c, mora, 65)); c.areas.encomenda![0] = casa(mora.id);
   c.oficina.push({ id: 90, origem: 'monte', quem: quebrado, estragos, feitos: [] });
   return c;
 };
@@ -40,10 +40,10 @@ describe('elenco da cidade', () => {
   });
   it('quem estava de mudança não fica com a mala esquecida ao lado quando a cidade volta pronta', () => {
     const e = new Elenco(mundo()), c = cidade('a', quem(1, 'urso'), quem(2, 'robo'), ['sujo']);
-    c.oficina = []; c.esperando = [quem(3, 'palhaco')];
+    c.oficina = []; c.esperando = [nasceMorador(c, quem(3, 'palhaco'), 65)];
     e.sincronizar(c, true); roda(e, 0.2);
     expect(e.ator(3)!.mala).not.toBeNull();
-    c.moradores.push(nasceMorador(c, c.esperando.pop()!, 65)); c.areas.caixa![1] = casa(3);
+    c.moradores.push(nasceMorador(c, c.esperando.pop()!, 65)); c.areas.encomenda![1] = casa(3);
     e.sincronizar(c); roda(e, 0.2);
     expect(e.ator(3)!.mala).not.toBeNull();
     e.sincronizar(c, true);
@@ -72,7 +72,7 @@ const VINDO_DE: Record<string, (e: Elenco, a: Elenco['gente'][number], c: Cidade
 describe('ninguém anda deitado', () => {
   for (const tipo of TIPOS) for (const [de, vem] of Object.entries(VINDO_DE)) it(`${tipo} começa a andar vindo ${de}`, () => {
     for (let vez = 0; vez < 6; vez++) {
-      const e = new Elenco(mundo()), c = cidade('a', quem(10 + vez, tipo), quem(40, 'urso'), ['sujo']); c.moradores.push(nasceMorador(c, quem(30, 'urso'), 65)); c.areas.caixa![3] = casa(30);
+      const e = new Elenco(mundo()), c = cidade('a', quem(10 + vez, tipo), quem(40, 'urso'), ['sujo']); c.moradores.push(nasceMorador(c, quem(30, 'urso'), 65)); c.areas.encomenda![3] = casa(30);
       e.sincronizar(c, true); roda(e, 0.4);
       const a = e.ator(10 + vez)!; let t = 1 + vem(e, a, c, 1);
       if (!a.anda) e.visitar(a, e.ator(30)!);

@@ -21,7 +21,7 @@ export function montar() {
     abrirFicha: (f: Ficha | null) => { fichas.push(f); cena.mostrarFicha(f); },
     sopros: { soltar: nada }, vidro: { noMundo: nada },
     quintal: { cena: new THREE.Scene(), robos: [], esconderCidade: nada, cortarGrama: nada, focarSombra: nada, animar: nada, soltarFolhas: nada },
-    palco: { camera: new THREE.PerspectiveCamera(), distancia: 10, passo: { x: 0, z: 0 }, enquadrar: nada, tremer: nada },
+    palco: { camera: new THREE.PerspectiveCamera(), distancia: 10, passo: { x: 0, z: 0 }, enquadrar: nada, tremer: nada, deslizando: false, deslizar: (_: number, meio: () => void) => meio() },
   };
   const cena: CenaCidade = new CenaCidade(m as unknown as Mundo);
   let t = 0;

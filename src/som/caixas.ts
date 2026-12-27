@@ -12,7 +12,7 @@ export const caozinho = (s: number): Onda => acabar(juntar([latido(s, { sai: 300
 /** Miau: sobe, segura e desce, com desprezo. */
 export const miau = (s: number): Onda => { const R = sorte(s, 501), k = varia(R, 0.09), d = 0.62 * varia(R, 0.15), f = pontos(0, 480 * k, 0.12, 820 * k, d * 0.6, 760 * k, d, 430 * k); return acabar(filtrar(saturar(juntar([apito(d, f, env(d, 0.05, 0.2), s, { largura: 0.4, ar: 0.12, corpo: [900, 2100, 3600] })], [oscilar(d, f, (t) => 0.4 * env(d, 0.05, 0.2)(t), 'serra'), 0, 0.4]), 1.6), 'faixa', pontos(0, 700, 0.18, 1900, d, 900), 0.8)); };
 /** Seis patas de clipe, em fila. */
-export const formiguinha = (s: number): Onda => { const R = sorte(s, 502), k = varia(R, 0.2), y = silencio(0.24); for (let i = 0; i < 6; i++) somar(y, estalo(0.0012, 3400 * k * varia(R, 0.18), 2, s * 17 + i, 0.5 + 0.4 * R()), 0.005 + i * 0.035 * varia(R, 0.12)); return acabar(y); };
+export const formiguinha = (s: number): Onda => { const R = sorte(s, 502), k = varia(R, 0.2), y = silencio(0.24); for (let i = 0; i < 6; i++) somar(y, estalo(0.0012, 3400 * k * varia(R, 0.18), 2, s * 17 + i, 0.5 + 0.4 * R()), 0.005 + i * 0.035 * varia(R, 0.12)); somar(y, filtrar(chiado(0.22, env(0.22, 0.03, 0.08), s), 'faixa', 2600 * k, 1.2), 0.005, 0.12); return acabar(y); };
 /** Moeda que caiu na mão certa. */
 export const moeda = (s: number): Onda => { const k = varia(sorte(s, 503), 0.03); return acabar(juntar([sino(1568 * k, 0.12)], [sino(2093 * k, 0.4), 0.07])); };
 /** Água entrando pela casa, com um "glu" no fim. */
