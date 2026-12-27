@@ -96,12 +96,12 @@ export function BaseDaCasa({ jogo }: { jogo: Jogo }) {
   return (
     <>
       <div className="lados">
-        <Simbolo jogo={jogo} canto="lado" nome="Utensílios" figura="gnomo" chama={!!pedido} aoTocar={abrir({ tipo: 'utensilios', onde: o, vaga: Math.max(0, x.predio.utensilios.indexOf(null)) })} />
-        <Simbolo jogo={jogo} canto="lado" nome="Classe e vizinhos" figura="coracao" aoTocar={abrir({ tipo: 'relacoes', id: m.id })} />
-        <Simbolo jogo={jogo} canto="lado" nome="Melhorar a casa" figura="subir" aoTocar={abrir({ tipo: 'predio', onde: o })} />
-        {m.pet && <Simbolo jogo={jogo} canto="lado" nome={m.pet.nome} figura={m.pet.tipo} aoTocar={abrir({ tipo: 'pet', id: m.id })} />}
-        {m.filhote && <Simbolo jogo={jogo} canto="lado" nome={m.filhote.nome} figura="filhote" chama={cresceu(c, m)} aoTocar={abrir({ tipo: 'filhote', id: m.id })} />}
-        {c.ferramentas.includes('tintas') && <Simbolo jogo={jogo} canto="lado" nome={`Pintar ${m.nome}`} figura="tintas" aoTocar={() => jogo.pintar(m.id)} />}
+        <Simbolo jogo={jogo} canto="lado" nome="Utensílios" curto="Utensílio" figura="gnomo" chama={!!pedido} aoTocar={abrir({ tipo: 'utensilios', onde: o, vaga: Math.max(0, x.predio.utensilios.indexOf(null)) })} />
+        <Simbolo jogo={jogo} canto="lado" nome="Classe e vizinhos" curto="Relações" figura="coracao" aoTocar={abrir({ tipo: 'relacoes', id: m.id })} />
+        <Simbolo jogo={jogo} canto="lado" nome="Melhorar a casa" curto="Melhorar" figura="subir" aoTocar={abrir({ tipo: 'predio', onde: o })} />
+        {m.pet && <Simbolo jogo={jogo} canto="lado" nome={m.pet.nome} curto={m.pet.nome} figura={m.pet.tipo} aoTocar={abrir({ tipo: 'pet', id: m.id })} />}
+        {m.filhote && <Simbolo jogo={jogo} canto="lado" nome={m.filhote.nome} curto="Filhote" figura="filhote" chama={cresceu(c, m)} aoTocar={abrir({ tipo: 'filhote', id: m.id })} />}
+        {c.ferramentas.includes('tintas') && <Simbolo jogo={jogo} canto="lado" nome={`Pintar ${m.nome}`} curto="Pintar" figura="tintas" aoTocar={() => jogo.pintar(m.id)} />}
       </div>
       {(caiu || x.predio.sofa) && <button className="tecla sobe arrumar" onClick={() => { clique(); jogo.partida.arrumar(o); }}><Figura nome={caiu ?? 'sala'} tam={28} /><span><b>{caiu ? `Levantar: ${UTENSILIOS[caiu].nome.toLowerCase()}` : 'Buscar o sofá no vizinho'}</b><small>{caiu ? 'O gato empurrou. No chão, não faz efeito' : 'A formiga levou. É de graça'}</small></span></button>}
       {(m.greve || m.pazes) && <Greve a={a} mexeu={mexeu && m.imposto > 1} />}

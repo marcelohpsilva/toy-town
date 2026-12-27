@@ -85,7 +85,7 @@ export class VisitaDaSnow {
   private lugar(a: Arte): Ponto & { olha: number } {
     if (a.que === 'lixo') return { x: MONTE_EM.x + 0.95, z: Z - 0.1, olha: Math.PI * 0.8 };
     // as casas da frente ela alcança da rua; as de trás, por cima do muro
-    const l = LOTES[indice(a.onde)]; return l.z > 1 ? { x: l.x > 0 ? -0.12 : 0.12, z: l.z + 0.3, olha: l.x > 0 ? 0.25 : Math.PI - 0.25 } : { x: 3.35 * l.lado, z: l.z + 0.15, olha: l.lado > 0 ? Math.PI : 0 };
+    const l = LOTES[indice(a.onde)]; return l.z > 1 ? { x: l.x > 0 ? -0.12 : 0.12, z: l.z + 0.3, olha: l.x > 0 ? 0.25 : Math.PI - 0.25 } : { x: 3.2 * l.lado, z: l.z + 0.15, olha: l.lado > 0 ? Math.PI : 0 };
   }
   /** Por onde um gigante passa sem pisar em ninguém: a calçada, o meio da rua e a grama de fora. */
   private rota(de: Ponto, para: Ponto): Ponto[] {

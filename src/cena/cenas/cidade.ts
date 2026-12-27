@@ -189,6 +189,8 @@ export class CenaCidade extends Cena {
   private enquadrar(voltar = true): void {
     const f = this.ficha, praca = this.cidade?.aberta === PRACA.area, aqui = (o: Endereco) => o.area === this.cidade?.aberta, perto = (x: number, y: number, z: number, l: number, a: number, elevacao: number): Enquadro => ({ x, y, z, meiaLargura: l, meiaAltura: a, elevacao, folga: 0.95 });
     let e = vista();
+    // ela é grande e late por cima do muro: com a Snow aqui, a câmera recua um pouco para caber
+    if (!f && this.visita.passando) e = { ...e, meiaLargura: 3.12 };
     if (this.porta) { const i = indice(this.porta), o = noLote(i, 'casa'); e = perto(o.x, LOTES[i].y + 0.3, o.z + 0.12, 0.5, 0.5, 0.42); }
     else if (this.foco && !f) e = perto(this.foco.x, chaoEm(this.foco) + 0.38, this.foco.z, this.foco.largo ? 1.75 : 1.15, this.foco.largo ? 1.25 : 0.85, 0.5);
     else if (f?.tipo === 'construir' && f.onde && aqui(f.onde)) e = vistaDoLote(indice(f.onde));
@@ -858,8 +860,8 @@ export class CenaCidade extends Cena {
     // a Snow só passa quando a calçada está livre
     const passeio = elenco.trambolho.fase;
     if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && !this.vindo && !palco.deslizando && snowPronta(c) && c.catada > 0 && !this.rua.ocupada && !this.eventos.ocupado && (passeio === 'fora' || passeio === 'parado') && m.snow.pronta) { const v = m.partida!.snowChega(); if (v) this.anunciar(v, c); }
-    if (this.vindo && !this.visita.passando && !palco.deslizando && (this.vindo.t -= dt) <= 0) { if (this.visita.comecar(this.vindo.v)) { m.dizer('latido', { vol: 0.5 }); this.olhar(null); this.ocioso = 0; } else this.vindo = null; }
-    if (this.visita.passando) { this.visita.avancar(dt); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
+    if (this.vindo && !this.visita.passando && !palco.deslizando && (this.vindo.t -= dt) <= 0) { if (this.visita.comecar(this.vindo.v)) { m.dizer('latido', { vol: 0.5 }); this.olhar(null); this.enquadrar(false); this.ocioso = 0; } else this.vindo = null; }
+    if (this.visita.passando) { this.visita.avancar(dt); if (!this.visita.passando && !this.foco) this.enquadrar(false); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
     this.apontar(dt); this.avisar(dt);
     palco.passo.x = palco.passo.z = 0;
     m.quintal.animar(dt, t, false);

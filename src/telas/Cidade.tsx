@@ -65,21 +65,21 @@ export function FaixaDaCaixa({ jogo }: { jogo: Jogo }) {
   const Seta = ({ d }: { d: -1 | 1 }) => (l.length > 1 ? <button className={d > 0 ? 'vira' : ''} disabled={!ir(d)} aria-label={d < 0 ? 'Caixa anterior' : 'Próxima caixa'} onClick={() => jogo.irParaCaixa(ir(d))}><Figura nome="voltar" tam={20} /></button> : null);
   return (
     <div className="faixa-da-caixa">
-      {Seta({ d: -1 })}<button className="nome-da-caixa" aria-label={`${NOME_DA_AREA[c.aberta]}. Ver a cidade inteira`} onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'cidadeInteira' }); }}><b>{NOME_DA_AREA[c.aberta]}</b>{l.length > 1 && <small>{i + 1} de {l.length}</small>}</button>{Seta({ d: 1 })}
+      {Seta({ d: -1 })}<button className="nome-da-caixa" aria-label={`${NOME_DA_AREA[c.aberta]}. Ver a cidade inteira`} onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'cidadeInteira' }); }}><b>{l.length > 1 ? NOME_DA_AREA[c.aberta].replace('Caixa de ', '') : NOME_DA_AREA[c.aberta]}</b>{l.length > 1 && <small>{i + 1} de {l.length}</small>}</button>{Seta({ d: 1 })}
       {tem && <button className={q.falta ? 'rostos' : 'rostos cheio'} aria-label={q.falta || 'Os quatro se dão bem. Vai ter festa!'} onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'quarteto', area: c.aberta }); }}>{[0, 1, 2, 3].map((k) => (q.quem[k] ? <CaraDe key={k} tipo={q.quem[k].tipo} /> : <span key={k} className="cara falta-um">?</span>))}</button>}
     </div>
   );
 }
 
 /** Um botão só de símbolo. Meio segundo de dedo mostra o nome, e aí soltar não aciona nada. */
-export function Simbolo({ jogo, nome, figura, selo, aceso = false, chama = false, canto = '', aoTocar }: { jogo: Jogo; nome: string; figura: NomeDaFigura; selo?: number | string | null; aceso?: boolean; chama?: boolean; canto?: '' | 'baixo' | 'lado'; aoTocar: () => void }) {
+export function Simbolo({ jogo, nome, figura, selo, aceso = false, chama = false, canto = '', curto, aoTocar }: { jogo: Jogo; nome: string; /** O nome que fica escrito no botão. */ curto?: string; figura: NomeDaFigura; selo?: number | string | null; aceso?: boolean; chama?: boolean; canto?: '' | 'baixo' | 'lado'; aoTocar: () => void }) {
   const [mostra, setMostra] = useState(false), espera = useRef(0), leu = useRef(false), solta = () => { clearTimeout(espera.current); if (mostra) setTimeout(() => setMostra(false), 500); };
   useEffect(() => () => clearTimeout(espera.current), []);
   return (
     <button className={`tecla simbolo${chama ? ' chama' : ''}`} aria-label={selo ? `${nome}, ${selo}` : nome} aria-pressed={aceso || undefined} onContextMenu={(e) => e.preventDefault()}
       onPointerDown={() => { leu.current = false; clearTimeout(espera.current); espera.current = window.setTimeout(() => { leu.current = true; setMostra(true); jogo.motor.tocar('toco', { vol: 0.4 }); }, 500); }} onPointerUp={solta} onPointerLeave={solta} onPointerCancel={solta}
       onClick={() => { if (leu.current) { leu.current = false; return; } jogo.motor.tocar('clique'); aoTocar(); }}>
-      <Figura nome={figura} tam={34} />{selo ? <em>{selo}</em> : null}{mostra && <span className={`nome ${canto}`}>{nome}</span>}
+      <Figura nome={figura} tam={34} />{curto && <small>{curto}</small>}{selo ? <em>{selo}</em> : null}{mostra && <span className={`nome ${canto}`}>{nome}</span>}
     </button>
   );
 }

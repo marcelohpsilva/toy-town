@@ -55,7 +55,9 @@ export class Eventos {
 
   // ---------- a festa ----------
   festa(f: Festa): void { this.fila.push({ espera: 0, faz: () => {
-    const { elenco } = this, gente = f.quem.map((id) => elenco.ator(id)).filter((a): a is Ator => elenco.livre(a)).slice(0, RODA.length); if (gente.length < 2) return null;
+    const { elenco } = this, gente = f.quem.map((id) => elenco.ator(id)).filter((a): a is Ator => !!a && a.papel === 'mora' && !a.preso && !a.atua && !a.boca && !a.voo && !a.estragos.length).slice(0, RODA.length); if (gente.length < 2) return null;
+    // quem esperava na porta com uma carta na mão também vem: a festa passa na frente da reclamação
+    for (const a of gente) a.posto = a.naPose = null;
     const alvo = f.casa ? naRua(f.casa.lote) : { x: 0, z: 1.72 }, onde = [...PALCOS].sort((a, b) => Math.hypot(a.x - alvo.x, a.z - alvo.z) - Math.hypot(b.x - alvo.x, b.z - alvo.z))[0], tipos = gente.map((a) => a.tipo), e = this.ensaio(tipos, onde);
     let chegaram = 0, espera = 0, comecou = false; this.correndo = false;
     gente.forEach((a, i) => elenco.levar(a, { x: onde.x + RODA[i][0] * PALMO, z: onde.z + RODA[i][1] * PALMO }, 'feliz', () => { chegaram++; }));

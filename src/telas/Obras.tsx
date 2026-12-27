@@ -46,7 +46,7 @@ export function Construir({ jogo, c, onde }: Props & { onde: Endereco | null }) 
   const livres = lotesLivres(c), dica = sugestao(c), i = livres.findIndex((x) => onde && mesmo(x, onde)), em = livres[i] ?? livres.find((x) => x.area === c.aberta) ?? livres.find((x) => terraDeSucata(x.area) === !!dica) ?? livres[0], quem = c.esperando.find((m) => !m.guardado);
   // a câmera mostra o lote que está em discussão, mesmo que ele fique em outra caixa
   useEffect(() => { if (em && !(onde && mesmo(em, onde))) { jogo.cidadeEmCena.irPara(em.area); jogo.abrirFicha({ tipo: 'construir', onde: em }); } }, [em, onde, jogo]);
-  if (!em) return <><h2>Não cabe mais nada</h2><p>Os lotes acabaram. A cidade cresce quando você abre outra caixa.</p></>;
+  if (!em) return <><h2>Não cabe mais nada</h2><p>Os lotes acabaram. A cidade cresce quando você abre outra caixa.</p><button className="tecla sobe" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'cidadeInteira' }); }}><Figura nome="caixa" tam={34} /><span><b>Ver as caixas</b><small>O mapa mostra quais dão para abrir</small></span></button></>;
   const ir = (x: Endereco) => { jogo.cidadeEmCena.irPara(x.area); jogo.abrirFicha({ tipo: 'construir', onde: x }); }, outra = proximaCaixa(c);
   const casas = !terraDeSucata(em.area);
   return (
