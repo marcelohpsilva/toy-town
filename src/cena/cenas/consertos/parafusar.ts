@@ -28,7 +28,7 @@ function parafuso(m: THREE.Material): THREE.Group {
 
 export class Parafusar extends Gesto {
   get dica(): string { return this.fase === 'justo' ? 'Só mais uma voltinha, para garantir?' : 'Gire o dedo em volta do parafuso'; }
-  readonly enquadro = { x: 0, y: 0.755, z: 0, meiaLargura: 0.205, meiaAltura: 0.24, elevacao: 0.1, lado: 0.3 };
+  readonly enquadro = { x: 0, y: 0.5, z: 0, meiaLargura: 0.33, meiaAltura: 0.52, elevacao: 0.12, lado: 0.3 };
   private suporte = grupo(); private pino: THREE.Group | null = null; private furo: THREE.Mesh | null = null;
   private fase: 'frouxo' | 'justo' = 'frouxo';
   private tf = 0; private voltas = 0; private angulo = 0; private marca = 0; private mexe = 0; private fala = 2.2;

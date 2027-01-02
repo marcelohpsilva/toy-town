@@ -15,7 +15,8 @@ import type { Corpo } from './roupas';
 import { Urso, type CtxUrso } from './urso/modelo';
 import { CARAS_URSO as CU } from './urso/rosto';
 
-export function fazerCorpo(t: Tipo, env: THREE.Texture | null, leve = false): Corpo { return ehNovo(t) ? new Figura(t, env, leve) : t === 'robo' ? new Robo(env, leve) : t === 'urso' ? new Urso(env, leve) : new Palhaco(env, leve); }
+export function fazerCorpo(t: Tipo, env: THREE.Texture | null, leve = false): Corpo { return ehNovo(t) ? new Figura(t, env, leve) : t === 'robo' ? new Robo(env, leve) : t === 'urso' ? new Urso(env, leve) : inteiro(new Palhaco(env, leve)); }
+function inteiro(p: Palhaco): Palhaco { p.inteiro = true; return p; }
 
 /** Ombro e comprimento do braço de cada um dos três primeiros, e o tamanho da cabeça. */
 const O_ROBO = [0, 0.655, 0.47, 0.64], O_URSO = [0, 0.53, 0.24, 0.53], O_PAL = [0.01, 0.235, 0.15, 0.95];

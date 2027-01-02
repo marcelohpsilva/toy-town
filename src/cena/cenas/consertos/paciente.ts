@@ -121,6 +121,7 @@ export class Paciente {
     fazerCara(p, { boca: 0.1, riso: 0.7, palpE: 0.95, palpD: 0.95 }, 1); p.lz = 0.05 * Math.sin(t * 2.1); p.lx = 0.03 * Math.sin(t * 4.2 + 0.6);
     fazerCara(p, CARAS.cansado, aflito * 0.8); fazerCara(p, CARAS.bravo, bravo); fazerCara(p, CARAS.susto, susto); fazerCara(p, CARAS.feliz, Math.max(alegre, cocega * 0.9)); fazerCara(p, CARAS.orgulhoso, orgulho); fazerCara(p, { palpE: 0.02, palpD: 0.02, aperta: 0.8, boca: 0.05, larga: 0.7 }, fecha);
     p.lz += 0.09 * cocega * Math.sin(t * 17) + 0.16 * B; p.cabT += 0.14 * cocega * Math.sin(t * 15 + 1) + 0.18 * B; p.gira += 0.5 * B; p.cabY += 0.7 * B; p.bGira += 0.12 * B; p.vib += 0.5 * Math.abs(B); p.chY += 0.12 * Math.abs(B); p.bAperta *= 1 - 0.18 * pousa; p.alt -= 0.3 * pousa;
-    for (const i of [0, 1]) { const l = i ? -1 : 1, k = Math.max(cocega * 0.8, Math.abs(B) * 0.7, bracos); m[i] = levar(m[i], aberto(l, misturar(0.2 + 0.14 * Math.sin(t * 18 + i * 2), 0.95, bracos), 0.68), k); }
+    // na borda da caixa as luvas somem no meio do branco: em todo conserto elas ficam no ar, abertas, onde o jogador as vê
+    for (const i of [0, 1]) { const l = i ? -1 : 1, k = Math.max(cocega * 0.8, Math.abs(B) * 0.7, bracos), quieta = aberto(l, 0.16 + 0.035 * Math.sin(t * 2.3 + i * 1.4), 0.62); m[i] = levar(levar(m[i], quieta, 1), aberto(l, misturar(0.2 + 0.14 * Math.sin(t * 18 + i * 2), 0.95, bracos), 0.68), k); }
   }
 }

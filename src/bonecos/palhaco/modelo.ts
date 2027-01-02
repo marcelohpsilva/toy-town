@@ -88,6 +88,8 @@ function meiaInteira(): THREE.BufferGeometry {
   return t.geometria;
 }
 
+/** Nenhum número estragado em nenhum eixo. */
+const firme = (v: { x: number; y: number; z: number; w?: number }): boolean => Number.isFinite(v.x + v.y + v.z + (v.w ?? 0));
 export class Palhaco {
   readonly raiz = grupo();
   readonly caixa = grupo(0, BASE, 0);
@@ -292,7 +294,10 @@ export class Palhaco {
     if (o === 'caixa' || o === 'tampa') p.bRola += 0.09 * Math.sin(u * 28) * Math.exp(-u * 4);
   }
 
+  /** Na cidade e em casa ele nunca some na caixa: no máximo se abaixa até os ombros, com as luvas na borda. */
+  inteiro = false;
   private montar(s: Pose, m: PoseMao[], dt: number): void {
+    if (this.inteiro && s.alt < 0.9) { s.alt = 0.9; s.tampa = Math.max(s.tampa, 0.75); for (const i of [0, 1]) if (m[i].esp === 'caixa' && m[i].y < ALTURA) m[i] = maoNaBorda(i ? -1 : 1); }
     const { raiz, caixa: cx, corpo, cabeca } = this, esc = this.escala;
     const cg0 = Math.cos(this.casa.giro), sg0 = Math.sin(this.casa.giro), { x: ax0, z: az0 } = this.passeio;
     raiz.position.set(this.casa.x + (ax0 * cg0 + az0 * sg0) * esc, 0, this.casa.z + (az0 * cg0 - ax0 * sg0) * esc);
@@ -309,7 +314,7 @@ export class Palhaco {
     const giro = raiz.rotation.y, px = raiz.position.x / esc, pz = raiz.position.z / esc;
     const alvo = v1.set(s.lx, 0.06 + s.alt, s.lz).applyMatrix4(cx.matrix).applyAxisAngle(cima, giro);
     alvo.x += px; alvo.z += pz;
-    if (this.novo) { this.n.copy(alvo); this.vn.set(0, 0, 0); this.acel.set(0, 0, 0); this.tampaA = s.tampa; this.tampaV = 0; this.bal.set(0, 0); this.balV.set(0, 0); }
+    if (this.novo || !firme(this.n) || !firme(this.vn)) { this.florA.set(0, 0); this.florV.set(0, 0); this.n.copy(alvo); this.vn.set(0, 0, 0); this.acel.set(0, 0, 0); this.tampaA = s.tampa; this.tampaV = 0; this.bal.set(0, 0); this.balV.set(0, 0); }
     const passos = Math.max(1, Math.ceil(dt * 240)), h = dt / passos;
     const wl = TAU * 2.35, wv = TAU * 3.1, zl = 0.12 + 0.9 * s.freio, zv = 0.17 + 0.8 * s.freio;
     for (let i = 0; i < passos && dt > 0 && !this.preso; i++) {
@@ -471,8 +476,9 @@ export class Palhaco {
       if (h.esp === 'cabeca' || h.esp === 'corpo') { alvo.applyMatrix4(this.corpo.matrix); giro.premultiply(this.corpo.quaternion); }
       if (h.esp === 'caixa') { alvo.applyMatrix4(this.caixa.matrix); giro.premultiply(this.caixa.quaternion); }
       if (h.esp === 'corpo' || h.esp === 'cabeca') this.acimaDaBorda(alvo);
-      this.posMao[i].lerp(alvo, a);
-      this.girMao[i].slerp(giro, a);
+      // uma conta estragada ficava para sempre na luva, mesmo ao recomeçar: o resto do corpo voltava, e as mãos não. Agora elas voltam para a borda
+      if (!firme(alvo) || !firme(giro)) { const r = maoNaBorda(i ? -1 : 1); alvo.set(r.x, r.y, r.z); giro.setFromEuler(e1.set(0, 0, r.rz, 'YXZ')); }
+      if (a === 1 || !firme(this.posMao[i]) || !firme(this.girMao[i])) { this.posMao[i].copy(alvo); this.girMao[i].copy(giro); } else { this.posMao[i].lerp(alvo, a); this.girMao[i].slerp(giro, a); }
       const M = this.maos[i], d = this.dedos[i], lado = i ? -1 : 1;
       d.dobra = misturar(d.dobra, h.dobra, a); d.aponta = misturar(d.aponta, h.aponta, a); d.abre = misturar(d.abre, h.abre, a); d.polegar = misturar(d.polegar, h.polegar, a);
       M.grupo.position.copy(this.posMao[i]);
