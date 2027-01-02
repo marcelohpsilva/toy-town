@@ -161,3 +161,5 @@ export * from './greves.ts';
 export * from './tropa.ts';
 export * from './prefeitos.ts';
 export * from './duplas.ts';
+export * from './queixas.ts';
+export * from './pazes.ts';

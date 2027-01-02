@@ -1,16 +1,16 @@
 // O que o jogador faz dentro da casa: mexer no imposto, reformar e consertar cômodos, pôr utensílios, mudar quem mora onde e mandar embora.
 import { CASA, CHEGADA, CLASSES, DESEJO, DE_UTENSILIO, HUMOR, IMPOSTO, SO_BOLINHAS, VAGAS_DE_UTENSILIO } from './precos.ts';
 import { ehTrabalhador, LISTA_DE_COMODOS, UTENSILIOS, type ComodoId, type Quer, type UtensilioId } from './conteudo/index.ts';
-import { abriga, casaDe, dado, impostoCobrado, moradorDe, pagar, podePagar, valorDaCasa, type Boneco, type Cidade, type Endereco, type Erguido, type Morador, type Predio, type Preco } from './cidade.ts';
+import { abriga, casaDe, dado, impostoCobrado, moradorDe, pagar, podePagar, valorDaCasa, type Boneco, type Carta, type Cidade, type Endereco, type Erguido, type Morador, type Predio, type Preco } from './cidade.ts';
 import { classeInicial, podeMorar, soClasse } from './classes.ts';
-import { conferir } from './correio.ts';
+import { conferir, fechar, queixaDe, saoFormigas } from './correio.ts';
 import { daCaixa, sentir } from './humor.ts';
 import { vizinhas } from './mapa.ts';
 import { esquecer, nivel } from './relacoes.ts';
 
 export const casaEm = (c: Cidade, o: Endereco): Erguido | null => { const p = c.areas[o.area]?.[o.lote]; return p && abriga(p) ? { area: o.area, lote: o.lote, predio: p } : null; };
 /** Depois de qualquer ação do jogador: quem piorou sente na hora, as greves começam ou acabam, e as cartas se ajustam. */
-export function reagir(c: Cidade): void { sentir(c, true); conferir(c, true); }
+export function reagir(c: Cidade): Carta[] { sentir(c, true); return conferir(c, true).resolvidas; }
 
 // ---------- imposto ----------
 /** Muda o imposto, de zero até o dobro do recomendado. Quem chama fecha a conta antes: o que já rendeu fica com o valor antigo. A felicidade cai na hora; a subida vem com o tempo. */
@@ -46,13 +46,18 @@ export function reformarComodo(c: Cidade, o: Endereco, k: ComodoId): PrecoDaRefo
   const m = moradorDe(c, x.predio);
   if (m && subiu) atender(c, m, { comodo: k, nivel: preco.nivel as 2 | 3 });
   if (preco.nivel === 3) invejar(c, x, { comodo: k, nivel: 3 });
+  // a saída que dura: qualquer reforma atende quem achava a casa simples; a cerca, quem brigava; a cozinha, quem achava o imposto alto
+  const carta = m && subiu ? queixaDe(c, m.id) : undefined;
+  if (carta && (carta.problema === 'casa' || (carta.problema === 'vizinho' && k === 'cerca') || (carta.problema === 'imposto' && k === 'cozinha'))) fechar(c, carta);
   reagir(c);
   return preco;
 }
 /** Conserto com um toque: na hora, em qualquer sucata, e nunca pede bolinhas. */
 export function consertarComodo(c: Cidade, o: Endereco, k: ComodoId): boolean {
   const x = casaEm(c, o);
-  if (!x || x.predio.comodos[k].quebrou === null || !pagar(c, { quanto: CASA.conserto, moeda: 'sucata' })) return false;
+  // formiga não é defeito: sai com um toque, de graça
+  const formiga = k === 'quintal' && !!x && saoFormigas(x);
+  if (!x || x.predio.comodos[k].quebrou === null || (!formiga && !pagar(c, { quanto: CASA.conserto, moeda: 'sucata' }))) return false;
   consertado(x.predio, k, 0);
   reagir(c);
   return true;
@@ -95,6 +100,7 @@ export function porUtensilio(c: Cidade, o: Endereco, u: UtensilioId, vaga = casa
   if (!x || !(naOficina(c, u) || !preco) || x.predio.utensilios.includes(u) || vaga < 0 || vaga >= VAGAS_DE_UTENSILIO || !pagar(c, { quanto: preco, moeda: 'sucata' })) return false;
   if (!preco && !--c.estoque[u]!) delete c.estoque[u];
   if (x.predio.caido === vaga) delete x.predio.caido;
+  const saiu = x.predio.utensilios[vaga]; if (saiu && x.predio.desligados?.includes(saiu)) { const l = x.predio.desligados.filter((y) => y !== saiu); if (l.length) x.predio.desligados = l; else delete x.predio.desligados; }
   x.predio.utensilios[vaga] = u;
   const m = moradorDe(c, x.predio);
   if (m) atender(c, m, { utensilio: u });
@@ -156,7 +162,7 @@ export function seSair(c: Cidade, id: number): Despejo | null {
   const x = casaDe(c, id), m = c.moradores.find((y) => y.id === id);
   if (!x || !m) return null;
   const viz = daCaixa(c, x.area).map((y) => y.m).filter((q) => q !== m);
-  return { quem: m, trabalhador: ehTrabalhador(m.tipo), amigos: viz.filter((q) => nivel(c, m, q) === 'amigo'), festejam: viz.filter((q) => ['desafeto', 'implica'].includes(nivel(c, m, q))), pet: m.pet?.nome ?? null, filhote: m.filhote?.nome ?? null, pontos: CHEGADA.saudade };
+  return { quem: m, trabalhador: ehTrabalhador(m.tipo), amigos: viz.filter((q) => nivel(c, m, q) === 'amigo'), festejam: viz.filter((q) => nivel(c, m, q) === 'desafeto'), pet: m.pet?.nome ?? null, filhote: m.filhote?.nome ?? null, pontos: CHEGADA.saudade };
 }
 /** Morador comum deixa a cidade; trabalhador volta para a oficina, guardado, do jeito que estava. A casa espera uma hora antes de alguém aparecer sozinho. */
 export function mandarEmbora(c: Cidade, id: number): Despejo | null {
@@ -173,7 +179,7 @@ export function mandarEmbora(c: Cidade, id: number): Despejo | null {
 export function sairDeCasa(c: Cidade, x: Erguido): Morador | null {
   const m = moradorDe(c, x.predio);
   if (!m) return null;
-  x.predio.morador = null; m.obra = null; m.greve = m.greve && m.imposto > 1;
+  x.predio.morador = null; m.obra = null; m.greve = m.greve && m.imposto > 1; delete m.porCarta;
   c.moradores = c.moradores.filter((q) => q !== m); c.cartas = c.cartas.filter((k) => k.de !== m.id); c.oficina = c.oficina.filter((s) => !(s.origem === 'morador' && s.quem.id === m.id));
   return m;
 }

@@ -1,22 +1,37 @@
-// O correio: quem reclama, com que palavras, e quando a carta some. Ler não resolve nada: a queixa só acaba quando o motivo acaba.
-import { CARTAS_NUMEROS as N, DESEJO, SNOW } from './precos.ts';
-import { CARTAS, comArtigo, GREVES, type Tipo } from './conteudo/index.ts';
-import { dado, incomoda, quebradosDaCasa, receber, type Carta, type Cidade, type Erguido, type Morador, type Motivo } from './cidade.ts';
-import { adversarios, causa, indicadores, pedidoDe, rua, tem, type Rua } from './humor.ts';
+// O correio: quem reclama, de que, com que palavras, e até quando. Ler não resolve; qualquer saída resolve na hora (ver saidas.ts).
+// A carta pode culpar o vizinho. Por baixo dela há sempre um `problema` de verdade, e é ele que o P.S. conta e que faz a carta sumir.
+import { CARTAS_NUMEROS as N, CASA, DE_UTENSILIO, DIA, ENFEITE, RELACAO, SNOW } from './precos.ts';
+import { CARTAS, COMODOS, comArtigo, GREVES, QUEIXAS, type ComodoId, type Problema, type Tipo } from './conteudo/index.ts';
+import { dado, incomoda, marcar, melhorias, moradorDe, quebradosDaCasa, receber, recomendado, type Carta, type Cidade, type Erguido, type Morador } from './cidade.ts';
+import { adversarios, daCaixa, faltaReforma, pedidoDe, rua, tem, type Rua } from './humor.ts';
+import { temAparelho } from './relacoes.ts';
 
-/** As queixas que valem agora. `aberta` diz se ele já estava reclamando: a de humor só some bem acima de onde começou. */
-function motivos(c: Cidade, x: Erguido, m: Morador, antes: readonly Motivo[]): Motivo[] {
-  const l: Motivo[] = [];
-  // a greve vem antes de tudo: é a carta que diz que ele não paga mais nada
-  if (m.greve) l.push('greve');
-  if (quebradosDaCasa(x.predio).some((k) => incomoda(c, x.predio, k))) l.push('comodo');
-  if (m.humor < N.reclama || (antes.includes('humor') && m.humor <= N.passa)) l.push('humor');
-  if (m.sofreu && c.relogio - m.sofreu.quando < N.pirraca) l.push('pirraca');
-  if (m.desejo) l.push('desejo');
+// ---------- do que ele pode reclamar ----------
+export interface Queixa { problema: Problema; alvo: number | null; comodo: ComodoId | null; /** As mais pesadas saem primeiro. */ peso: number }
+/** Um mecânico na caixa conserta sozinho: cômodo quebrado deixa de ser assunto para o prefeito. */
+const temMecanico = (c: Cidade, x: Erguido, r: Rua): boolean => daCaixa(c, x.area, r).some(({ x: y, m }) => y.predio !== x.predio && m.tipo === 'mecanico' && !m.greve);
+/** Formiga não é defeito: é visita. Sai com um toque. A exceção é o quintal que o pato alagou. */
+export const saoFormigas = (x: Erguido): boolean => x.predio.comodos.quintal.quebrou !== null && !x.predio.comodos.quintal.agua;
+const cantores = (c: Cidade, x: Erguido, r: Rua): Morador[] => daCaixa(c, x.area, r).filter(({ x: y }) => y.predio !== x.predio && tem(y.predio, 'karaoke')).map(({ m }) => m);
+/** Tudo o que incomoda este morador agora, sem contar se ele já reclamou. */
+export function incomodos(c: Cidade, x: Erguido, m: Morador, r: Rua): Queixa[] {
+  const l: Queixa[] = [], p = x.predio, poe = (problema: Problema, peso: number, alvo: number | null = null, comodo: ComodoId | null = null) => l.push({ problema, peso, alvo, comodo });
+  if (m.imposto > 1 + 1e-9) poe('imposto', m.humor < N.reclama ? 95 : m.imposto >= N.caro ? 45 : 0);
+  const quebrou = quebradosDaCasa(p).find((k) => !(k === 'quintal' && saoFormigas(x)) && incomoda(c, p, k));
+  if (quebrou && !temMecanico(c, x, r)) poe('comodo', 90, null, quebrou);
+  if (p.coco !== undefined) poe('coco', 85);
+  if (saoFormigas(x)) poe('formigas', 80, null, 'quintal');
+  for (const q of adversarios(c, x, m, r)) if (!temAparelho(c, m, q)) poe('vizinho', m.sofreu?.de === q.tipo && c.relogio - m.sofreu.quando < DIA ? 100 : 35, q.id);
+  if (!tem(p, 'tapaOuvidos')) for (const q of cantores(c, x, r)) poe('barulho', 50, q.id);
+  if (faltaReforma(c, p) || (!melhorias(p) && (p.enfeite?.ate ?? 0) <= c.relogio && c.relogio - m.consertado > N.simples)) poe('casa', 20);
+  if (m.desejo) poe('desejo', 0);
   return l;
 }
+const esperou = (c: Cidade, m: Morador, p: Problema): boolean => m.queixou?.[p] === undefined || c.relogio - m.queixou[p]! >= N.repete;
+
+// ---------- com que palavras ----------
 /** Todas as queixas que ele poderia fazer sem mentir sobre o assunto: servem quando as do assunto certo já saíram. */
-const outras = (t: Tipo): string[] => { const k = CARTAS[t]; return [...Object.values(k.contra).flatMap((l) => l ?? []), ...k.imposto, ...k.casa]; };
+const outras = (t: Tipo): string[] => { const k = CARTAS[t]; return [...Object.values(k.contra).flatMap((l) => l ?? []), ...(QUEIXAS[t]?.casa ?? k.casa)]; };
 /** A mesma frase só volta depois que as outras daquele brinquedo tiverem saído. */
 export function frase(c: Cidade, t: Tipo, lista: readonly string[], sorte: number, reserva: readonly string[] = []): string {
   const ditas = (c.ditas[t] ??= []), novas = lista.filter((f) => !ditas.includes(f)), livres = novas.length ? novas : reserva.filter((f) => !ditas.includes(f));
@@ -33,10 +48,8 @@ export function frasesDoDesejo(m: Morador): string[] {
   const suas = k.desejos.filter((x) => JSON.stringify(x.quer) === JSON.stringify(d.quer)).map((x) => x.frase);
   return suas.length ? suas : k.pede.map((f) => f.replace('{coisa}', coisa));
 }
-
 /** De quem a frase fala mal, se fala de alguém. */
 const acusado = (t: Tipo, texto: string): Tipo | null => (Object.entries(CARTAS[t].contra) as [Tipo, readonly string[]][]).find(([, l]) => l.includes(texto))?.[0] ?? null;
-
 /** A carta da greve cita um vizinho da caixa; se o preferido dele não mora ali, entra outro. */
 function cartaDaGreve(x: Erguido, m: Morador, r: Rua): { texto: string; culpa: Tipo | null } | null {
   const g = GREVES[m.tipo], viz = r.casas.filter((y) => y.area === x.area && y.predio !== x.predio).flatMap((y) => r.quem.get(y.predio)?.tipo ?? []);
@@ -45,67 +58,141 @@ function cartaDaGreve(x: Erguido, m: Morador, r: Rua): { texto: string; culpa: T
   const outro = viz.find((t) => t !== m.tipo) ?? viz[0];
   return outro ? { texto: g.outro.replace('{vizinho}', comArtigo(outro)), culpa: outro } : { texto: g.sozinho, culpa: null };
 }
-/** Escreve a carta: quase sempre a culpa é do vizinho. A casa é que conta a verdade. */
-function escrever(c: Cidade, x: Erguido, m: Morador, l: Motivo[], r: Rua): Carta {
-  const k = CARTAS[m.tipo], i = indicadores(c, x, m, r), real = causa(i), viz = adversarios(c, x, m, r)[0], n = c.ditas[m.tipo]?.length ?? 0, sorte = dado(c, c.relogio, 'frase', m.id, n), acusa = !!viz && dado(c, c.relogio, 'culpa', m.id, n) < N.culpa;
-  const greve = l[0] === 'greve' ? cartaDaGreve(x, m, r) : null;
-  if (greve) return { id: c.proximo++, de: m.id, elogio: false, motivos: l, ...greve, causa: 'imposto', desde: c.relogio, lida: false, chamou: false, injusta: !!greve.culpa, presente: 0 };
-  let lista: readonly string[];
-  if (!acusa && tem(x.predio, 'tapaOuvidos') && dado(c, c.relogio, 'surdo', m.id) < 0.5) lista = k.surdo;
-  else if (acusa) lista = k.contra[viz.tipo] ?? k.rua;
-  else if (l[0] === 'pirraca' && m.sofreu) lista = k.contra[m.sofreu.de] ?? k.rua;
-  else if (l[0] === 'desejo') lista = frasesDoDesejo(m);
-  else if (l[0] === 'comodo' || real === 'casa') { const q = quebradosDaCasa(x.predio).flatMap((y) => k.comodo[y] ?? []); lista = q.length ? q : k.casa; }
-  else if (real === 'vizinhos' && viz) lista = k.contra[viz.tipo] ?? k.rua;
-  else lista = real === 'imposto' ? k.imposto : real === 'conforto' ? frasesDoDesejo(m) : k.rua;
-  const texto = frase(c, m.tipo, lista, sorte, outras(m.tipo)), culpa = acusado(m.tipo, texto);
-  return { id: c.proximo++, de: m.id, elogio: false, motivos: l, texto, culpa, causa: real, desde: c.relogio, lida: false, chamou: false, injusta: !!culpa && real !== 'vizinhos' && l[0] !== 'pirraca', presente: 0 };
-}
-/** Confere todas as queixas: some com as resolvidas e escreve as novas, começando por quem está mais bravo. Devolve as que chegaram agora. */
-export function conferir(c: Cidade, aberto: boolean, r: Rua = rua(c)): Carta[] {
-  const novas: Carta[] = [], gente = r.casas.flatMap((x) => { const m = r.quem.get(x.predio); return m ? [{ x, m }] : []; }).sort((a, b) => a.m.humor - b.m.humor);
-  for (const { x, m } of gente) {
-    const velha = c.cartas.find((k) => !k.elogio && !k.snow && k.de === m.id), l = m.levado === null ? motivos(c, x, m, velha?.motivos ?? []) : [];
-    if (velha) {
-      // a placa da greve troca a carta, na entrada e na saída; no resto, a queixa dura enquanto houver motivo
-      const virou = m.greve !== velha.motivos.includes('greve');
-      if (l.length && !virou) { velha.motivos = l; continue; }
-      c.cartas.splice(c.cartas.indexOf(velha), 1);
-      if (velha.injusta && velha.lida) c.missoes.injustas++;
-      if (!m.greve) continue;
-    }
-    if (!l.length) continue;
-    const k = escrever(c, x, m, l, r);
-    c.cartas.push(k); novas.push(k);
-    if (aberto) chamar(c, k);
+/** O que ele escreve sobre o problema de verdade. */
+function sobre(c: Cidade, m: Morador, q: Queixa): readonly string[] {
+  const k = CARTAS[m.tipo], f = QUEIXAS[m.tipo], alvo = c.moradores.find((y) => y.id === q.alvo);
+  switch (q.problema) {
+    case 'imposto': return k.imposto;
+    case 'vizinho': return (alvo && k.contra[alvo.tipo]) ?? k.rua;
+    case 'comodo': return (q.comodo && k.comodo[q.comodo]) ?? k.casa;
+    case 'desejo': return frasesDoDesejo(m);
+    default: return f?.[q.problema] ?? k.rua;
   }
-  c.cartas = c.cartas.filter((k) => c.moradores.some((m) => m.id === k.de) && !(k.snow && c.relogio - k.desde > SNOW.carta));
-  return novas;
 }
-/** Só as primeiras de cada partida põem o morador na rua. As outras esperam num envelope em cima da casa. */
-export function chamar(c: Cidade, k: Carta): boolean { if (k.elogio || k.snow || k.chamou || c.partida.cartas >= N.porPartida) return false; c.partida.cartas++; return (k.chamou = true); }
-/** Começo de uma visita: os mais bravos entre os que escreveram na ausência saem à rua. */
-export function chamarOsBravos(c: Cidade): void {
-  const humor = (k: Carta) => c.moradores.find((m) => m.id === k.de)?.humor ?? 100;
-  for (const k of c.cartas) k.chamou = false;
-  for (const k of c.cartas.filter((x) => !x.elogio && !x.snow && !x.lida).sort((a, b) => humor(a) - humor(b))) if (!chamar(c, k)) break;
+/** Escreve a carta: muitas vezes a culpa é do vizinho. A dica do P.S. é que conta a verdade. */
+function escrever(c: Cidade, x: Erguido, m: Morador, q: Queixa, r: Rua): Carta {
+  const k = CARTAS[m.tipo], n = c.ditas[m.tipo]?.length ?? 0, viz = daCaixa(c, x.area, r).filter((y) => y.m !== m && k.contra[y.m.tipo]).map((y) => y.m), sorte = dado(c, c.relogio, 'frase', m.id, n);
+  const acusa = q.problema !== 'vizinho' && q.problema !== 'desejo' && viz.length > 0 && dado(c, c.relogio, 'culpa', m.id, n) < N.culpa, surdo = !acusa && q.problema !== 'vizinho' && tem(x.predio, 'tapaOuvidos') && dado(c, c.relogio, 'surdo', m.id) < 0.5;
+  const texto = frase(c, m.tipo, acusa ? k.contra[viz[0].tipo]! : surdo ? k.surdo : sobre(c, m, q), sorte, acusa || q.problema === 'vizinho' ? outras(m.tipo) : []), culpa = acusado(m.tipo, texto);
+  (m.queixou ??= {})[q.problema] = c.relogio;
+  return { id: c.proximo++, de: m.id, desde: c.relogio, texto, lida: false, problema: q.problema, alvo: q.alvo, comodo: q.comodo, resta: q.problema === 'desejo' ? null : prazo(c), culpa, injusta: !!culpa && q.problema !== 'vizinho', chamou: false, elogio: false, presente: 0 };
 }
-/** A carta que vem com um presente pequeno. No máximo uma por partida, fora da conta das queixas. */
-export function elogiar(c: Cidade, m: Morador): Carta {
-  c.partida.elogios++;
-  const k: Carta = { id: c.proximo++, de: m.id, elogio: true, motivos: [], texto: frase(c, m.tipo, CARTAS[m.tipo].elogio, dado(c, c.relogio, 'elogio', m.id)), culpa: null, causa: 'rua', desde: c.relogio, lida: false, chamou: false, injusta: false, presente: N.presente };
+/** Quanto tempo o jogador tem para resolver. */
+export const prazo = (_c: Cidade): number => N.prazo;
+
+// ---------- quando escreve ----------
+/** As queixas com relógio, inclusive as vencidas: nunca mais de duas na cidade. */
+export const queixas = (c: Cidade): Carta[] => c.cartas.filter((k) => k.resta !== null);
+export const vencida = (k: Carta): boolean => k.resta === 0 && !k.treino;
+/** Abre lugar na caixa de correio. Queixa passa na frente de pedido, de comentário e de elogio já lido. */
+function vaga(c: Cidade, queixa: boolean): boolean {
+  if (c.cartas.length < N.abertas) return true;
+  const sai = queixa && c.cartas.filter((k) => k.resta === null && !k.presente).sort((a, b) => Number(b.lida) - Number(a.lida))[0];
+  if (sai) c.cartas.splice(c.cartas.indexOf(sai), 1);
+  return !!sai;
+}
+/** A primeira carta da cidade só ensina. */
+function entregar(c: Cidade, k: Carta): Carta {
+  if (k.resta !== null) { c.partida.cartas++; if (marcar(c, 'treino')) k.treino = true; }
   c.cartas.push(k);
-  // as antigas já lidas saem da caixa
-  const l = c.cartas.filter((x) => x.elogio); for (const v of l.slice(0, Math.max(0, l.length - 5))) c.cartas.splice(c.cartas.indexOf(v), 1);
   return k;
 }
-/** Alguém escreve sobre a Snow, ou culpa o vizinho por ela ter vindo. Fica no envelope em cima da casa: não disputa a vez com quem está bravo de verdade. */
-export function reclamarDaSnow(c: Cidade, m: Morador, vizinho: Morador | null): Carta {
+/** Chegou a hora de alguém reclamar. Escolhe o problema mais pesado da cidade, de quem ainda não tem carta; na falta de problema, um pedido. */
+export function reclamar(c: Cidade, r: Rua = rua(c)): Carta | null {
+  const livres = r.casas.flatMap((x) => { const m = r.quem.get(x.predio); return m && m.levado === null && !m.greve && !c.cartas.some((k) => k.de === m.id) ? [{ x, m }] : []; });
+  const l = livres.flatMap(({ x, m }) => incomodos(c, x, m, r).filter((q) => (q.peso > 0 || q.problema === 'desejo') && esperou(c, m, q.problema)).map((q) => ({ x, m, q, nota: q.peso + 15 * dado(c, c.relogio, 'vez', m.id, q.problema) })));
+  const queixa = c.partida.cartas < N.porPartida && queixas(c).length < N.abertas ? l.filter(({ q }) => q.problema !== 'desejo').sort((a, b) => b.nota - a.nota)[0] : undefined, um = queixa ?? l.find(({ q }) => q.problema === 'desejo');
+  return um && vaga(c, !!queixa) ? entregar(c, escrever(c, um.x, um.m, um.q, r)) : null;
+}
+/** O imposto derrubou a felicidade e a greve já começou: a carta nasce vencida, e diz como acabar com ela. */
+function escreverGreve(c: Cidade, x: Erguido, m: Morador, r: Rua): Carta | null {
+  const g = cartaDaGreve(x, m, r);
+  if (!g || c.partida.cartas >= N.porPartida || queixas(c).length >= N.abertas || !vaga(c, true)) return null;
+  (m.queixou ??= {}).imposto = c.relogio; c.partida.cartas++;
+  const k: Carta = { id: c.proximo++, de: m.id, desde: c.relogio, ...g, lida: false, problema: 'imposto', alvo: null, comodo: null, resta: 0, injusta: !!g.culpa, chamou: false, elogio: false, presente: 0 };
+  c.cartas.push(k);
+  return k;
+}
+/** O motivo de verdade ainda existe? */
+function aindaDoi(c: Cidade, k: Carta, x: Erguido, m: Morador, r: Rua): boolean {
+  if (k.problema === 'desejo') return !!m.desejo;
+  if (k.problema === 'imposto') return m.imposto > 1 + 1e-9;
+  if (k.problema === 'casa') return !!faltaReforma(c, x.predio) || (!melhorias(x.predio) && (x.predio.enfeite?.ate ?? 0) <= c.relogio);
+  return incomodos(c, x, m, r).some((q) => q.problema === k.problema && q.alvo === k.alvo && (q.problema !== 'comodo' || x.predio.comodos[k.comodo!].quebrou !== null));
+}
+/** Confere as cartas: some com as que perderam o motivo, com o jogo aberto ou fechado, e escreve as das greves de imposto. */
+export function conferir(c: Cidade, aberto: boolean, r: Rua = rua(c)): { novas: Carta[]; resolvidas: Carta[] } {
+  const novas: Carta[] = [], resolvidas: Carta[] = [], casas = new Map(r.casas.flatMap((x) => { const m = r.quem.get(x.predio); return m ? [[m.id, { x, m }] as const] : []; }));
+  for (const k of [...c.cartas]) {
+    const o = casas.get(k.de);
+    if (!o || (k.snow && c.relogio - k.desde > SNOW.carta)) { c.cartas.splice(c.cartas.indexOf(k), 1); continue; }
+    if (k.problema && !aindaDoi(c, k, o.x, o.m, r)) { fechar(c, k); resolvidas.push(k); }
+  }
+  if (aberto) for (const { x, m } of casas.values()) {
+    // greve de carta sem carta não existe
+    if (m.porCarta && !queixaDe(c, m.id)) { delete m.porCarta; m.greve = false; m.pazes = true; }
+    if (!m.greve || m.porCarta) continue;
+    const sua = c.cartas.find((k) => k.de === m.id);
+    if (sua && sua.problema === 'imposto') { sua.resta = 0; delete sua.treino; continue; }
+    if (sua?.resta != null) { c.cartas.splice(c.cartas.indexOf(sua), 1); c.partida.cartas = Math.max(0, c.partida.cartas - 1); }
+    const k = escreverGreve(c, x, m, r); if (k) { novas.push(k); chamar(c, k); }
+  }
+  return { novas, resolvidas };
+}
+/** Resolvida: a carta some e a greve termina na hora. A felicidade é que volta aos poucos. */
+export function fechar(c: Cidade, k: Carta): void {
+  const i = c.cartas.indexOf(k), m = c.moradores.find((x) => x.id === k.de);
+  if (i < 0) return;
+  c.cartas.splice(i, 1);
+  if (k.injusta && k.lida) c.missoes.injustas++;
+  if (m && k.resta !== null) { if (m.greve) { m.greve = false; m.pazes = true; } delete m.porCarta; if (k.problema === 'imposto') m.tregua = c.relogio + N.tregua; }
+}
+/** O relógio anda em todas as cartas. Devolve quem entrou em greve agora. Quem chama só chama com o jogo aberto e nenhuma carta sendo lida. */
+export function correr(c: Cidade, tempo: number): number[] {
+  const pararam: number[] = [];
+  for (const k of c.cartas) {
+    if (!k.resta) continue;
+    k.resta = Math.max(0, k.resta - tempo);
+    const m = !k.resta && !k.treino ? c.moradores.find((x) => x.id === k.de) : undefined;
+    if (m && !m.greve) { m.greve = true; m.porCarta = true; m.pazes = false; pararam.push(m.id); }
+  }
+  return pararam;
+}
+
+// ---------- quem sai à rua ----------
+/** Quem reclama na caixa da tela sai com a carta na mão. Nas outras, o envelope espera em cima da casa. */
+export function chamar(_c: Cidade, k: Carta): boolean { return k.resta === null || k.chamou ? false : (k.chamou = true); }
+/** Começo de uma visita: quem ainda não foi lido volta à rua. */
+export function chamarOsBravos(c: Cidade): void { for (const k of c.cartas) { k.chamou = false; if (!k.lida) chamar(c, k); } }
+
+// ---------- a dica ----------
+/** A verdade, na voz dele, com a ação e o número de agora. */
+export function dica(c: Cidade, k: Carta): string | null {
+  const m = c.moradores.find((x) => x.id === k.de), ps = m && k.problema && QUEIXAS[m.tipo]?.ps[k.problema];
+  if (!m || !ps) return null;
+  const x = rua(c).casas.find((y) => moradorDe(c, y.predio) === m), alvo = c.moradores.find((y) => y.id === k.alvo), v: Record<string, string> = {
+    valor: x ? emImposto(recomendado(x.area, x.predio, m)) : '', vizinho: alvo?.nome ?? 'o vizinho', comodo: k.comodo ? COMODOS[k.comodo].nome : 'a casa', coisa: m.desejo ? pedidoDe(m.desejo.quer) : 'um abraço', conserto: String(CASA.conserto), enfeite: String(ENFEITE.preco), presente: String(RELACAO.precoDoPresente), tapa: String(DE_UTENSILIO.tapaOuvidos.preco),
+  };
+  return ps.replace(/\{(\w+)\}/g, (_, n: string) => v[n] ?? '');
+}
+/** O imposto como o jogador lê: 2,0, 12,5 ou 340. */
+export const emImposto = (n: number): string => (n >= 100 ? String(Math.round(n)) : n.toFixed(1).replace('.', ','));
+
+// ---------- elogios e a Snow ----------
+/** A carta que vem com um presente pequeno. No máximo uma por partida, e só quando há lugar na caixa de correio. */
+export function elogiar(c: Cidade, m: Morador): Carta | null {
+  if (!vaga(c, false)) return null;
+  c.partida.elogios++;
+  return entregar(c, { id: c.proximo++, de: m.id, desde: c.relogio, texto: frase(c, m.tipo, CARTAS[m.tipo].elogio, dado(c, c.relogio, 'elogio', m.id)), lida: false, problema: null, alvo: null, comodo: null, resta: null, culpa: null, injusta: false, chamou: false, elogio: true, presente: N.presente });
+}
+/** Alguém comenta a Snow, ou culpa o vizinho por ela ter vindo. Não pede nada: não tem relógio nem ocupa o lugar de uma queixa. */
+export function reclamarDaSnow(c: Cidade, m: Morador, vizinho: Morador | null): Carta | null {
+  c.cartas = c.cartas.filter((x) => !x.snow);
+  if (!vaga(c, false)) return null;
   const t = CARTAS[m.tipo], sorte = dado(c, c.relogio, 'snow', m.id, c.snow.visitas), culpado = vizinho && dado(c, c.relogio, 'atraiu', m.id, c.snow.visitas) < SNOW.culpaVizinho ? vizinho : null;
   const texto = culpado ? t.atraiu.replace('{vizinho}', culpado.nome) : frase(c, m.tipo, t.snow, sorte);
-  const k: Carta = { id: c.proximo++, de: m.id, elogio: false, motivos: [], texto, culpa: culpado?.tipo ?? null, causa: 'rua', desde: c.relogio, lida: false, chamou: false, injusta: false, presente: 0, snow: true };
-  c.cartas = [...c.cartas.filter((x) => !x.snow), k]; c.snow.cartas++;
-  return k;
+  c.snow.cartas++;
+  return entregar(c, { id: c.proximo++, de: m.id, desde: c.relogio, texto, lida: false, problema: null, alvo: null, comodo: null, resta: null, culpa: culpado?.tipo ?? null, injusta: false, chamou: false, elogio: false, presente: 0, snow: true });
 }
 /** Ler não resolve. Só o elogio lido entrega o presente. */
 export function ler(c: Cidade, id: number): Carta | null {
@@ -115,7 +202,7 @@ export function ler(c: Cidade, id: number): Carta | null {
   if (k.presente) { receber(c, 'sucata', k.presente); k.presente = 0; }
   return k;
 }
-export const jogarFora = (c: Cidade, id: number): void => { c.cartas = c.cartas.filter((k) => k.id !== id || !(k.elogio || k.snow)); };
-/** Há quanto tempo o desejo passou do ponto. */
-export const cansouDeEsperar = (c: Cidade, m: Morador): boolean => !!m.desejo && c.relogio - m.desejo.desde >= DESEJO.dura;
+export const jogarFora = (c: Cidade, id: number): void => { c.cartas = c.cartas.filter((k) => k.id !== id || k.problema !== null); };
 export const porLer = (c: Cidade): number => c.cartas.filter((k) => !k.lida).length;
+/** A queixa aberta deste morador: é ela que põe o botão dentro da casa. */
+export const queixaDe = (c: Cidade, id: number): Carta | undefined => c.cartas.find((k) => k.de === id && k.resta !== null);

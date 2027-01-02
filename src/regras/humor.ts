@@ -50,13 +50,15 @@ function dosVizinhos(c: Cidade, p: Predio, m: Morador, viz: Viz): Indicador {
   let soma = 0;
   for (const { quem } of viz) {
     const k = peso(c, m, quem);
-    if (k > 0) { soma += k === 2 ? VIZINHOS.desafeto : VIZINHOS.implica; ruins.push(quem.nome); } else if (k < 0) { soma += VIZINHOS.amigo; bons.push(quem.nome); }
+    if (k > 0) { soma += VIZINHOS.desafeto; ruins.push(quem.nome); } else if (k < 0) { soma += k === -2 ? VIZINHOS.melhor : VIZINHOS.amigo; bons.push(quem.nome); }
   }
   const bruto = Math.min(VIZINHOS.maximo, Math.max(VIZINHOS.minimo, soma)), pontos = bruto < 0 ? bruto * corta : bruto, n = ruins.length, s = pontos ? ` (${comSinal(pontos)})` : '';
   return { pontos, frase: n ? `${e(ruins)} ${n > 1 ? 'moram' : 'mora'} na mesma caixa, e eles não se bicam${s}.${corta < 1 ? ' A defesa da casa ajuda.' : ''}` : bons.length ? `${e(bons)} ${bons.length > 1 ? 'moram' : 'mora'} na mesma caixa. São amigos${s}.` : 'Nenhum vizinho incomoda.' };
 }
+/** Quantas melhorias faltam para o que o modelo da casa promete. O enfeite de tralha disfarça por uns dias. */
+export const faltaReforma = (c: Cidade, p: Predio): number => (p.tipo !== 'casa' || (p.enfeite?.ate ?? 0) > c.relogio ? 0 : Math.max(0, MODELOS[p.modelo].espera - melhorias(p)));
 function daCasa(c: Cidade, p: Predio, pato: boolean): Indicador {
-  const l = quebradosDaCasa(p), doem = l.filter((k) => incomoda(c, p, k, pato)), falta = p.tipo === 'casa' ? Math.max(0, MODELOS[p.modelo].espera - melhorias(p)) : 0;
+  const l = quebradosDaCasa(p), doem = l.filter((k) => incomoda(c, p, k, pato)), falta = faltaReforma(c, p);
   const quebra = Math.max(CASA.piorQuebrado, CASA.quebrado * doem.length) || 0, exige = EXIGENTE * falta || 0;
   const q = !doem.length ? '' : doem.length === 1 ? `${COMODOS[doem[0]].quebrado} (${comSinal(quebra)}).` : `${doem.length} cômodos quebrados: ${e(doem.map((k) => COMODOS[k].nome))} (${comSinal(quebra)}).`;
   const x = falta ? `Para morar ${p.modelo === 'console' ? 'num videogame antigo' : p.modelo === 'blocos' ? 'numa casa de blocos' : `numa ${CASAS[p.modelo].nome.toLowerCase()}`}, ele esperava mais ${falta} ${falta > 1 ? 'melhorias' : 'melhoria'} de cômodo (${comSinal(exige)}).` : '';
@@ -73,9 +75,9 @@ function daRua(c: Cidade, p: Predio, m: Morador, viz: Viz): Indicador {
   const l: [number, string][] = [], poe = (n: number, frase: string) => { if (n) l.push([n, `${frase} (${comSinal(n)}).`]); };
   if (m.festa && m.festa.ate > c.relogio) poe(m.festa.pontos, 'Ainda está falando da festa');
   if (m.tipo !== 'palhaco') { const n = Math.max(0, ...viz.filter((v) => v.quem.tipo === 'palhaco' && peso(c, m, v.quem) <= 0).map((v) => rendimento(v.quem))); poe(FUNCAO.palhaco.humor * n, 'Tem palhaço na caixa, e ele acha graça'); }
-  p.utensilios.forEach((u, i) => { if (u && p.caido !== i) poe(DE_UTENSILIO[u].dono, `Adora ${COM_ARTIGO[u] ?? UTENSILIOS[u].pedido}`); });
+  p.utensilios.forEach((u, i) => { if (u && p.caido !== i && !p.desligados?.includes(u)) poe(DE_UTENSILIO[u].dono, `Adora ${COM_ARTIGO[u] ?? UTENSILIOS[u].pedido}`); });
   // barulho não passa pelo tapa-ouvidos
-  for (const { casa } of viz) casa.utensilios.forEach((u, i) => { if (u && casa.caido !== i && !(u === 'karaoke' && tem(p, 'tapaOuvidos'))) poe(DE_UTENSILIO[u].vizinho, PORQUE[u] ?? 'O vizinho incomoda'); });
+  for (const { casa } of viz) casa.utensilios.forEach((u, i) => { if (u && casa.caido !== i && !casa.desligados?.includes(u) && !(u === 'karaoke' && tem(p, 'tapaOuvidos'))) poe(DE_UTENSILIO[u].vizinho, PORQUE[u] ?? 'O vizinho incomoda'); });
   const pontos = Math.min(25, Math.max(-20, l.reduce((s, [n]) => s + n, 0))), pior = l.filter((x) => x[0] < 0).sort((a, b) => a[0] - b[0])[0], melhor = l.filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0])[0];
   return { pontos, frase: (pontos < 0 ? pior : melhor ?? pior)?.[1] ?? 'A rua está calma. Até demais.' };
 }
@@ -99,15 +101,16 @@ export function sentir(c: Cidade, aberto: boolean, r: Rua = rua(c)): { pararam: 
     const m = r.quem.get(x.predio);
     if (!m) continue;
     const a = alvo(c, x, m, r); if (a < m.humor) m.humor = a;
-    if (julgar(m, aberto)) (m.greve ? pararam : voltaram).push(m.id);
+    if (julgar(c, m, aberto)) (m.greve ? pararam : voltaram).push(m.id);
     if (m.pazes && (m.humor >= HUMOR.normal || m.humor >= a - 1e-6)) m.pazes = false;
   }
   return { pararam, voltaram };
 }
-/** A greve é sempre por causa do imposto. Com o jogo fechado nenhuma começa, e a que já existia continua. Verdadeiro quando algo mudou. */
-export function julgar(m: Morador, aberto: boolean): boolean {
+/** A greve do imposto: não espera o relógio da carta. A que vem de carta vencida só acaba quando a carta se resolve. Com o jogo fechado nenhuma começa, e a que já existia continua. Verdadeiro quando algo mudou. */
+export function julgar(c: Cidade, m: Morador, aberto: boolean): boolean {
+  if (m.porCarta) return false;
   if (m.greve && m.imposto <= 1 + 1e-9) { m.greve = false; m.pazes = true; return true; }
-  if (!m.greve && aberto && m.humor < HUMOR.greve && m.imposto > 1 + 1e-9) { m.greve = true; m.pazes = false; return true; }
+  if (!m.greve && aberto && m.humor < HUMOR.greve && m.imposto > 1 + 1e-9 && (m.tregua ?? 0) <= c.relogio) { m.greve = true; m.pazes = false; return true; }
   return false;
 }
 
@@ -119,7 +122,7 @@ export function pares(c: Cidade, r: Rua = rua(c)): { de: Morador; em: Morador; c
 }
 /** A carinha que aparece na hora de escolher a casa: feliz perto do amigo, brava perto de quem dá briga, para um lado ou para o outro. */
 export function carinha(c: Cidade, m: Boneco, onde: Erguido, menos: number | null = null): { cara: 'brava' | 'feliz' | 'neutra'; porque: string } {
-  const viz = vizinhas(c, onde).flatMap((v) => moradorDe(c, v.predio) ?? []).filter((q) => q.id !== menos && q.id !== m.id), briga = viz.find((q) => nivel(c, m, q) === 'desafeto') ?? viz.find((q) => nivel(c, m, q) === 'implica'), amigo = viz.find((q) => nivel(c, m, q) === 'amigo');
+  const viz = vizinhas(c, onde).flatMap((v) => moradorDe(c, v.predio) ?? []).filter((q) => q.id !== menos && q.id !== m.id), briga = viz.find((q) => nivel(c, m, q) === 'desafeto'), amigo = viz.find((q) => nivel(c, m, q) === 'amigo');
   return briga ? { cara: 'brava', porque: `Vai dar briga com ${briga.nome}, ${comArtigo(briga.tipo)}.` } : amigo ? { cara: 'feliz', porque: `Amigo de ${amigo.nome}, ${comArtigo(amigo.tipo)}.` } : { cara: 'neutra', porque: viz.length ? `${maiuscula(viz[0].nome)} mora na mesma caixa. Tudo em paz.` : 'Ninguém na caixa, por enquanto.' };
 }
 export const artigoDoPet = (m: Morador): string => (m.pet ? PETS[m.pet.tipo].artigo : 'o');

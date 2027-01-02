@@ -1,13 +1,14 @@
 // O progresso salvo: formato com número de versão, a cidade aberta, até três cópias guardadas, álbum único e arquivo de segurança.
 // Regra de ouro: uma atualização nunca apaga uma cidade. O que não der para ler fica guardado como estava.
-import { AREAS, CONSERTO, CORDA, DE_SUCATA, FERRAMENTAS, HUMOR, IMPOSTO, LOTES_POR_CAIXA, MINUTO, MONTE, QUARTEL, QUEBRA, QUINTAL, SNOW, TORRE, VAGAS_DE_UTENSILIO, type AreaId, type PredioId } from './precos.ts';
-import { ARMAS, BRINQUEDOS, CASAS, COMODOS, ENFEITES, ESTRAGOS, LISTA_DE_COMODOS, MATERIAIS, MISSOES, PETS, PREFEITOS, RARIDADES, UTENSILIOS, type ArmaId, type Classe, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type PetId, type Quer, type Raridade, type Tipo, type UtensilioId } from './conteudo/index.ts';
-import type { Boneco, Carta, Cidade, Comodo, Comodos, Endereco, Filhote, IndicadorId, Montinho, Morador, Motivo, Pet, Predio, Relacao, Servico, Soldado } from './cidade.ts';
+import { AREAS, CARTAS_NUMEROS, CONSERTO, CORDA, DE_SUCATA, FERRAMENTAS, HORA, HUMOR, IMPOSTO, LOTES_POR_CAIXA, MINUTO, MONTE, QUARTEL, QUEBRA, QUINTAL, SNOW, TORRE, VAGAS_DE_UTENSILIO, type AreaId, type PredioId } from './precos.ts';
+import { ARMAS, BRINQUEDOS, CASAS, COMODOS, ENFEITES, ESTRAGOS, LISTA_DE_COMODOS, LISTA_DE_PROBLEMAS, MATERIAIS, MISSOES, PETS, PREFEITOS, RARIDADES, TAREFAS, UTENSILIOS, type ArmaId, type Classe, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type PetId, type Problema, type Quer, type Raridade, type TarefaId, type Tipo, type UtensilioId } from './conteudo/index.ts';
+import type { Boneco, Carta, Cidade, Comodo, Comodos, Endereco, Filhote, Exposto, Montinho, Morador, Pet, Predio, Relacao, Servico, Soldado } from './cidade.ts';
 import { classeInicial } from './classes.ts';
 import { acomodar, emCaixas } from './mudanca.ts';
+import { assentar, comPrazo } from './mudanca-5.ts';
 import { novaCidade } from './nova.ts';
 
-export const VERSAO = 4, VAGAS_DE_COPIA = 3;
+export const VERSAO = 5, VAGAS_DE_COPIA = 3;
 export interface Album { moradores: string[]; animacoes: string[]; raros: string[]; vizinhos: string[]; facanhas: string[] }
 /** Uma cidade guardada como estava naquele instante. Nada anda dentro dela. */
 export interface Copia { id: string; feita: number; cidade: Cidade }
@@ -31,8 +32,12 @@ export const PASSOS: Record<number, (antigo: Record<string, unknown>) => Record<
     return { versao: 3, quando: s.quando, cidade: l.find(naMesa) ?? null, copias: l.filter((x) => !naMesa(x)).map((x) => ({ id: ehObjeto(x) ? `c-${String(x.id)}` : '', feita: ehObjeto(x) ? x.visto : 0, cidade: x })), anterior: null, apagadas: textos(s.apagadas).map((id) => `c-${id}`), album: s.album };
   },
   // 3 para 4: cada caixa virou um quarteirão, o soldado foi para o quartel e a cidade ganhou prefeito, pets, classes e relações. Vale para a mesa, as cópias e a rede de segurança.
-  3: (s) => { const cidade = (x: unknown) => (ehObjeto(x) ? emCaixas(x) : x), copia = (k: unknown) => (ehObjeto(k) ? { ...k, cidade: cidade(k.cidade) } : k); return { ...s, cidade: cidade(s.cidade), copias: lista(s.copias).map(copia), anterior: copia(s.anterior) }; },
+  3: (s) => emTodas(s, emCaixas),
+  // 4 para 5: os bairros se juntaram, as cartas ganharam prazo e cada tipo ficou com um desafeto só.
+  4: (s) => emTodas(s, comPrazo),
 };
+/** Aplica a mudança na mesa, nas cópias e na rede de segurança. */
+function emTodas(s: Record<string, unknown>, muda: (x: Record<string, unknown>) => Record<string, unknown>): Record<string, unknown> { const cidade = (x: unknown) => (ehObjeto(x) ? muda(x) : x), copia = (k: unknown) => (ehObjeto(k) ? { ...k, cidade: cidade(k.cidade) } : k); return { ...s, cidade: cidade(s.cidade), copias: lista(s.copias).map(copia), anterior: copia(s.anterior) }; }
 /** Uma cidade da versão 2: oficina pronta, sucata dividida por igual, todos com humor 65 e casa no nível 1. A moradia que estava quebrada passa a ter só um cômodo quebrado. */
 function modernizar(x: Record<string, unknown>): Record<string, unknown> {
   const n = inteiro(x.sucata, 0), parte = Math.floor(n / 3), sobra = n - parte * 3, relogio = numero(x.relogio, 0);
@@ -88,7 +93,6 @@ function lerServico(x: unknown): Servico | null {
   const pode = BRINQUEDOS[quem.tipo].estragos, bons = varios<Estrago>(x.estragos, ESTRAGOS).filter((e) => pode.includes(e));
   return { id: inteiro(x.id, 0), origem: um(x.origem, ['monte', 'morador', 'maquina', 'fabrica', 'chegada'] as const, 'monte'), quem, estragos: bons.length ? bons : [pode[0]], feitos: varios<Estrago>(x.feitos, ESTRAGOS) };
 }
-const INDICADORES: readonly IndicadorId[] = ['imposto', 'vizinhos', 'casa', 'conforto', 'rua'], MOTIVOS: readonly Motivo[] = ['humor', 'comodo', 'desejo', 'pirraca', 'greve'];
 function lerQuer(x: unknown): Quer | null {
   if (!ehObjeto(x)) return null;
   if (typeof x.utensilio === 'string' && Object.hasOwn(UTENSILIOS, x.utensilio)) return { utensilio: x.utensilio as UtensilioId };
@@ -109,16 +113,22 @@ function lerMorador(x: unknown): Morador | null {
     contente: numero(x.contente, 0), sofreu: ehObjeto(s) && typeof s.de === 'string' && Object.hasOwn(BRINQUEDOS, s.de) ? { de: s.de as Tipo, quando: numero(s.quando, 0) } : null, junta: numero(x.junta, 0, 0, 1e6),
     obra: ehObjeto(o) && typeof o.area === 'string' && Object.hasOwn(AREAS, o.area) ? { area: o.area as AreaId, lote: inteiro(o.lote, 0), comodo: um<ComodoId>(o.comodo, COMODOS, 'sala'), feito: numero(o.feito, 0, 0, 1) } : null,
     pet: lerPet(x.pet), filhote: lerFilhote(x.filhote), berco: numero(x.berco, 0), crias: inteiro(x.crias, 0),
-    festa: ehObjeto(x.festa) ? { pontos: numero(x.festa.pontos, 0, 0, 30), ate: numero(x.festa.ate, 0) } : null, festejou: talvez(x.festejou), grelha: talvez(x.grelha), levado: talvez(x.levado), ...(x.guardado === true ? { guardado: true as const } : {}),
+    festa: ehObjeto(x.festa) ? { pontos: numero(x.festa.pontos, 0, 0, 30), ate: numero(x.festa.ate, 0) } : null, festejou: talvez(x.festejou), grelha: talvez(x.grelha), levado: talvez(x.levado), ...(x.porCarta === true && x.greve === true ? { porCarta: true as const } : {}), ...(typeof x.tregua === 'number' ? { tregua: numero(x.tregua, 0) } : {}), ...(ehObjeto(x.queixou) ? { queixou: horas<Problema>(x.queixou, PROBLEMAS) } : {}), ...(x.guardado === true ? { guardado: true as const } : {}),
   };
 }
 const lerComodos = (x: unknown): Comodos => Object.fromEntries(LISTA_DE_COMODOS.map((k): [ComodoId, Comodo] => { const q = ehObjeto(x) && ehObjeto(x[k]) ? x[k] : {}; return [k, { nivel: inteiro(q.nivel, 1, 1, 3) as 1 | 2 | 3, quebrou: typeof q.quebrou === 'number' ? numero(q.quebrou, 0) : null, remendo: inteiro(q.remendo, 0, 0, 2) as 0 | 1 | 2, ...(q.agua === true ? { agua: true as const } : {}) }]; })) as unknown as Comodos;
 function lerCarta(x: unknown): Carta | null {
   if (!ehObjeto(x) || typeof x.texto !== 'string') return null;
-  return { id: inteiro(x.id, 0), de: inteiro(x.de, 0), elogio: x.elogio === true, motivos: lista(x.motivos).filter((m): m is Motivo => MOTIVOS.includes(m as Motivo)), texto: x.texto.slice(0, 160), culpa: typeof x.culpa === 'string' && Object.hasOwn(BRINQUEDOS, x.culpa) ? (x.culpa as Tipo) : null, causa: um<IndicadorId>(x.causa, INDICADORES, 'casa'), desde: numero(x.desde, 0), lida: x.lida === true, chamou: x.chamou === true, injusta: x.injusta === true, presente: inteiro(x.presente, 0, 0, 99), ...(x.snow === true ? { snow: true as const } : {}) };
+  const problema = LISTA_DE_PROBLEMAS.find((p) => p === x.problema) ?? null;
+  return {
+    id: inteiro(x.id, 0), de: inteiro(x.de, 0), desde: numero(x.desde, 0), texto: x.texto.slice(0, 160), lida: x.lida === true, problema, alvo: talvez(x.alvo), comodo: typeof x.comodo === 'string' && Object.hasOwn(COMODOS, x.comodo) ? (x.comodo as ComodoId) : null,
+    resta: problema && problema !== 'desejo' ? numero(x.resta, CARTAS_NUMEROS.prazo, 0, HORA) : null, culpa: typeof x.culpa === 'string' && Object.hasOwn(BRINQUEDOS, x.culpa) ? (x.culpa as Tipo) : null, injusta: x.injusta === true, chamou: x.chamou === true, elogio: x.elogio === true, presente: inteiro(x.presente, 0, 0, 99),
+    ...(x.treino === true ? { treino: true as const } : {}), ...(x.snow === true ? { snow: true as const } : {}),
+  };
 }
+const PROBLEMAS = Object.fromEntries(LISTA_DE_PROBLEMAS.map((p) => [p, 0])) as Record<Problema, number>;
 const horas = <T extends string>(x: unknown, de: Record<T, unknown>): Partial<Record<T, number>> => (ehObjeto(x) ? (Object.fromEntries(Object.entries(x).filter(([k, n]) => Object.hasOwn(de, k) && typeof n === 'number' && Number.isFinite(n))) as Partial<Record<T, number>>) : {});
-const lerRelacao = (x: unknown): Relacao | null => (ehObjeto(x) ? { valor: numero(x.valor, 0, -100, 100), juntos: numero(x.juntos, 0), ...Object.fromEntries((['presente', 'briga', 'snow', 'pirraca'] as const).flatMap((k) => (typeof x[k] === 'number' ? [[k, numero(x[k], 0)]] : []))) } : null);
+const lerRelacao = (x: unknown): Relacao | null => (ehObjeto(x) ? { valor: numero(x.valor, 0, -100, 100), juntos: numero(x.juntos, 0), ...(x.aparelho === true ? { aparelho: true as const } : {}), ...(ehObjeto(x.mudou) ? { mudou: { quanto: numero(x.mudou.quanto, 0, -200, 200), porque: texto(x.mudou.porque, '', 160), quando: numero(x.mudou.quando, 0) } } : {}), ...Object.fromEntries((['presente', 'briga', 'snow', 'pirraca', 'tarefa', 'agrado'] as const).flatMap((k) => (typeof x[k] === 'number' ? [[k, numero(x[k], 0)]] : []))) } : null);
 const quemPodeMandar = (x: unknown): Tipo | null => PREFEITOS.find((p) => p.tipo === x)?.tipo ?? null;
 function lerCopia(x: unknown): Copia | null { const cidade = ehObjeto(x) ? lerCidade(x.cidade) : null; return cidade && ehObjeto(x) ? { id: texto(x.id, `c-${cidade.id}`, 60), feita: numero(x.feita, 0), cidade } : null; }
 
@@ -133,7 +143,7 @@ export function lerCidade(x: unknown): Cidade | null {
     if (!ehObjeto(y)) return null;
     const tipo = um<PredioId>(y.tipo, { ...DE_SUCATA, casa: 0 }, 'casa'), m = (tipo === 'casa' || tipo === 'barraco') && typeof y.morador === 'number' && c.moradores.some((b) => b.id === y.morador) ? y.morador : null;
     return { tipo, modelo: um<ModeloDeCasa>(y.modelo, CASAS, 'papelao'), nivel: inteiro(y.nivel, 1, 1, 99), morador: m, guardado: numero(y.guardado, 0), uso: numero(y.uso, 0), quebrado: y.quebrado === true && tipo !== 'casa' && tipo !== 'barraco', comodos: lerComodos(y.comodos), utensilios: Array.from({ length: VAGAS_DE_UTENSILIO }, (_, i) => { const u = lista(y.utensilios)[i]; return typeof u === 'string' && Object.hasOwn(UTENSILIOS, u) ? (u as UtensilioId) : null; }), abalo: typeof y.abalo === 'number' ? numero(y.abalo, 0) : null,
-      gasto: { sucata: numero(ehObjeto(y.gasto) ? y.gasto.sucata : 0, 0), bolinhas: numero(ehObjeto(y.gasto) ? y.gasto.bolinhas : 0, 0) }, ...(typeof y.vago === 'number' ? { vago: numero(y.vago, 0) } : {}), ...(typeof y.caido === 'number' ? { caido: inteiro(y.caido, 0, 0, VAGAS_DE_UTENSILIO - 1) } : {}), ...(lerEndereco(y.sofa) ? { sofa: lerEndereco(y.sofa)! } : {}),
+      gasto: { sucata: numero(ehObjeto(y.gasto) ? y.gasto.sucata : 0, 0), bolinhas: numero(ehObjeto(y.gasto) ? y.gasto.bolinhas : 0, 0) }, ...(typeof y.vago === 'number' ? { vago: numero(y.vago, 0) } : {}), ...(typeof y.caido === 'number' ? { caido: inteiro(y.caido, 0, 0, VAGAS_DE_UTENSILIO - 1) } : {}), ...(lerEndereco(y.sofa) ? { sofa: lerEndereco(y.sofa)! } : {}), ...(typeof y.coco === 'number' ? { coco: numero(y.coco, 0) } : {}), ...(varios<UtensilioId>(y.desligados, UTENSILIOS).length ? { desligados: varios<UtensilioId>(y.desligados, UTENSILIOS) } : {}), ...(ehObjeto(y.enfeite) ? { enfeite: { qual: inteiro(y.enfeite.qual, 0, 0, 9), ate: numero(y.enfeite.ate, 0) } } : {}),
       ...(tipo === 'mineradora' && y.desligada === true ? { desligada: true as const } : {}), ...(tipo === 'mineradora' && y.forno === true ? { forno: true as const } : {}) };
   };
   for (const a of Object.keys(AREAS) as AreaId[]) { const l = x.areas[a]; if (Array.isArray(l)) c.areas[a] = Array.from({ length: LOTES_POR_CAIXA }, (_, i) => predio(l[i])); }
@@ -161,12 +171,14 @@ export function lerCidade(x: unknown): Cidade | null {
   c.prefeitura = inteiro(x.prefeitura, 1, 1, 99);
   c.cartas = v(x.cartas, lerCarta).filter((k) => c.moradores.some((m) => m.id === k.de));
   if (ehObjeto(x.ditas)) for (const t of Object.keys(BRINQUEDOS) as Tipo[]) if (Array.isArray(x.ditas[t])) c.ditas[t] = lista(x.ditas[t]).filter((f): f is string => typeof f === 'string').slice(-80);
-  if (ehObjeto(x.partida)) c.partida = { cartas: inteiro(x.partida.cartas, 0), elogios: inteiro(x.partida.elogios, 0), pares: textos(x.partida.pares), aberta: numero(x.partida.aberta, 0), proxima: numero(x.partida.proxima, c.partida.proxima, -HUMOR.passo), roubos: inteiro(x.partida.roubos, 0), passeata: horas<AreaId>(x.partida.passeata, AREAS), pets: inteiro(x.partida.pets, 0) };
+  if (ehObjeto(x.partida)) c.partida = { carta: numero(x.partida.carta, CARTAS_NUMEROS.primeira), cartas: inteiro(x.partida.cartas, 0), elogios: inteiro(x.partida.elogios, 0), pares: textos(x.partida.pares), aberta: numero(x.partida.aberta, 0), proxima: numero(x.partida.proxima, c.partida.proxima, -HUMOR.passo), roubos: inteiro(x.partida.roubos, 0), passeata: horas<AreaId>(x.partida.passeata, AREAS), pets: inteiro(x.partida.pets, 0) };
   if (ehObjeto(x.fora)) c.fora = { tempo: numero(x.fora.tempo, 0), quebras: inteiro(x.fora.quebras, 0), aberto: numero(x.fora.aberto, 0), roubo: x.fora.roubo === true };
   if (ehObjeto(x.missoes)) c.missoes = { desde: horas<MissaoId>(x.missoes.desde, MISSOES), feitas: horas<MissaoId>(x.missoes.feitas, MISSOES), injustas: inteiro(x.missoes.injustas, 0) };
   if (ehObjeto(x.energia)) c.energia = { paineis: inteiro(x.energia.paineis, 0), baterias: inteiro(x.energia.baterias, 0) };
   for (const r of ['profissoes', 'vizinhos', 'amigos', 'exercito', 'investimentos', 'emprestimos', 'catastrofes'] as const) c[r] = lista(x[r]);
+  c.expostos = v(x.expostos, (y): Exposto | null => { const q = ehObjeto(y) ? lista(y.quem).map((n) => inteiro(n, 0)) : []; return ehObjeto(y) && typeof y.area === 'string' && Object.hasOwn(c.areas, y.area) && q.length === 2 ? { area: y.area as AreaId, que: um<TarefaId>(y.que, TAREFAS, 'plantar'), quem: [q[0], q[1]], frase: texto(y.frase, '', 160), ate: numero(y.ate, 0) } : null; }).slice(0, 60);
   if (x.acomodar === true) acomodar(c);
+  if (x.assentar === true) assentar(c);
   return c;
 }
 

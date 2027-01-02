@@ -1,9 +1,9 @@
 // A vida dos moradores, em passos de cinco minutos: felicidade, funções, cômodos que quebram, o mecânico, pirraças, desejos, filhotes, festas e cartas.
 // O passo é contado na idade da cidade. Assim, uma noite inteira de uma vez dá o mesmo que a noite aos pedaços, com o jogo aberto ou fechado.
 import { CARTAS_NUMEROS, CASA, COMODO, DESEJO, DIA, FUNCAO, HORA, HUMOR, MINUTO, PAGA, PASSEATA, PIRRACA, TURISTAS_DO_HOLOFOTE, type AreaId } from './precos.ts';
-import { CARTAS, LISTA_DE_COMODOS, relacao, type ComodoId, type MissaoId, type Tipo } from './conteudo/index.ts';
-import { caixasAbertas, clima, dado, impostoCobrado, marcar, nivelInteiro, pagar, quebradosDaCasa, receber, rendimento, type Carta, type Cidade, type Endereco, type Erguido, type Morador } from './cidade.ts';
-import { cansouDeEsperar, conferir, elogiar, frase } from './correio.ts';
+import { CARTAS, LISTA_DE_COMODOS, provoca, relacao, type ComodoId, type MissaoId, type Tipo } from './conteudo/index.ts';
+import { caixasAbertas, casaDe, clima, dado, impostoCobrado, marcar, nivelInteiro, pagar, quebradosDaCasa, receber, rendimento, type Carta, type Cidade, type Endereco, type Erguido, type Morador } from './cidade.ts';
+import { conferir, elogiar, frase, prazo, queixas, reclamar } from './correio.ts';
 import { consertado, sortearDesejo } from './casa.ts';
 import { subir } from './classes.ts';
 import { festejar, type Festa } from './festas.ts';
@@ -12,7 +12,7 @@ import { alvo, daCaixa, julgar, pares, petAtivo, petsAtivos, rua, tem, type Rua 
 import { seguinte } from './mapa.ts';
 import { conferirMissoes } from './missoes.ts';
 import { carregar, travessura, type Travessura } from './pets.ts';
-import { conviver, nivel, pirracou } from './relacoes.ts';
+import { conviver, nivel, pirracou, temAparelho } from './relacoes.ts';
 
 /** O que aconteceu e a cena pode querer mostrar. */
 export interface Vivido {
@@ -20,12 +20,12 @@ export interface Vivido {
   cataram: number; recolheram: number; turistas: number;
   quebraramComodos: { onde: Endereco; comodo: ComodoId; bravo: boolean }[];
   consertaram: { onde: Endereco; comodo: ComodoId; quem: number }[];
-  pirracas: Pirraca[]; cartas: Carta[]; missoes: MissaoId[];
+  pirracas: Pirraca[]; cartas: Carta[]; /** Cartas que acabaram porque o motivo acabou, e quem entrou em greve por uma carta vencida. */ resolvidas: Carta[]; venceram: number[]; missoes: MissaoId[];
   grevistas: number[]; subiram: number[]; filhotes: { quem: number; que: 'nasceu' | 'cresceu' }[]; festas: Festa[]; travessuras: Travessura[]; passeata: { area: AreaId; quem: number[] } | null;
 }
-/** `qual` 0 é a do desafeto; 1, a da segunda implicância. `estreia` é o bóing da primeira partida. `gato`: ele encarou o vizinho, e ninguém perdeu nada. */
+/** `qual` 0 é a do desafeto; 1, a provocação leve de quem nem é desafeto: ninguém perde nada. `estreia` é o bóing da primeira partida. `gato`: ele encarou o vizinho, e ninguém perdeu nada. */
 export interface Pirraca { de: number; em: number; qual: 0 | 1; doeu: boolean; estreia?: boolean; gato?: boolean }
-export const nadaVivido = (): Vivido => ({ cataram: 0, recolheram: 0, turistas: 0, quebraramComodos: [], consertaram: [], pirracas: [], cartas: [], missoes: [], grevistas: [], subiram: [], filhotes: [], festas: [], travessuras: [], passeata: null });
+export const nadaVivido = (): Vivido => ({ cataram: 0, recolheram: 0, turistas: 0, quebraramComodos: [], consertaram: [], pirracas: [], cartas: [], resolvidas: [], venceram: [], missoes: [], grevistas: [], subiram: [], filhotes: [], festas: [], travessuras: [], passeata: null });
 
 /** Um passo. `aberto` só importa para começar greve, para o limite de estragos da ausência e para quem é chamado à rua. */
 export function viver(c: Cidade, aberto: boolean, v: Vivido): void {
@@ -37,11 +37,11 @@ export function viver(c: Cidade, aberto: boolean, v: Vivido): void {
   for (const x of r.casas) { const m = r.quem.get(x.predio); if (m) { trabalhar(c, x, m, h, r, v); v.cataram += receber(c, 'sucata', carregar(c, x, m, h, r)); } }
   consertos(c, r, v);
   for (const x of r.casas) { const m = r.quem.get(x.predio); if (m) estragar(c, x, m, aberto, r, v); }
-  for (const p of pares(c, r)) if (!p.de.greve && p.de.levado === null && p.em.levado === null && descansou(c, p.em) && dado(c, c.relogio, 'pirraca', p.de.id, p.em.id) < HUMOR.passo / (3 * HORA)) v.pirracas.push(pirracar(c, p.de, p.em));
+  for (const p of pares(c, r)) if (!temAparelho(c, p.de, p.em) && !p.de.greve && p.de.levado === null && p.em.levado === null && descansou(c, p.em) && dado(c, c.relogio, 'pirraca', p.de.id, p.em.id) < HUMOR.passo / (3 * HORA)) v.pirracas.push(pirracar(c, p.de, p.em));
   for (const a of caixasAbertas(c)) conviver(c, daCaixa(c, a, r).map((y) => y.m));
   for (const x of r.casas) { const m = r.quem.get(x.predio); if (!m) continue; desejar(c, x, m); const f = ninar(c, x, m); if (f) v.filhotes.push({ quem: m.id, que: f }); }
   v.festas.push(...festejar(c, r));
-  v.cartas.push(...conferir(c, aberto, r));
+  const k = conferir(c, aberto, r); v.cartas.push(...k.novas); v.resolvidas.push(...k.resolvidas);
   v.missoes.push(...conferirMissoes(c, r));
 }
 
@@ -49,7 +49,7 @@ export function viver(c: Cidade, aberto: boolean, v: Vivido): void {
 function animar(c: Cidade, x: Erguido, m: Morador, aberto: boolean, h: number, r: Rua, v: Vivido): void {
   const a = alvo(c, x, m, r);
   m.humor = m.humor < a ? Math.min(a, m.humor + HUMOR.sobe * h) : a;
-  if (julgar(m, aberto) && m.greve) v.grevistas.push(m.id);
+  if (julgar(c, m, aberto) && m.greve) v.grevistas.push(m.id);
   if (m.pazes && (m.humor >= HUMOR.normal || m.humor >= a - 1e-6)) m.pazes = false;
 }
 
@@ -124,50 +124,56 @@ export const MINUTOS_POR_COMODO = FUNCAO.mecanico.comodo / MINUTO;
 const descansou = (c: Cidade, m: Morador): boolean => !m.sofreu || c.relogio - m.sofreu.quando >= PIRRACA.descanso;
 /** Apronta. Tira felicidade no máximo uma vez por dia de cada vítima, e nunca quebra nada. O gato da casa encara, e a pirraça não dói. */
 export function pirracar(c: Cidade, de: Morador, em: Morador, estreia = false, r: Rua = rua(c)): Pirraca {
-  const casa = r.casas.find((x) => r.quem.get(x.predio) === em), gato = em.pet?.tipo === 'gato' && !!casa && petAtivo(c, casa, em, r), doeu = descansou(c, em) && !gato;
+  const leve = !relacao(de.tipo, em.tipo) && provoca(de.tipo, em.tipo), casa = r.casas.find((x) => r.quem.get(x.predio) === em), gato = em.pet?.tipo === 'gato' && !!casa && petAtivo(c, casa, em, r), doeu = !leve && descansou(c, em) && !gato;
   if (doeu) { em.humor = Math.max(0, em.humor - PIRRACA.tira); em.sofreu = { de: de.tipo, quando: c.relogio }; }
-  pirracou(c, de, em);
+  if (!leve) pirracou(c, de, em);
   const par = `${de.id}-${em.id}`; if (!c.partida.pares.includes(par)) c.partida.pares.push(par);
-  return { de: de.id, em: em.id, qual: relacao(de.tipo, em.tipo) === 1 ? 1 : 0, doeu, ...(estreia ? { estreia } : {}), ...(gato ? { gato } : {}) };
+  return { de: de.id, em: em.id, qual: leve ? 1 : 0, doeu, ...(estreia ? { estreia } : {}), ...(gato ? { gato } : {}) };
 }
 
 // ---------- desejos ----------
 function desejar(c: Cidade, x: Erguido, m: Morador): void {
-  if (cansouDeEsperar(c, m)) m.desejo = null;
+  if (m.desejo && c.relogio - m.desejo.desde >= DESEJO.dura) m.desejo = null;
   if (m.desejo || m.contente > c.relogio || dado(c, c.relogio, 'desejo', m.id) >= HUMOR.passo / DESEJO.acada) return;
   const q = sortearDesejo(c, x, CARTAS[m.tipo].desejos.map((d) => d.quer), dado(c, c.relogio, 'qual desejo', m.id));
   if (q) m.desejo = { quer: q, desde: c.relogio, inveja: null };
 }
 
 // ---------- o que o jogador vê acontecer ----------
-/** Com o jogo aberto, a rua não espera o relógio: uma pirraça por par de desafetos em cada partida, a primeira carta com hora marcada, uma travessura de pet e, às vezes, um elogio. */
+/** Com o jogo aberto, a rua não espera o relógio: uma pirraça por par de desafetos em cada partida, as cartas de tempos em tempos, uma travessura de pet e, às vezes, um elogio. */
 export function encenar(c: Cidade, tempo: number, v: Vivido): void {
   const p = c.partida, r = rua(c);
-  p.aberta += tempo; p.proxima -= tempo;
+  p.aberta += tempo; p.proxima -= tempo; p.carta -= tempo;
   // a festa começa na hora em que os quatro se acertam
   v.festas.push(...festejar(c, r));
   const parados = daCaixa(c, c.aberta, r).filter(({ m }) => m.greve), ultima = p.passeata[c.aberta];
   if (parados.length >= PASSEATA.quantos && (ultima === undefined || p.aberta - ultima >= PASSEATA.repete)) { p.passeata[c.aberta] = p.aberta; v.passeata = { area: c.aberta, quem: parados.map(({ m }) => m.id) }; }
+  // quem tem do que reclamar espera a vez: nunca duas cartas juntas
+  if (p.carta <= 0) { const k = podeReclamar(c, r) ? reclamar(c, r) : null; p.carta = k ? CARTAS_NUMEROS.intervalo : CARTAS_NUMEROS.tenta; if (k) { if (k.resta !== null && casaDe(c, k.de)?.area === c.aberta) k.chamou = true; v.cartas.push(k); } }
   if (p.proxima > 0) return;
   p.proxima = PIRRACA.intervalo;
   if (estrear(c, v, r)) return;
   // pet e vizinho se revezam: nenhum dos dois toma a partida inteira
   if (p.pets % 2 === 0) { const t = travessura(c, r); if (t) { p.pets++; v.travessuras.push(t); return; } } else p.pets++;
-  const falta = pares(c, r).filter((x) => x.casaDe.area === c.aberta && !x.de.greve && x.de.levado === null && x.em.levado === null && !p.pares.includes(`${x.de.id}-${x.em.id}`)).sort((a, b) => relacao(b.de.tipo, b.em.tipo) - relacao(a.de.tipo, a.em.tipo))[0];
+  const falta = pares(c, r).filter((x) => x.casaDe.area === c.aberta && !temAparelho(c, x.de, x.em) && !x.de.greve && x.de.levado === null && x.em.levado === null && !p.pares.includes(`${x.de.id}-${x.em.id}`))[0] ?? provocacoes(c, r).find((x) => !p.pares.includes(`${x.de.id}-${x.em.id}`));
   if (falta && c.marcos.includes('primeiraCarta')) { v.pirracas.push(pirracar(c, falta.de, falta.em, false, r)); return; }
   const feliz = p.elogios < CARTAS_NUMEROS.elogios ? c.moradores.filter((m) => clima(m) === 'festa' && !c.cartas.some((k) => k.de === m.id)) : [];
-  if (feliz.length) v.cartas.push(elogiar(c, feliz[Math.floor(dado(c, c.relogio, 'feliz') * feliz.length)]));
+  const bom = feliz.length ? elogiar(c, feliz[Math.floor(dado(c, c.relogio, 'feliz') * feliz.length)]) : null; if (bom) v.cartas.push(bom);
 }
+/** Quem só provoca: uma cena leve entre vizinhos que não são desafetos. Amigo não provoca. */
+const provocacoes = (c: Cidade, r: Rua): { de: Morador; em: Morador }[] => { const l = daCaixa(c, c.aberta, r).map((y) => y.m).filter((m) => m.levado === null && !m.greve); return l.flatMap((de) => l.filter((em) => em !== de && provoca(de.tipo, em.tipo) && nivel(c, de, em) === 'neutro').map((em) => ({ de, em }))); };
+/** Na primeira partida, a primeira queixa é a do urso, roteirizada. Sem os dois atores, qualquer um abre o correio depois de um tempo. */
+const podeReclamar = (c: Cidade, r: Rua): boolean => c.marcos.includes('primeiraCarta') || (c.relogio > 15 * MINUTO && r.quem.size >= 3);
 /** A primeira carta é roteirizada: o palhaço faz bóing, o urso acorda e escreve. Sem isso, a primeira partida acabaria sem a melhor parte. */
 function estrear(c: Cidade, v: Vivido, r: Rua): boolean {
   if (c.marcos.includes('primeiraCarta')) return false;
   const gente = daCaixa(c, c.aberta, r).map((y) => y.m).filter((m) => m.levado === null), urso = gente.find((m) => m.tipo === 'urso'), palhaco = gente.find((m) => m.tipo === 'palhaco');
-  if (!urso || !palhaco) return false;
+  if (!urso || !palhaco || queixas(c).length >= CARTAS_NUMEROS.abertas) return false;
   marcar(c, 'primeiraCarta');
   v.pirracas.push(pirracar(c, palhaco, urso, true, r));
   c.cartas = c.cartas.filter((k) => k.de !== urso.id);
-  const lista = CARTAS.urso.contra.palhaco!, k: Carta = { id: c.proximo++, de: urso.id, elogio: false, motivos: ['pirraca'], texto: frase(c, 'urso', lista.slice(0, 1), 0, lista), culpa: 'palhaco', causa: 'vizinhos', desde: c.relogio, lida: false, chamou: true, injusta: false, presente: 0 };
-  c.partida.cartas++; c.cartas.push(k); v.cartas.push(k);
+  const lista = CARTAS.urso.contra.palhaco!, k: Carta = { id: c.proximo++, de: urso.id, desde: c.relogio, texto: frase(c, 'urso', lista.slice(0, 1), 0, lista), lida: false, problema: 'vizinho', alvo: palhaco.id, comodo: null, resta: prazo(c), culpa: 'palhaco', injusta: false, chamou: true, elogio: false, presente: 0, ...(marcar(c, 'treino') ? { treino: true as const } : {}) };
+  (urso.queixou ??= {}).vizinho = c.relogio; c.partida.cartas++; c.partida.carta = CARTAS_NUMEROS.intervalo; c.cartas.push(k); v.cartas.push(k);
   return true;
 }
 /** Força uma situação, para testar sem esperar dias. */

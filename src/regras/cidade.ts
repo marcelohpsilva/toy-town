@@ -1,7 +1,7 @@
 // A cidade: o que ela guarda e as contas que saem disso. Nada aqui muda a cidade nem sabe desenhar.
 // Quem muda: `tempo.ts` (o relógio), `obras.ts` (construir, melhorar, quebrar), `quintal.ts` (sucata, torre e soldados) e `oficina.ts` (brinquedos).
 import { AREAS, BAIRROS, BARRACO, CAIXAS, CASA, CLASSES, COMODO, DE_SUCATA, FORNO, FUNCIONA, HUMOR, MINERADORA, MODELOS, NIVEL, PAGA, PLACA_SOLAR, PREFEITURA, QUARTEL, QUEBRA, REFORMA, RENDA, SO_BOLINHAS, type AreaId, type DeSucata, type Moeda, type PredioId } from './precos.ts';
-import { LISTA_DE_COMODOS, MATERIAIS, PERSONAGENS, type ArmaId, type Classe, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type PetId, type Quer, type Raridade, type Tipo, type UtensilioId } from './conteudo/index.ts';
+import { LISTA_DE_COMODOS, MATERIAIS, PERSONAGENS, type ArmaId, type Classe, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type PetId, type Problema, type Quer, type TarefaId, type Raridade, type Tipo, type UtensilioId } from './conteudo/index.ts';
 
 /** Um brinquedo com nome próprio. `cores` guarda só os pedaços pintados. */
 export interface Boneco { id: number; tipo: Tipo; nome: string; mania: number; tom: number; cores: Partial<Record<string, string>>; enfeite: Enfeite; raridade: Raridade }
@@ -34,6 +34,12 @@ export interface Morador extends Boneco {
   festa: { pontos: number; ate: number } | null; festejou: number | null; grelha: number | null;
   /** A Snow levou. Volta sozinho nesta hora. */
   levado: number | null;
+  /** A greve veio de uma carta vencida, e não do imposto. */
+  porCarta?: true;
+  /** Até quando o imposto não provoca outra greve: ele acabou de ser atendido. */
+  tregua?: number;
+  /** Quando ele reclamou de cada coisa pela última vez. */
+  queixou?: Partial<Record<Problema, number>>;
   /** Trabalhador que já morou na cidade e espera outra casa na oficina, guardado. */
   guardado?: true;
 }
@@ -44,15 +50,35 @@ export interface Filhote { nome: string; nasceu: number; nobre: boolean | null }
 /** Mora no quartel. */
 export interface Soldado extends Boneco { arma: ArmaId; junta: number }
 /** Uma dupla: de -100 a 100. As horas dizem quando foi o último presente, a última briga e a última fuga da Snow vista a dois. */
-export interface Relacao { valor: number; juntos: number; presente?: number; briga?: number; snow?: number; pirraca?: number }
+export interface Relacao { valor: number; juntos: number; presente?: number; briga?: number; snow?: number; pirraca?: number; tarefa?: number;
+  /** Os dois têm o aparelho da dupla: nada de pirraça entre eles. `agrado` é a última vez em que ele aproximou os dois. */
+  aparelho?: true; agrado?: number;
+  /** A última mudança, para o painel contar: quanto, por quê e quando. */
+  mudou?: { quanto: number; porque: string; quando: number } }
+/** O que dois vizinhos fizeram juntos, torto, exposto no quintal da caixa até `ate`. */
+export interface Exposto { area: AreaId; que: TarefaId; quem: [number, number]; frase: string; ate: number }
 export interface Obra extends Endereco { comodo: ComodoId; feito: number }
 /** Um cômodo. `quebrou` é a hora em que quebrou, ou null; `remendo`, os blocos coloridos que o mecânico deixou: 1 é só colorido, 2 é feio de propósito. */
 export interface Comodo { nivel: 1 | 2 | 3; quebrou: number | null; remendo: 0 | 1 | 2; /** Foi o pato que alagou. */ agua?: true }
 export type Comodos = Record<ComodoId, Comodo>;
-export type Motivo = 'humor' | 'comodo' | 'desejo' | 'pirraca' | 'greve';
 export type IndicadorId = 'imposto' | 'vizinhos' | 'casa' | 'conforto' | 'rua';
-/** Uma carta. `motivos` são as queixas que ainda valem: quando acabam, a carta some sozinha. `causa` é o indicador que mais pesava quando ela foi escrita. */
-export interface Carta { id: number; de: number; elogio: boolean; motivos: Motivo[]; texto: string; culpa: Tipo | null; causa: IndicadorId; desde: number; lida: boolean; /** Uma das que interrompem: o morador vai para a rua reclamar. */ chamou: boolean; /** O vizinho acusado não tinha culpa. */ injusta: boolean; presente: number; /** Fala da Snow. Some sozinha e não segura a queixa seguinte. */ snow?: true }
+/** Uma carta. Queixa tem um `problema` de verdade, mesmo quando o texto culpa o vizinho, e some quando ele acaba. */
+export interface Carta {
+  id: number; de: number; desde: number; texto: string; lida: boolean;
+  /** Null: não é queixa. É um elogio, ou alguém comentando a visita da Snow. */
+  problema: Problema | null;
+  /** O vizinho que incomoda de verdade e o cômodo que quebrou, quando é o caso. */
+  alvo: number | null; comodo: ComodoId | null;
+  /** Milissegundos de relógio que faltam para virar greve. Null: carta sem relógio. Zero: venceu. */
+  resta: number | null;
+  /** A primeira da cidade só ensina a resolver: não vira greve. */
+  treino?: true;
+  /** De quem o texto fala mal, e se a culpa era mesmo dele. */
+  culpa: Tipo | null; injusta: boolean;
+  /** Ele saiu para a rua com ela na mão. */
+  chamou: boolean;
+  elogio: boolean; presente: number; snow?: true;
+}
 /** Uma construção. `guardado` espera um toque: bolinhas na porta da moradia, sucata na caçamba da mineradora. `uso` é o tempo desde a obra ou o último conserto. */
 export interface Predio { tipo: PredioId; modelo: ModeloDeCasa; nivel: number; morador: number | null; guardado: number; uso: number; quebrado: boolean;
   /** Só nas moradias. `abalo` é a hora do último cômodo quebrado: no máximo um por dia. */
@@ -63,6 +89,12 @@ export interface Predio { tipo: PredioId; modelo: ModeloDeCasa; nivel: number; m
   vago?: number;
   /** O utensílio que o gato derrubou, pela vaga, e para onde a formiga levou o sofá. */
   caido?: number; sofa?: Endereco;
+  /** O presente que a Snow deixou na porta, e desde quando. */
+  coco?: number;
+  /** Utensílios que o jogador desligou: não fazem bem ao dono nem mal ao vizinho. */
+  desligados?: UtensilioId[];
+  /** Enfeite de tralha na parede da sala, e até quando vale. */
+  enfeite?: { qual: number; ate: number };
   /** Mineradora: sobrou de antes e espera ser vendida, ou está derretendo vidro. */
   desligada?: true; forno?: true }
 export const comodosNovos = (): Comodos => Object.fromEntries(LISTA_DE_COMODOS.map((k) => [k, { nivel: 1, quebrou: null, remendo: 0 }])) as unknown as Comodos;
@@ -128,10 +160,12 @@ export interface Cidade {
   foto: string;
   prefeitura: number;
   cartas: Carta[];
+  /** As tarefas a dois que ainda estão à vista. */
+  expostos: Exposto[];
   /** Frases que já saíram, por brinquedo: cada uma só volta depois de todas as outras. */
   ditas: Partial<Record<Tipo, string[]>>;
   /** Zera a cada visita: quantas cartas já interromperam, quantos elogios vieram, que pares já fizeram pirraça e o tempo até a próxima cena. */
-  partida: { cartas: number; elogios: number; pares: string[]; aberta: number; proxima: number; roubos: number; passeata: Partial<Record<AreaId, number>>; pets: number };
+  partida: { /** Tempo de jogo até a próxima queixa poder chegar. */ carta: number; cartas: number; elogios: number; pares: string[]; aberta: number; proxima: number; roubos: number; passeata: Partial<Record<AreaId, number>>; pets: number };
   /** Com o jogo fechado: há quanto tempo e quantos cômodos já quebraram. */
   fora: { tempo: number; quebras: number; /** Tempo sem escudo e se a Snow já passou nesta ausência. */ aberto: number; roubo: boolean };
   /** Quando cada missão em andamento começou a valer, quando cada uma foi cumprida e quantas cartas injustas o jogador resolveu. */
@@ -261,7 +295,7 @@ export const semComeco = (c: Cidade): boolean => !c.marcos.includes('tutorial') 
 export const casaDe = (c: Cidade, id: number): Erguido | undefined => moradias(c).find((x) => x.predio.morador === id);
 export const quebradosDaCasa = (p: Predio): ComodoId[] => LISTA_DE_COMODOS.filter((k) => p.comodos[k].quebrou !== null);
 /** O utensílio está na casa e em pé: o que o gato derrubou não funciona até alguém tocar nele. */
-export const temUtensilio = (p: Predio, u: UtensilioId): boolean => p.utensilios.some((x, i) => x === u && p.caido !== i);
+export const temUtensilio = (p: Predio, u: UtensilioId): boolean => p.utensilios.some((x, i) => x === u && p.caido !== i) && !p.desligados?.includes(u);
 /** Quanto do efeito de um cômodo vale agora: quebrado, ele não ajuda. */
 export const nivelInteiro = (p: Predio, k: ComodoId): 1 | 2 | 3 => (p.comodos[k].quebrou === null ? p.comodos[k].nivel : 1);
 /** O balde segura a goteira por um dia; o pato mora embaixo dela. */

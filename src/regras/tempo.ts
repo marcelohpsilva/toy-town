@@ -1,11 +1,11 @@
 // O relógio da cidade: o que rende, chega, cansa e quebra enquanto o tempo passa, com o jogo aberto ou fechado.
-import { CONSERTO, CORDA, HORA, HUMOR, MONTE, PIRRACA, RENDA, SNOW } from './precos.ts';
+import { CARTAS_NUMEROS, CONSERTO, CORDA, HORA, HUMOR, MONTE, PIRRACA, RENDA, SNOW } from './precos.ts';
 import { conferirPorta, faltaParaChegar } from './chegadas.ts';
 import { cacamba, escavaPorHora, forca, moradias, predios, rendaDoPredio, vidroPorHora, type Boneco, type Cidade, type Erguido, type Endereco } from './cidade.ts';
 import { cansar, proximaQuebra, quebrar } from './obras.ts';
 import { enguicar, quebrarMaquina } from './oficina.ts';
 import { passarQuintal } from './quintal.ts';
-import { chamarOsBravos } from './correio.ts';
+import { chamarOsBravos, correr, queixas } from './correio.ts';
 import { protegida } from './quartel.ts';
 import { devolver, roubarNaAusencia, type Roubo } from './snow.ts';
 import { encenar, nadaVivido, viver, type Vivido } from './vida.ts';
@@ -20,8 +20,9 @@ export interface Passagem extends Vivido {
   /** Vidro que o forno derreteu, quem apareceu na porta, quem a Snow devolveu e o que ela levou com o jogo fechado. */
   vidro: number; chegaram: Servico[]; voltaram: number[]; roubo: Roubo | null;
 }
-/** Leva a cidade até `agora`. Imposto, felicidade e consertos andam igual com o jogo fechado; a mineradora rende menos. Pausada, a cidade só acerta a hora: nada anda. */
-export function passar(c: Cidade, agora: number, aberto: boolean): Passagem {
+/** Leva a cidade até `agora`. Imposto, felicidade e consertos andam igual com o jogo fechado; a mineradora rende menos. Pausada, a cidade só acerta a hora: nada anda.
+ *  `lendo`: há uma carta aberta na tela. A cidade continua, mas o relógio das cartas espera. */
+export function passar(c: Cidade, agora: number, aberto: boolean, lendo = false): Passagem {
   const tempo = Math.max(0, agora - c.visto), saida: Passagem = { tempo, aluguel: 0, escavada: 0, trouxeram: 0, punhados: 0, parou: false, enguicou: null, quebraram: [], vidro: 0, chegaram: [], voltaram: [], roubo: null, ...nadaVivido() };
   c.visto = agora;
   if (!tempo || c.pausada) { if (c.pausada) saida.tempo = 0; return saida; }
@@ -41,7 +42,8 @@ export function passar(c: Cidade, agora: number, aberto: boolean): Passagem {
     if (quebra.quem && quebra.quando <= resta) { quebrar(c, quebra.quem); saida.quebraram.push({ area: quebra.quem.area, lote: quebra.quem.lote }); }
     resta -= passo;
   }
-  if (aberto) encenar(c, tempo, saida);
+  if (aberto) { if (!lendo) { const g = correr(c, tempo); saida.grevistas.push(...g); saida.venceram.push(...g); } encenar(c, tempo, saida); }
+  c.expostos = c.expostos.filter((e) => e.ate > c.relogio);
   const m = c.maquina;
   if (m?.pronta && m.corda > 0) {
     const anda = Math.min(tempo, m.corda);
@@ -69,7 +71,7 @@ function render(c: Cidade, tempo: number, aberto: boolean, saida: Passagem): voi
 }
 /** Começo de uma visita: um sossego, os mais bravos na rua, e a Snow só depois. */
 export function abrir(c: Cidade): void {
-  c.partida = { cartas: 0, elogios: 0, pares: [], aberta: 0, proxima: PIRRACA.primeira, roubos: 0, passeata: {}, pets: 0 };
+  c.partida = { carta: CARTAS_NUMEROS.primeira, cartas: queixas(c).length,  elogios: 0, pares: [], aberta: 0, proxima: PIRRACA.primeira, roubos: 0, passeata: {}, pets: 0 };
   chamarOsBravos(c);
   c.snow.cartas = 0; c.snow.espera = Math.max(c.snow.espera, SNOW.sossego);
 }

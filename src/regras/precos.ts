@@ -187,7 +187,7 @@ export const IMPOSTO = {
   gratis: 20, acima: -7,
 };
 export const VIZINHOS = {
-  desafeto: -15, implica: -8, amigo: 6, minimo: -30, maximo: 12,
+  desafeto: -8, amigo: 6, melhor: 8, minimo: -16, maximo: 12,
   /** Quanto da implicância passa por cada defesa. Com mais de uma, vale só a melhor. */
   abafado: 0.5, cerca: [1, 0.75, 0.5],
 };
@@ -282,8 +282,11 @@ export const PET = { porCaixa: 2, agrado: 5, preferido: 8, apronta: DIA, formiga
 // ---------- relações e festas ----------
 export const RELACAO = {
   /** Onde cada faixa começa, e com quanto cada dupla nasce. */
-  desafeto: -40, implica: -10, amigo: 30, inicio: { desafeto: -60, implica: -30, neutro: 0, amigo: 40 },
-  dia: 5, presente: 15, precoDoPresente: 10, festa: 10, snow: 3, apartar: 3, brigar: -5, pirraca: -3,
+  desafeto: -40, amigo: 30, melhor: 70, inicio: { desafeto: -40, neutro: 0, amigo: 40 },
+  /** Daqui para cima eles se aturam numa festa, mesmo sem serem amigos. */ paz: -10,
+  dia: 5, presente: 15, precoDoPresente: 10, mediacao: 10, tarefa: 20, /** O resultado da tarefa fica exposto por este tempo. */ exposta: DIA,
+  /** O aparelho da dupla acaba com a pirraça e aproxima um pouco por dia. */ aparelho: { preco: 15, dia: 5 },
+  festa: 10, snow: 3, apartar: 3, brigar: -5, pirraca: -3,
   /** Sucata que cai de uma briga inteira. Cada dupla só conta uma briga por dia. */
   cai: 5,
 };
@@ -297,17 +300,27 @@ export const PASSEATA = { quantos: 3, repete: 5 * MINUTO, dura: 20 * SEGUNDO };
 
 // ---------- cartas e missões ----------
 export const CARTAS_NUMEROS = {
-  /** Humor em que ele reclama e humor em que a queixa some. */
-  reclama: 45, passa: 55,
-  /** No máximo tantas interrompem o jogador por partida; as outras viram envelope em cima da casa. */
-  porPartida: 3, elogios: 1,
-  /** Com desafeto ao lado, esta parte das cartas culpa o desafeto. */
+  /** Abaixo desta felicidade, imposto acima do recomendado vira carta. Acima dela, só a partir de tantas vezes o recomendado. */
+  reclama: 45, caro: 1.2,
+  /** Cartas abertas ao mesmo tempo na cidade, e queixas novas por partida. A vencida continua contando. */
+  abertas: 2, porPartida: 3, elogios: 1,
+  /** O relógio da carta. Só anda com o jogo aberto e nenhuma carta sendo lida. Venceu, greve. */
+  prazo: 10 * MINUTO,
+  /** A mesma casa não repete a mesma causa antes disto. */
+  repete: DIA,
+  /** Tempo de jogo aberto até a primeira queixa da partida e entre uma e outra; sem ninguém para reclamar, tenta de novo logo. */
+  primeira: 45 * SEGUNDO, intervalo: 150 * SEGUNDO, tenta: 15 * SEGUNDO,
+  /** Casa sem nenhum cômodo melhorado vira queixa depois deste tempo. */
+  simples: 6 * HORA,
+  /** Resolvida a carta, o imposto não provoca outra greve antes disto. */
+  tregua: HORA,
+  /** Com vizinho de quem falar mal, esta parte das cartas põe a culpa nele. */
   culpa: 0.7,
   /** A queixa de pirraça passa sozinha. */
   pirraca: DIA,
   /** Presente que vem com o elogio, em sucata. */
   presente: 6,
-  /** Depois de urso e palhaço morando na cidade, a primeira carta chega em tanto tempo de jogo aberto. */
-  estreia: 25 * SEGUNDO, entre: 20 * SEGUNDO,
 };
+/** O enfeite de tralha: a saída barata de quem acha a casa simples. Vale como reforma por uns dias. */
+export const ENFEITE = { preco: 10, dura: 3 * DIA };
 export const MISSAO = { paz: { humor: 50, dura: DIA }, festa: 3, detetive: 5, bonzinho: DIA, ferreiro: 3 * DIA };

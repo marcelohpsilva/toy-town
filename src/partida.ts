@@ -1,9 +1,9 @@
 // A partida: relógio, ações do jogador e o que cada uma provoca. Não desenha nem grava. Avisa quem faz isso.
-import { caixasAbertas, casaDe, marcar, moradias, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, type Boneco, type Carta, type Cidade, type Endereco, type Montinho, type Morador, type Predio, type Preco, type Servico } from './regras/cidade';
+import { caixasAbertas, casaDe, marcar, moradias, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, type Boneco, type Carta, type Cidade, type Endereco, type Exposto, type Montinho, type Morador, type Predio, type Preco, type Servico } from './regras/cidade';
 import { cobrar, consertarComodo, instalar, mandarEmbora, mudarDeCasa, porUtensilio, reagir, reformarComodo, tirarUtensilio, type Despejo, type PrecoDaReforma } from './regras/casa';
 import { recusar } from './regras/chegadas';
 import { promover } from './regras/classes';
-import { LISTA_DE_COMODOS, LISTA_DE_PETS, type ArmaId, type ComodoId, type Estrago, type FerramentaId, type ModeloDeCasa, type PetId, type Tipo, type UtensilioId } from './regras/conteudo';
+import { LISTA_DE_COMODOS, LISTA_DE_PETS, type ArmaId, type ComodoId, type Estrago, type FerramentaId, type ModeloDeCasa, type PetId, type TarefaId, type Tipo, type UtensilioId } from './regras/conteudo';
 import { conferir, jogarFora, ler } from './regras/correio';
 import { construirOficina, fabricar } from './regras/fabrica';
 import { ninar, virarInquilino, virarTrabalhador } from './regras/filhotes';
@@ -12,7 +12,8 @@ import { abrirCaixa, construir, melhorar, precoDaCaixa, precoDaMelhoria, precoDo
 import { adotar, aprontar, arrumar } from './regras/pets';
 import { eleger, subirPrefeitura } from './regras/prefeitura';
 import { precoDaRecarga, recarregar, treinar } from './regras/quartel';
-import { acabarBriga, mexer, presentear } from './regras/relacoes';
+import { acabarBriga, mexer } from './regras/relacoes';
+import { aparelhar, desligar, julgarBriga, limparCasa, presentearVizinho, resolver, tarefaJuntos, type Resolvido, type SaidaId } from './regras/saidas';
 import { irEmbora, planejar, revirar, roubar, type Roubo, type Visita } from './regras/snow';
 import { cavar, comprar, consertar, darCorda, entregar, pintar, type Achado, type Entrega } from './regras/oficina';
 import { CASA, DE_UTENSILIO, DIA, FERRAMENTAS, FILHOTE, FESTA, MINUTO, OFICINA, PREFEITURA, QUARTEL, type AreaId, type PredioId } from './regras/precos';
@@ -32,6 +33,8 @@ export type Acontecimento =
   | { que: 'vendeu'; onde: Endereco; predio: Predio; venda: Venda } | { que: 'despejou'; onde: Endereco; despejo: Despejo } | { que: 'recusou'; quem: Morador; sucata: number }
   | { que: 'greve'; pararam: number[]; voltaram: number[] } | { que: 'pausou'; sim: boolean }
   | { que: 'adotou'; id: number; pet: PetId; nome: string } | { que: 'arrumou'; onde: Endereco; sofa: boolean } | { que: 'cresceu'; pais: number; novo: Morador; onde: Endereco | null }
+  /** Cartas que acabaram agora, por uma saída ou porque o motivo sumiu. */
+  | { que: 'resolveu'; cartas: Carta[]; como: Resolvido | null } | { que: 'mediou'; certo: number; outro: number } | { que: 'aparelho'; de: number; em: number } | { que: 'juntos'; exposto: Exposto } | { que: 'limpou'; onde: Endereco }
   | { que: 'presente'; de: number; em: number } | { que: 'briga'; de: number; em: number; apartou: boolean; /** Null: a dupla já brigou hoje, e esta não contou. */ sucata: number | null }
   | { que: 'escudo'; custou: Preco } | { que: 'treinou'; id: number; arma: ArmaId } | { que: 'alavanca'; onde: Endereco; forno: boolean } | { que: 'comprou'; ferramenta: FerramentaId; custou: number }
   | { que: 'consertou'; servico: number; estrago: Estrago } | { que: 'entregou'; servico: Servico; entrega: Entrega }
@@ -48,11 +51,15 @@ export type Ficha =
 /** Menos que isto fora do jogo não conta como uma visita nova. */
 const VISITA = 5 * MINUTO;
 
+const ehResolvido = (r: unknown): r is Resolvido => typeof r === 'object' && r !== null && 'saida' in r && 'carta' in r;
+
 export class Partida {
   salvo: Salvo = novoSalvo();
   private ouvintes = new Set<(a: Acontecimento) => void>();
   /** Chamado quando algo que vale a pena guardar mudou. */
   aoMudar: () => void = () => {};
+  /** Há uma carta aberta na tela: o relógio de todas espera. */
+  lendo = false;
   /** Hora do aparelho. Os testes trocam por um relógio de mentira. */
   agora: () => number = Date.now;
 
@@ -65,10 +72,11 @@ export class Partida {
     const c = this.cidade;
     if (!c) return null;
     this.passar();
-    const greve = new Set(c.moradores.filter((m) => m.greve).map((m) => m.id)), caixas = new Set(Object.keys(c.areas)), r = faz(c);
+    const abertas = c.cartas.filter((k) => k.problema !== null), greve = new Set(c.moradores.filter((m) => m.greve).map((m) => m.id)), caixas = new Set(Object.keys(c.areas)), r = faz(c);
     if (r === null || r === undefined || r === false) return null;
     const a = conta(r as NonNullable<T>, c); if (a) this.avisar(a);
     for (const area of caixasAbertas(c)) if (!caixas.has(area) && !(a?.que === 'caixa' && a.area === area)) this.avisar({ que: 'caixa', area, custou: null });
+    const fora = abertas.filter((k) => !c.cartas.includes(k) && c.moradores.some((m) => m.id === k.de)); if (fora.length) this.avisar({ que: 'resolveu', cartas: fora, como: ehResolvido(r) ? r : null });
     const pararam = c.moradores.filter((m) => m.greve && !greve.has(m.id)).map((m) => m.id), voltaram = c.moradores.filter((m) => !m.greve && greve.has(m.id)).map((m) => m.id);
     if (pararam.length || voltaram.length) this.avisar({ que: 'greve', pararam, voltaram });
     return r;
@@ -90,8 +98,8 @@ export class Partida {
   passar(): Passagem | null {
     const c = this.cidade;
     if (!c) return null;
-    const p = passar(c, this.agora(), true);
-    if (p.tempo) this.avisar({ que: 'passou', passagem: p }, !!(p.punhados || p.parou || p.enguicou || p.quebraram.length || p.quebraramComodos.length || p.consertaram.length || p.pirracas.length || p.cartas.length || p.missoes.length || p.grevistas.length || p.chegaram.length || p.voltaram.length || p.festas.length || p.filhotes.length || p.subiram.length || p.travessuras.length));
+    const p = passar(c, this.agora(), true, this.lendo);
+    if (p.tempo) this.avisar({ que: 'passou', passagem: p }, !!(p.punhados || p.parou || p.enguicou || p.quebraram.length || p.quebraramComodos.length || p.consertaram.length || p.pirracas.length || p.cartas.length || p.resolvidas.length || p.venceram.length || p.missoes.length || p.grevistas.length || p.chegaram.length || p.voltaram.length || p.festas.length || p.filhotes.length || p.subiram.length || p.travessuras.length));
     return p;
   }
   /** O jogador voltou. Com o jogo fechado tudo rende menos, e a corda continua gastando. */
@@ -161,7 +169,17 @@ export class Partida {
   adotar(id: number, pet: PetId): boolean { return !!this.agir((c) => adotar(c, id, pet), (_, c) => ({ que: 'adotou', id, pet, nome: c.moradores.find((m) => m.id === id)!.pet!.nome })); }
   /** O filhote cresceu: aprende um ofício ou muda para uma casa vaga. */
   encaminhar(id: number, para: Tipo | Endereco): boolean { return !!this.agir((c) => (typeof para === 'string' ? virarTrabalhador(c, id, para) : virarInquilino(c, id, para)), (novo) => ({ que: 'cresceu', pais: id, novo, onde: typeof para === 'string' ? null : para })); }
-  presentear(de: number, em: number): boolean { return !!this.agir((c) => { const a = c.moradores.find((m) => m.id === de), b = c.moradores.find((m) => m.id === em); return !!a && !!b && presentear(c, a, b); }, () => ({ que: 'presente', de, em })); }
+  presentear(de: number, em: number): boolean { return !!this.agir((c) => presentearVizinho(c, de, em), () => ({ que: 'presente', de, em })); }
+  /** O aparelho da dupla, feito e entregue na hora. */
+  aparelhar(de: number, em: number): boolean { return !!this.agir((c) => aparelhar(c, de, em), () => ({ que: 'aparelho', de, em })); }
+  /** O prefeito decidiu a briga. Só existe com carta aberta entre os dois. */
+  mediar(certo: number, outro: number): boolean { return !!this.agir((c) => julgarBriga(c, certo, outro), () => ({ que: 'mediou', certo, outro })); }
+  tarefaJuntos(de: number, em: number, que: TarefaId): Exposto | null { return this.agir((c) => tarefaJuntos(c, de, em, que), ({ exposto }) => ({ que: 'juntos', exposto }))?.exposto ?? null; }
+  /** Uma saída da carta: paga, faz e fecha. */
+  resolver(carta: number, saida: SaidaId): Resolvido | null { return this.agir((c) => resolver(c, carta, saida), () => ({ que: 'mudou' })); }
+  /** O toque que tira o presente da Snow da porta ou as formigas do quintal. */
+  limpar(onde: Endereco): boolean { return !!this.agir((c) => limparCasa(c, onde), () => ({ que: 'limpou', onde })); }
+  ligar(onde: Endereco, u: UtensilioId, sim: boolean): boolean { return !!this.agir((c) => { const p = c.areas[onde.area]?.[onde.lote]; if (!p?.utensilios.includes(u)) return false; desligar(p, u, !sim); reagir(c); return true; }, () => ({ que: 'mudou' })); }
   /** A briga da rua terminou: o jogador apartou ou deixou rolar. */
   acabarBriga(de: number, em: number, apartou: boolean): number | null { let n: number | null = null; this.agir((c) => { const a = c.moradores.find((m) => m.id === de), b = c.moradores.find((m) => m.id === em); if (a && b) n = acabarBriga(c, a, b, apartou); return true; }, () => ({ que: 'briga', de, em, apartou, sucata: n })); return n; }
   recarregar(): boolean { let custou: Preco | null = null; return !!this.agir((c) => { custou = precoDaRecarga(c); return recarregar(c); }, () => ({ que: 'escudo', custou: custou! })); }
