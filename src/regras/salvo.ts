@@ -139,6 +139,7 @@ export function lerCidade(x: unknown): Cidade | null {
   for (const a of Object.keys(AREAS) as AreaId[]) { const l = x.areas[a]; if (Array.isArray(l)) c.areas[a] = Array.from({ length: LOTES_POR_CAIXA }, (_, i) => predio(l[i])); }
   c.areas.encomenda ??= Array.from({ length: LOTES_POR_CAIXA }, () => null);
   c.pausada = x.pausada === true; c.aberta = um<AreaId>(x.aberta, Object.keys(c.areas) as AreaId[], 'encomenda');
+  if (ehObjeto(x.vista) && (['x', 'z', 'd', 'az'] as const).every((k) => typeof (x.vista as Record<string, unknown>)[k] === 'number')) c.vista = { x: numero(x.vista.x, 0, -60, 60), z: numero(x.vista.z, 0, -60, 60), d: numero(x.vista.d, 20, 1, 300), az: numero(x.vista.az, 0, -7, 7) };
   c.tropa = v(x.tropa, lerSoldado); c.escudo = numero(x.escudo, 0, 0, c.relogio + QUARTEL.niveis.at(-1)!.escudo);
   if (ehObjeto(x.estoque)) for (const u of Object.keys(UTENSILIOS) as UtensilioId[]) { const n = inteiro(x.estoque[u], 0, 0, 999); if (n) c.estoque[u] = n; }
   if (ehObjeto(x.relacoes)) for (const [k, y] of Object.entries(x.relacoes)) { const r = /^\d+-\d+$/.test(k) ? lerRelacao(y) : null; if (r) c.relacoes[k] = r; }

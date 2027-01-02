@@ -35,7 +35,7 @@ import { Oficio } from '../cidade/oficio';
 import { Monte } from '../cidade/monte';
 import { OficinaDaAba } from '../cidade/oficina';
 import { CORES_DE_SUCATA } from '../cidade/pecinhas';
-import { CAIXA, CALCADA, CASA_GRANDE, LATA, LOTES, MONTE_EM, OFICINA_EM, PRACA, SOMBRA, VAGA, chaoEm, indice, lugarDoMontinho, naRua, noLote, semGrama, vista, vistaDaPraca, vistaDoLote, type Ponto } from '../cidade/planta';
+import { CAIXA, CALCADA, CASA_GRANDE, LATA, LOTES, MONTE_EM, OFICINA_EM, PRACA, SOMBRA, VAGA, chaoEm, indice, lugarDoMontinho, naRua, noLote, semGrama, vista, vistaDaPraca, vistaDoBairro, vistaDoLote, type Ponto } from '../cidade/planta';
 import { Quartel } from '../cidade/quartel';
 import { Rua } from '../cidade/rua';
 import { Torre } from '../cidade/torre';
@@ -148,7 +148,8 @@ export class CenaCidade extends Cena {
   // ---------- entrar e sair ----------
   entrar(anim: Anim, trocou: boolean): void {
     const { quintal: q } = this.m;
-    this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = true;
+    this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = this.m.palco.naCidade = true;
+    this.m.palco.aoAssumir = () => { this.foco = this.porta = null; };
     if (trocou) {
       q.esconderCidade(true); for (const r of q.robos) r.visible = false;
       q.cortarGrama(semGrama); q.focarSombra(...SOMBRA); this.enquadrar();
@@ -158,7 +159,7 @@ export class CenaCidade extends Cena {
   }
   override sair(): void {
     const { quintal: q } = this.m;
-    this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
+    this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = this.m.palco.naCidade = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
     this.ensaio = this.mira = this.lar = this.muda = null; this.armado = -1; this.vaiEnsinar = false;
     this.visita.parar(); this.vindo = null; this.elenco.trambolho.estacionar(); this.rua.parar(); this.eventos.parar(); this.bichos.parar(); this.oficio.parar(); this.foco = null;
     q.esconderCidade(false); q.cortarGrama(null);
@@ -190,7 +191,7 @@ export class CenaCidade extends Cena {
     const f = this.ficha, praca = this.cidade?.aberta === PRACA.area, aqui = (o: Endereco) => o.area === this.cidade?.aberta, perto = (x: number, y: number, z: number, l: number, a: number, elevacao: number): Enquadro => ({ x, y, z, meiaLargura: l, meiaAltura: a, elevacao, folga: 0.95 });
     let e = vista();
     // ela é grande e late por cima do muro: com a Snow aqui, a câmera recua um pouco para caber
-    if (!f && this.visita.passando) e = { ...e, meiaLargura: 3.12 };
+    if (!f && this.visita.passando) e = { ...vistaDoBairro(), meiaLargura: 3.12 };
     if (this.porta) { const i = indice(this.porta), o = noLote(i, 'casa'); e = perto(o.x, LOTES[i].y + 0.3, o.z + 0.12, 0.5, 0.5, 0.42); }
     else if (this.foco && !f) e = perto(this.foco.x, chaoEm(this.foco) + 0.38, this.foco.z, this.foco.largo ? 1.75 : 1.15, this.foco.largo ? 1.25 : 0.85, 0.5);
     else if (f?.tipo === 'construir' && f.onde && aqui(f.onde)) e = vistaDoLote(indice(f.onde));
@@ -199,9 +200,17 @@ export class CenaCidade extends Cena {
     else if ((f?.tipo === 'prefeitura' || f?.tipo === 'eleicao') && praca) e = vistaDaPraca();
     else if (f && 'id' in f && f.tipo !== 'carta' && f.tipo !== 'soldado' && this.cidade) { const x = casaDe(this.cidade, f.id); if (x && aqui(x)) e = vistaDoLote(indice(x)); }
     else if (f?.tipo === 'maquina') e = perto(VAGA.x, 0.4, VAGA.z - 0.1, 1.3, 0.9, 0.5);
-    else if (f?.tipo === 'tutorial') e = [vista(), perto(0, 0.2, 3.9, 2.7, 1.9, 0.74), perto(1.35, 0.4, 3.3, 1.5, 1.15, 0.58), perto(0, 0.2, 0.9, 2.7, 2.5, 0.8), vistaDoLote(0), vistaDoLote(0), perto(-0.9, 0.35, 1.7, 1.5, 1.1, 0.55), vista()][f.passo];
+    else if (f?.tipo === 'tutorial') e = [vistaDoBairro(), perto(0, 0.2, 3.9, 2.7, 1.9, 0.74), perto(1.35, 0.4, 3.3, 1.5, 1.15, 0.58), perto(0, 0.2, 0.9, 2.7, 2.5, 0.8), vistaDoLote(0), vistaDoLote(0), perto(-0.9, 0.35, 1.7, 1.5, 1.1, 0.55), vistaDoBairro()][f.passo];
     this.m.palco.enquadrar(e, voltar);
   }
+  /** Cidade que acabou de aparecer abre onde o jogador parou. A do tutorial não mexe na câmera de ninguém. */
+  private aVista(c: Cidade | null): void { const { mapa } = this.m.palco; if (!this.ensaio) { mapa.por(c?.vista ?? mapa.comeco); this.aberta = true; } }
+  /** A câmera já está no lugar certo desta cidade: daqui em diante, o que o jogador fizer fica guardado. */
+  private aberta = false; private anota = 1;
+  private guardarVista(dt: number, c: Cidade): void { if (this.ensaio || !this.aberta || (this.anota -= dt) > 0) return; this.anota = 1; c.vista = this.m.palco.mapa.vista; }
+  /** O botão Centralizar só aparece quando faz falta. */
+  get perdida(): boolean { const { mapa } = this.m.palco; return this.emCena && !this.ensaio && !this.estreando && (mapa.girada || mapa.longe); }
+  centralizar(): void { this.olhar(null); this.m.palco.mapa.centralizar(); this.ocioso = 0; }
   // ---------- a câmera segue a graça ----------
   /** A cena de rua que a câmera foi ver de perto. */
   private foco: (Ponto & { largo?: boolean; fica?: boolean }) | null = null; private focado = 0;
@@ -214,7 +223,7 @@ export class CenaCidade extends Cena {
   private seguirARua(dt: number): void {
     const ev = this.eventos.cena, pet = this.bichos.cena, viva = this.rua.ocupada || !!ev || !!pet;
     if (this.foco) { this.focado += dt; if (!viva || this.ficha || (!this.foco.fica && this.focado > 6)) this.olhar(null); return; }
-    if (this.ficha || this.porta || this.ensaio || this.visita.passando || this.m.palco.deslizando) return;
+    if (this.ficha || this.porta || this.ensaio || this.visita.passando) return;
     const c = this.cidade!, o = this.rua.novidade;
     if (ev && !ev.visto) { const k = `zoom|${ev.nome}`, nova = !c.cenas[k] || ev.nome === 'despedida'; if (nova && this.ocioso > (ev.nome === 'despedida' ? 0 : 1.5)) { c.cenas[k] = ['1']; this.eventos.olhou(); this.olhar({ ...ev.onde, largo: ev.nome !== 'despedida', fica: ev.nome === 'despedida' }); } return; }
     // bagunça de pet é uma por dia, então vale sempre a visita; os números com o preferido, só na estreia
@@ -254,7 +263,7 @@ export class CenaCidade extends Cena {
   private refazer(ja: boolean): void {
     const c = this.cidade, m = this.m;
     // cada cidade conta os brinquedos do um em diante: a gente de uma nunca vira a da outra
-    if (this.quem !== (c?.id ?? '')) this.elenco.esvaziar();
+    if (this.quem !== (c?.id ?? '')) { this.elenco.esvaziar(); this.aVista(c); }
     this.quem = c?.id ?? '';
     let dura = 0;
     if (c && this.aEscrever) { dura = this.maquete.escrever(c.nome); for (let q = 0; q < dura; q += 0.62) m.dizer('giz', { vol: 0.9 }, q); m.dizer('achado', { tom: 2 }, dura + 0.1); this.ocioso = 0; } else this.maquete.batizar(c?.nome ?? '');
@@ -395,10 +404,9 @@ export class CenaCidade extends Cena {
   /** A caixa antiga sai por um lado e a nova entra pelo outro. A que acabou de ser aberta cai do céu. */
   private trocarDeCaixa(area: AreaId, de: AreaId): void {
     const { m } = this, l = Object.keys(AREAS), dir = l.indexOf(area) > l.indexOf(de) ? 1 : -1, cai = this.caindo; this.caindo = false; this.agenda = []; m.dizer('papelao', { vol: 0.5, tom: dir * 2 });
-    m.palco.deslizar(dir, () => { this.refazer(true); this.enquadrar(false); if (!cai) return;
-      const t = this.maquete.cair() + 0.26; this.placas.forEach((p, i) => { if (this.predio(i)) return; p.raiz.visible = false; this.agendar(t + 0.4 + 0.08 * i, () => { p.raiz.visible = !this.predio(i); p.brotar(); m.dizer('toco', { vol: 0.5, tom: i }); }); });
+    this.refazer(true); this.enquadrar(false); if (!cai) return;
+    const t = this.maquete.cair() + 0.26; this.placas.forEach((p, i) => { if (this.predio(i)) return; p.raiz.visible = false; this.agendar(t + 0.4 + 0.08 * i, () => { p.raiz.visible = !this.predio(i); p.brotar(); m.dizer('toco', { vol: 0.5, tom: i }); }); });
       this.agendar(t - 0.05, () => { m.dizer('caixaCai'); m.palco.tremer(1.6); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; m.sopros.soltar('poeira', P.set(2.4 * Math.cos(a), 0.06, -0.5 + 3 * Math.sin(a)), D.set(Math.cos(a), 0.5, Math.sin(a)), 1.5); } }); this.agendar(t + 1, () => { m.dizer('caixaNova', { vol: 0.8 }); });
-    });
   }
   /** O prédio desmonta em pó, e o dinheiro sai dele. */
   private vendido(i: number, a: Extract<Acontecimento, { que: 'vendeu' }>, c: Cidade): void {
@@ -839,7 +847,7 @@ export class CenaCidade extends Cena {
   avancar(dt: number, t: number, anim: Anim): void {
     const { m, elenco } = this, { palco } = m, livre = anim === 'parado', c = this.cidade;
     if (c?.pausada && !this.ensaio) { palco.passo.x = palco.passo.z = 0; return; }
-    this.ocioso += dt;
+    this.ocioso += dt; if (c) this.guardarVista(dt, c);
     for (const x of [...this.agenda]) if ((x.falta -= dt) <= 0) { const i = this.agenda.indexOf(x); if (i >= 0) { this.agenda.splice(i, 1); x.faz(); } }
     if (this.estreia >= 0) this.abrirCaixa(dt);
     this.maquete.avancar(dt, t); this.terrenos.avancar(dt); this.prefeitura.avancar(dt, this.passo === 'prefeitura' && this.ocioso > PACIENCIA && !this.ficha ? 1 : 0); this.brilhoDoEscudo(dt, c); this.bancada.avancar(dt, t, (this.passo === 'oficina' || this.passo === 'fabricar') && !this.ficha ? 1 : 0);
@@ -849,7 +857,7 @@ export class CenaCidade extends Cena {
     m.vidro.noMundo(0, 0.12, palco.distancia * 0.56, this.vitrine);
     this.monte.avancar(dt, this.vitrine);
     if (c) { this.oficio.avancar(dt, livre && !this.ensaio, c); this.aRua(dt, c, livre); }
-    const rua = livre && !this.ensaio && !this.visita.passando && !this.vindo && !palco.deslizando;
+    const rua = livre && !this.ensaio && !this.visita.passando && !this.vindo;
     this.eventos.avancar(dt, rua && !this.rua.ocupada && !this.ficha); this.rua.avancar(dt, rua && !this.eventos.ocupado && !this.eventos.pendente, c); this.bichos.avancar(dt, rua && !this.rua.ocupada && !this.eventos.ocupado, c);
     elenco.caseiros = !!this.ensaio; elenco.avancar(dt, t, anim); this.rua.fechar(); this.eventos.fechar(); this.bichos.fechar(); this.oficio.fechar(); if (c) this.seguirARua(dt);
     if (c) {
@@ -861,8 +869,8 @@ export class CenaCidade extends Cena {
     }
     // a Snow só passa quando a calçada está livre
     const passeio = elenco.trambolho.fase;
-    if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && !this.vindo && !palco.deslizando && snowPronta(c) && c.catada > 0 && !this.rua.ocupada && !this.eventos.ocupado && (passeio === 'fora' || passeio === 'parado') && m.snow.pronta) { const v = m.partida!.snowChega(); if (v) this.anunciar(v, c); }
-    if (this.vindo && !this.visita.passando && !palco.deslizando && (this.vindo.t -= dt) <= 0) { if (this.visita.comecar(this.vindo.v)) { m.dizer('latido', { vol: 0.5 }); this.olhar(null); this.enquadrar(false); this.ocioso = 0; } else this.vindo = null; }
+    if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && !this.vindo && snowPronta(c) && c.catada > 0 && !this.rua.ocupada && !this.eventos.ocupado && (passeio === 'fora' || passeio === 'parado') && m.snow.pronta) { const v = m.partida!.snowChega(); if (v) this.anunciar(v, c); }
+    if (this.vindo && !this.visita.passando && (this.vindo.t -= dt) <= 0) { if (this.visita.comecar(this.vindo.v)) { m.dizer('latido', { vol: 0.5 }); this.olhar(null); this.enquadrar(false); this.ocioso = 0; } else this.vindo = null; }
     if (this.visita.passando) { this.visita.avancar(dt); if (!this.visita.passando && !this.foco) this.enquadrar(false); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
     this.apontar(dt); this.avisar(dt);
     palco.passo.x = palco.passo.z = 0;

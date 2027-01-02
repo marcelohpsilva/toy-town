@@ -141,6 +141,7 @@ function NaCidade({ jogo }: { jogo: Jogo }) {
     <>
       <div className={`topo cidade${guardado ? ' guardado' : conta ? ' so-contador' : ''}`} ref={topo} inert={aula || guardado}><TopoDaCidade jogo={jogo} />{!aula && <FaixaDaCaixa jogo={jogo} />}</div>
       <div className="base cidade lugar-cidade" ref={base} hidden={!!ficha}><BaseDaCidade jogo={jogo} /></div>
+      {jogo.podeCentralizar && <button className="tecla pequena centralizar" onClick={() => jogo.centralizar()}><Figura nome="bussola" tam={22} />Centralizar</button>}
       <PapelAberto jogo={jogo} />
     </>
   );

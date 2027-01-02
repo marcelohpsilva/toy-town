@@ -90,6 +90,8 @@ export interface Cidade {
   moradores: Morador[];
   /** A caixa que está na tela. */
   aberta: AreaId;
+  /** Onde o jogador deixou a câmera, para a cidade abrir no mesmo lugar. */
+  vista?: { x: number; z: number; d: number; az: number };
   /** Prontos, sentados no banco da oficina à espera de uma casa. Não pagam imposto, e a felicidade deles fica parada. */
   esperando: Morador[];
   /** Os soldados do quartel, e a hora, na idade da cidade, em que o escudo acaba. */

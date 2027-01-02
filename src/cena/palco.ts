@@ -1,6 +1,7 @@
 // Desenha a cena: câmera com o dedo, quadros por segundo e nitidez que se ajusta ao aparelho.
 import * as THREE from 'three';
 import { aproximar, limitar, misturar } from '../nucleo/matematica';
+import { CAMERA, Mapa } from './mapa';
 
 export interface Enquadro {
   /** Centro do que precisa aparecer e metade da largura e da altura. */
@@ -9,10 +10,8 @@ export interface Enquadro {
   elevacao: number; lado?: number;
   /** Quanto o dedo pode girar para cada lado, em radianos. Sem isto, a câmera dá a volta inteira. */
   folga?: number;
-  /** Com a câmera perto, um dedo passeia pela cena, até esta distância do centro, em vez de girar. */
-  passeia?: { x: number; z: number };
-  /** Com a caixa inteira na tela, um dedo para o lado puxa a caixa vizinha em vez de girar a câmera. */
-  desliza?: boolean;
+  /** A câmera é do jogador: vale a posição dele no mapa da cidade, e o resto do enquadramento não conta. */
+  mapa?: boolean;
   /** O que não pode sair da tela, do fundo até a beira da frente. Numa tela baixa a câmera escorrega e recua só o que faltar. */
   cabe?: { fundo: { y: number; z: number }; beira: { y: number; z: number } };
 }
@@ -31,9 +30,9 @@ export interface Medida { qps: number; pior: number; ms: number; triangulos: num
 
 export class Palco {
   readonly ren: THREE.WebGLRenderer;
-  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.05, 90);
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.05, 260);
   private alvo = new THREE.Vector3();
-  private atual = { x: 0, y: 1, z: 0, d: 6, el: 0.2 };
+  private atual = { x: 0, y: 1, z: 0, d: 6, el: 0.2, az: 0 };
   private enquadro: Enquadro = { x: 0, y: 1, z: 0, meiaLargura: 1.6, meiaAltura: 1.3, elevacao: 0.16 };
   private lado = 0; private alto = 0; private zoom = 1;
   private vLado = 0;
@@ -52,25 +51,16 @@ export class Palco {
   aoPegar: (x: number, y: number) => boolean = () => false;
   aoArrastar: (x: number, y: number) => void = () => {};
   aoSoltar: (x: number, y: number) => void = () => {};
-  /** O dedo empurrou a caixa para o lado: -1 pede a anterior, 1 a seguinte. Falso quando não há vizinha, e ela volta. */
-  aoDeslizar: (dir: 1 | -1) => boolean = () => false;
-  /** Dois dedos se fechando além do limite: o jogador quer ver a cidade inteira. */
-  aoAfastar: () => void = () => {};
-  /** Quanto dura o deslize, e quantos metros a caixa anda até sair da tela. */
-  private static readonly DESLIZE = { sai: 0.16, entra: 0.26, longe: 8 } as const;
-  private desl: { t: number; dir: 1 | -1; de: number; troca: (() => void) | null } | null = null;
-  private puxa = 0; private vPuxa = 0; private afastou = 0;
-  /** Troca o que está na tela com a caixa saindo por um lado e a nova entrando pelo outro. */
-  deslizar(dir: 1 | -1, troca: () => void): void { this.desl?.troca?.(); this.desl = { t: 0, dir, de: this.puxa, troca }; this.puxa = 0; }
-  get deslizando(): boolean { return !!this.desl; }
-  /** Deslocamento da câmera, para o lado, neste quadro. */
-  private lateral(dt: number): number {
-    const q = this.desl, { sai, entra, longe } = Palco.DESLIZE;
-    if (!q) { if (!this.dedos.size) this.puxa *= Math.exp(-dt * 14); return this.puxa; }
-    q.t += dt; if (q.t < sai) { const u = q.t / sai; return q.de + (longe * q.dir - q.de) * u * u; }
-    if (q.troca) { const f = q.troca; q.troca = null; f(); }
-    const u = Math.min(1, (q.t - sai) / entra); if (u >= 1) this.desl = null; return -longe * q.dir * (1 - u) ** 3;
-  }
+  /** A câmera da cidade. Cenas que pedem a câmera emprestada nunca mexem nela: ao devolver, o jogador está onde parou. */
+  readonly mapa = new Mapa();
+  /** A tela mostra a cidade: os dedos movem o mapa, mesmo com a câmera emprestada. */
+  naCidade = false;
+  /** Onde fica, na cidade, o ponto zero da cena. Muda quando a caixa da tela muda, e a câmera nem percebe. */
+  readonly origem = { x: 0, z: 0 };
+  /** O jogador puxou a câmera durante uma cena: ela é dele de novo. */
+  aoAssumir: () => void = () => {};
+  /** A câmera já chegou ao mapa: daqui em diante ela acompanha o dedo sem atraso. */
+  private colada = false;
   /** Quanto o dedo girou a câmera agora, em radianos. */
   aoGirar: (radianos: number) => void = () => {};
   /** O dedo que a cena pegou. Vazio é `null`, nunca um número: o iPhone numera os dedos com qualquer inteiro, até negativo. */
@@ -90,6 +80,8 @@ export class Palco {
     new ResizeObserver(() => this.medir()).observe(caixa);
     this.medir();
     this.ouvirDedos(cv);
+    this.mapa.aoGirar = (r) => this.aoGirar(r);
+    this.mapa.aoMexer = () => this.assumir();
   }
 
   private medir(): void {
@@ -106,15 +98,17 @@ export class Palco {
       // o primeiro dedo de um toque novo: se ainda há outro anotado, o aparelho não avisou que ele saiu
       if (e.isPrimary) this.largarDedos();
       if (this.preso === null && !this.dedos.size && this.aoPegar(e.clientX, e.clientY)) { this.preso = e.pointerId; this.presoEm = { x: e.clientX, y: e.clientY }; }
+      if (this.naCidade && this.preso === null) { try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ } const [x, y] = this.local(e); this.mapa.descer(e.pointerId, x, y, performance.now()); return; }
       if (this.preso !== null) { try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ } this.vLado = 0; this.andou = 0; this.desceu = performance.now(); return; }
       this.dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cv.setPointerCapture(e.pointerId); } catch { /* dedo já saiu */ }
       if (this.dedos.size === 1) { this.andou = 0; this.desceu = performance.now(); }
-      if (this.dedos.size === 2) { this.pinca = meio(); this.andou = 99; this.afastou = 0; this.puxa = 0; }
+      if (this.dedos.size === 2) { this.pinca = meio(); this.andou = 99; }
       this.vLado = 0;
     });
     cv.addEventListener('pointermove', (e) => {
       if (e.pointerId === this.preso) { this.presoEm = { x: e.clientX, y: e.clientY }; this.aoArrastar(e.clientX, e.clientY); return; }
+      if (this.naCidade) { const [x, y] = this.local(e); this.mapa.mover(e.pointerId, x, y, performance.now()); return; }
       const d = this.dedos.get(e.pointerId);
       if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -122,48 +116,52 @@ export class Palco {
       if (this.dedos.size === 1) {
         this.andou += Math.abs(dx) + Math.abs(dy);
         if (this.andou < 6) return;
-        if (this.enquadro.passeia && this.zoom < 0.97) { this.passear(dx, dy); return; }
-        if (this.enquadro.desliza && !this.desl) { const u = (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.atual.d) / this.H; this.puxa = limitar(this.puxa - dx * u, -4, 4); this.vPuxa = 0.6 * this.vPuxa - 0.4 * dx; this.alto += dy * 0.004; return; }
         this.lado -= dx * 0.009; this.alto += dy * 0.006; this.vLado = -dx * 0.009; this.aoGirar(dx * 0.009);
       } else if (this.dedos.size === 2) {
         const m = meio();
-        if (this.pinca > 0 && this.pinca > m && this.zoom >= (this.enquadro.folga ? 1.15 : 1.7) - 0.01 && (this.afastou += this.pinca - m) > 34) { this.afastou = -1e9; this.aoAfastar(); }
         if (this.pinca > 0) this.zoom = limitar(this.zoom * (this.pinca / m), 0.5, this.enquadro.folga ? 1.15 : 1.7);
         this.pinca = m;
-        if (this.enquadro.passeia) this.passear(dx / 2, dy / 2);
       }
     });
     const solta = (e: PointerEvent) => {
+      if (this.mapa.subir(e.pointerId, performance.now(), e.type !== 'pointerup')) { if (this.naCidade) this.aoTocar(e.clientX, e.clientY); return; }
       const solto = this.dedos.delete(e.pointerId);
       // um toque cancelado pode chegar sem lugar: vale o último
       if (e.pointerId === this.preso) { const { x, y } = e.type === 'pointerup' ? { x: e.clientX, y: e.clientY } : this.presoEm; this.preso = null; this.aoSoltar(x, y); return; }
       if (!solto) return;
-      if (!this.dedos.size && this.enquadro.desliza && !this.desl && this.puxa) { const d = Math.abs(this.puxa) > 0.9 || Math.abs(this.vPuxa) > 7 ? (Math.sign(Math.abs(this.puxa) > 0.9 ? this.puxa : this.vPuxa) as 1 | -1) : 0; this.vPuxa = 0; if (d && this.aoDeslizar(d)) return; }
       if (e.type === 'pointerup' && this.andou < 8 && performance.now() - this.desceu < 450) this.aoTocar(e.clientX, e.clientY);
     };
     cv.addEventListener('pointerup', solta);
     cv.addEventListener('pointercancel', solta);
+    // uma ligação ou a tela bloqueada tiram o dedo sem avisar: perder a captura também solta
+    cv.addEventListener('lostpointercapture', solta);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.largarDedos(); });
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = limitar(this.zoom * Math.exp(e.deltaY * 0.001), 0.5, this.enquadro.folga ? 1.15 : 1.7); }, { passive: false });
+    for (const q of ['blur', 'pagehide']) globalThis.addEventListener?.(q, () => this.largarDedos());
+    // o Safari ainda tenta aproximar a página inteira com dois dedos ou dois toques
+    for (const q of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(q, (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => { if ((e as TouchEvent).touches?.length > 1) e.preventDefault(); }, { passive: false });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); if (this.naCidade) { const [x, y] = this.local(e); this.mapa.rodar(e.deltaY * 0.0012, x, y); return; } this.zoom = limitar(this.zoom * Math.exp(e.deltaY * 0.001), 0.5, this.enquadro.folga ? 1.15 : 1.7); }, { passive: false });
   }
 
   /** Esquece todos os dedos anotados e solta o que a cena estiver segurando. */
   private largarDedos(): void {
-    this.dedos.clear();
+    this.dedos.clear(); this.mapa.largar();
     if (this.preso === null) return;
     this.preso = null; this.aoSoltar(this.presoEm.x, this.presoEm.y);
   }
-  /** Arrasta a cena com o dedo: o ponto que ele tocou fica embaixo dele. */
-  private passear(dx: number, dy: number): void {
-    const u = (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.atual.d) / this.H, az = this.lado + (this.enquadro.lado ?? 0), c = Math.cos(az), s = Math.sin(az), fundo = (dy * u) / Math.max(0.35, Math.sin(this.atual.el + this.alto));
-    this.desvio.x -= c * dx * u + s * fundo; this.desvio.z -= -s * dx * u + c * fundo;
+  private local(e: { clientX: number; clientY: number }): [number, number] { const r = this.ren.domElement.getBoundingClientRect?.(); return [e.clientX - (r?.left ?? 0), e.clientY - (r?.top ?? 0)]; }
+  /** O jogador pegou a câmera. Se ela estava com uma cena, ele continua de onde ela parou. */
+  private assumir(): void {
+    if (!this.naCidade) return;
+    if (!this.colada) this.mapa.tomar(this.atual);
+    this.colada = true;
+    if (!this.enquadro.mapa) { this.enquadro = { ...this.enquadro, mapa: true }; this.aoAssumir(); }
   }
-  /** Quanto o dedo já arrastou a cena para fora do centro. */
-  private desvio = { x: 0, z: 0 };
+  get comOJogador(): boolean { return !!this.enquadro.mapa; }
 
   enquadrar(e: Enquadro, voltar = true): void {
+    if (!e.mapa || !this.enquadro.mapa) this.colada = false;
     this.enquadro = e;
-    if (voltar || !e.passeia) this.desvio.x = this.desvio.z = 0;
     if (voltar) { this.lado = Math.atan2(Math.sin(this.lado), Math.cos(this.lado)); this.voltando = true; this.zoom = 1; }
   }
   get enquadroAtual(): Enquadro { return this.enquadro; }
@@ -192,16 +190,39 @@ export class Palco {
       const s = Math.sign(lado), sobra = Math.abs(lado) - e.folga;
       if (!this.dedos.size) { this.vLado = 0; this.lado = lado = s * (e.folga + sobra * (1 - aproximar(9, dt))); } else lado = s * (e.folga + 0.2 * (1 - Math.exp(-sobra / 0.35)));
     }
-    if (e.passeia) { const k = limitar((1 - this.zoom) / 0.5, 0, 1); this.desvio.x = limitar(this.desvio.x, -e.passeia.x * k, e.passeia.x * k); this.desvio.z = limitar(this.desvio.z, -e.passeia.z * k, e.passeia.z * k); }
     const tv = Math.tan((this.camera.fov * Math.PI) / 360), th = tv * this.camera.aspect;
+    if (this.naCidade) { this.naRua(dt, tv, util, utilL); return; }
     const cabe = caber(e, Math.max(e.meiaLargura / (th * utilL), e.meiaAltura / (tv * util)), tv * util), a = this.atual, k = dt ? aproximar(7, dt) : 1;
-    a.x = misturar(a.x, e.x + this.passo.x + this.desvio.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, cabe.z + this.passo.z + this.desvio.z, k); a.d = misturar(a.d, cabe.d * this.zoom, k); a.el = misturar(a.el, e.elevacao, k);
-    const lat = this.lateral(dt), el = a.el + this.alto, az = lado + (e.lado ?? 0);
-    this.distancia = a.d;
+    a.x = misturar(a.x, e.x + this.passo.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, cabe.z + this.passo.z, k); a.d = misturar(a.d, cabe.d * this.zoom, k); a.el = misturar(a.el, e.elevacao, k);
+    const el = a.el + this.alto, az = lado + (e.lado ?? 0);
+    a.az = az; this.olhar(a.x, a.y, a.z, a.d, el, az, dt);
+  }
+  /** A cidade: a câmera é do jogador ou está emprestada a uma cena. As contas são no chão da cidade, e a cena recebe descontada a origem dela. */
+  private naRua(dt: number, tv: number, util: number, utilL: number): void {
+    const e = this.enquadro, m = this.mapa, a = this.atual, k = dt ? aproximar(7, dt) : 1;
+    m.lente = { L: this.L, H: this.H, dx: -this.margem.esquerda / 2, dy: (this.margem.base - this.margem.topo) / 2, tv };
+    m.avancar(dt);
+    if (e.mapa) {
+      if (this.colada || !dt) { this.colada = true; Object.assign(a, { x: m.x, y: CAMERA.chao + m.sobraY, z: m.z, d: m.d, el: m.el, az: m.az }); }
+      else {
+        const giro = Math.atan2(Math.sin(m.az - a.az), Math.cos(m.az - a.az));
+        a.x = misturar(a.x, m.x, k); a.y = misturar(a.y, CAMERA.chao, k); a.z = misturar(a.z, m.z, k); a.d = misturar(a.d, m.d, k); a.el = misturar(a.el, m.el, k); a.az += giro * k;
+        if (Math.hypot(a.x - m.x, a.z - m.z) < 0.01 && Math.abs(a.d - m.d) < 0.02 && Math.abs(giro) < 0.002) this.colada = true;
+      }
+    } else {
+      const th = tv * this.camera.aspect, d = Math.max(e.meiaLargura / (th * utilL), e.meiaAltura / (tv * util)), giro = Math.atan2(Math.sin((e.lado ?? 0) - a.az), Math.cos((e.lado ?? 0) - a.az));
+      a.x = misturar(a.x, e.x + this.origem.x + this.passo.x, k); a.y = misturar(a.y, e.y, k); a.z = misturar(a.z, e.z + this.origem.z + this.passo.z, k); a.d = misturar(a.d, d, k); a.el = misturar(a.el, e.elevacao, k); a.az += giro * k;
+    }
+    this.olhar(a.x - this.origem.x, a.y, a.z - this.origem.z, a.d, a.el, a.az, dt);
+  }
+  private olhar(x: number, y: number, z: number, d: number, el: number, az: number, dt: number): void {
+    this.distancia = d;
     this.tremor *= Math.exp(-dt * 6);
-    const tr = this.tremor * a.d * 0.012, tt = performance.now();
-    this.camera.position.set(a.x + lat + Math.sin(az) * Math.cos(el) * a.d + tr * Math.sin(tt * 0.071), Math.max(0.06, a.y + Math.sin(el) * a.d + tr * Math.cos(tt * 0.083)), a.z + Math.cos(az) * Math.cos(el) * a.d);
-    this.camera.lookAt(this.alvo.set(a.x + lat, a.y, a.z));
+    const tr = this.tremor * Math.min(d, 30) * 0.012, tt = performance.now(), perto = limitar(d * 0.02, 0.05, 0.5);
+    // de longe, um plano de corte tão perto faria o chão piscar
+    if (Math.abs(this.camera.near - perto) > 0.02) { this.camera.near = perto; this.camera.updateProjectionMatrix(); }
+    this.camera.position.set(x + Math.sin(az) * Math.cos(el) * d + tr * Math.sin(tt * 0.071), Math.max(0.06, y + Math.sin(el) * d + tr * Math.cos(tt * 0.083)), z + Math.cos(az) * Math.cos(el) * d);
+    this.camera.lookAt(this.alvo.set(x, y, z));
     // centraliza no espaço livre entre os botões
     const desvio = (this.margem.base - this.margem.topo) / 2;
     this.camera.setViewOffset(this.L, this.H, -this.margem.esquerda / 2, desvio, this.L, this.H);

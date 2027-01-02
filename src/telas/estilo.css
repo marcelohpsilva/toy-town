@@ -698,3 +698,8 @@ em.para{opacity:.45}
 @media (max-height:460px){.avisos{top:calc(64px + var(--cima));left:auto;right:calc(10px + var(--dir));transform:none;width:min(300px,42vw)}.cinco{width:min(420px,56vw);margin-left:auto}.botao{height:52px}.faixa-da-caixa{flex-basis:auto;height:46px}.topo.cidade .pausar{order:9}.candidato{min-height:0}.lista-de-casas{max-height:34dvh}.mudancas small{display:none}}
 @media (max-height:460px){.base.casa .porque{position:fixed;top:calc(12px + var(--cima));right:calc(12px + var(--dir));width:min(40vw,330px);margin:0}.farol small,.comodos small{font-size:9.5px}.imposto small{white-space:nowrap}}
 @media (prefers-reduced-motion:reduce){.botao.chama,.apartar,.contador.escudo.acaba,.prefeito,.avisos .recado{animation:none}}
+
+/* ---------- rodada 4 ---------- */
+.centralizar{position:fixed;right:calc(12px + var(--dir));bottom:calc(104px + var(--baixo));z-index:3;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;animation:brotou .22s ease-out}
+@keyframes brotou{from{opacity:0;scale:.7}}
+@media (max-height:460px){.centralizar{right:auto;left:calc(12px + var(--esq));bottom:calc(12px + var(--baixo))}}

@@ -36,6 +36,7 @@ export const FIGURAS = {
   parede: [{ d: 'M14 10.6h15V25H14z', cor: '#c48f55' }, { d: 'M14 10.6l-1.6-4.4 7.2-.6 2 5zM29 10.6l1.4-4.4-6.6-.6-2.2 5z', cor: '#e3bd8a', esp: 1.8 }, { d: 'M14 25H3.4L1.4 29.4h13.4L18 25z', cor: '#e3bd8a' }, { d: 'M10.4 11.6C5.8 12.4 3.8 15.6 4 20', esp: 2.6 }, { d: 'M1 17.4L4.2 21l3.6-2.8', esp: 2.6 }],
   subir: [{ d: 'M16 3.4L27.6 15h-6.4v4.4H10.8V15H4.4z', cor: '#58c04a' }, { d: 'M10.8 23h10.4v5H10.8z', cor: '#58c04a' }],
   // interface
+  bussola: [{ d: roda(16, 16, 12), cor: '#fff8e7' }, { d: 'M16 6.6l4 9.4h-8z', cor: '#e3202c', esp: 1.8 }, { d: 'M16 25.4l4-9.4h-8z', cor: '#bfeaff', esp: 1.8 }],
   menu: [{ d: 'M5 8.6h22M5 16h22M5 23.4h22', esp: 4 }],
   fechar: [{ d: 'M7.4 7.4l17.2 17.2M24.6 7.4L7.4 24.6', esp: 4.2 }],
   voltar: [{ d: 'M19.6 6L9 16l10.6 10', esp: 4.4 }],

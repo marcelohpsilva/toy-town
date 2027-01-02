@@ -7,7 +7,7 @@ interface Foto { exists: boolean; data(): Record<string, unknown> | undefined; m
 interface Banco { doc(c: string): { get(): Promise<Foto>; set(d: object): Promise<unknown> } }
 type ComClaude = Window & { claude?: { use?: (n: string) => Promise<unknown> } };
 
-const LOJA = 'salvo', SOCORRO = 'toy-town:1:socorro', NUVEM = 'partidas/atual', ANTES = 'antes-da-v4';
+const LOJA = 'salvo', SOCORRO = 'toy-town:1:socorro', NUVEM = 'partidas/atual', ANTES = 'antes-da-v5', ANTES_DA_RODADA_3 = 'antes-da-v4';
 /** De quanto em quanto tempo a cópia anterior é renovada. */
 const RODIZIO = 10 * 60_000;
 const prazo = <T,>(p: Promise<T>, ms: number): Promise<T> => Promise.race([p, new Promise<never>((_, nao) => setTimeout(() => nao(new Error('demorou')), ms))]);
@@ -75,12 +75,13 @@ export class Guarda {
   }
   /** Antes de uma mudança de formato, o texto original fica guardado à parte, sem ninguém mexer nele. Vale o primeiro: é o que existia antes de qualquer mudança. */
   private async guardarAntiga(r: { texto: string; quando: number }): Promise<void> {
-    if (await this.antiga()) return;
+    if (await this.acharAntiga(ANTES)) return;
     try { if (this.banco) await this.por(ANTES, { ...r, vez: 0 }); else localStorage.setItem(`${SOCORRO}:${ANTES}`, r.texto); } catch { /* sem espaço: a cidade nova é gravada do mesmo jeito, e a anterior continua no rodízio */ }
   }
   /** As cidades como estavam antes da última mudança de formato, para baixar. */
-  async antiga(): Promise<string | null> {
-    try { return (this.banco ? (await this.ler(ANTES))?.texto : null) ?? localStorage.getItem(`${SOCORRO}:${ANTES}`); } catch { return null; }
+  async antiga(): Promise<string | null> { return (await this.acharAntiga(ANTES)) ?? this.acharAntiga(ANTES_DA_RODADA_3); }
+  private async acharAntiga(qual: string): Promise<string | null> {
+    try { return (this.banco ? (await this.ler(qual))?.texto : null) ?? localStorage.getItem(`${SOCORRO}:${qual}`); } catch { return null; }
   }
   private ler(chave: string): Promise<Registro | undefined> {
     return new Promise((ok, nao) => { const r = this.banco!.transaction(LOJA).objectStore(LOJA).get(chave) as IDBRequest<Registro | undefined>; r.onsuccess = () => ok(r.result); r.onerror = () => nao(r.error); });

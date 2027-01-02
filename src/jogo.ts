@@ -103,8 +103,6 @@ export class Jogo {
     this.guarda.aoMudarFora = (s) => { this.partida.carregar(s); this.recado('A cidade mudou em outra janela. Esta agora mostra a mais nova.'); };
     this.lido = this.guarda.abrir().then((s) => { if (s) this.partida.carregar(s); this.avisar(); });
     if (__ARTEFATO__) void this.lido.then(() => this.guarda.abrirNuvem()).then((s) => { if (s && temAlgo(s)) this.receberDaNuvem(s); });
-    this.mundo.palco.aoDeslizar = (dir) => { const a = this.podePassear ? this.cidadeEmCena.vizinha(dir) : null; if (a) this.cidadeEmCena.irPara(a); return !!a; };
-    this.mundo.palco.aoAfastar = () => { if (this.podePassear && !this.estado.ficha) this.abrirFicha({ tipo: 'cidadeInteira' }); };
     this.mundo.escolher('palhaco', 'guardado');
     const ordem = ordemDeFabricacao();
     this.estado = { fase: 'carregando', lugar: 'cidade', ficha: null, recado: null, prefeito: null, cortina: false, aba: 'palhaco', tela: 'palhaco', anim: 'guardado', vez: 0, duracao: 0, dica: '', girar: false, detalhe: 'auto', sonsProntos: 0, sonsTotal: ordem.length, abriuEm: 0, snowEm: 0, sonsEm: 0 };
@@ -274,8 +272,11 @@ export class Jogo {
   }
 
   // ---------- cidade ----------
-  /** Passear entre as caixas só quando a rua está na tela, sem papel por cima. */
-  private get podePassear(): boolean { return this.estado.fase === 'jogo' && this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade' && !this.partida.pausada && !this.estado.cortina; }
+  /** A câmera girou ou foi longe: o botão Centralizar aparece. */
+  get podeCentralizar(): boolean { return this.naCidadeLivre && !this.estado.ficha && this.cidadeEmCena.perdida; }
+  centralizar(): void { this.motor.tocar('clique'); this.cidadeEmCena.centralizar(); this.avisar(); }
+  private centralizavel = false;
+  private get naCidadeLivre(): boolean { return this.estado.fase === 'jogo' && this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade' && !this.partida.pausada && !this.estado.cortina; }
   /** Sai de onde estiver e, na rua, faz o que falta. */
   private naRua(depois: () => void): void { if (this.estado.lugar === 'casa') this.sairDaCasa(depois); else if (this.estado.lugar === 'oficina') this.sairDaOficina(depois); else depois(); }
   irParaCaixa(a: AreaId): void { this.motor.tocar('clique'); this.abrirFicha(null); this.cidadeEmCena.irPara(a); }
@@ -332,6 +333,7 @@ export class Jogo {
     this.batida = agora;
     if (!this.partida.cidade) return;
     this.partida.passar();
+    if (this.podeCentralizar !== this.centralizavel) { this.centralizavel = !this.centralizavel; this.avisar(); }
     const q = this.quer, t = performance.now();
     if (q && t > q.ate) this.quer = null; else if (q && !this.estado.ficha && this.estado.lugar === 'cidade' && !this.estado.cortina) { this.quer = null; this.discursar(q.o, q.ate - t > 25_000); }
     // cidade calma: de vez em quando ele fala à toa

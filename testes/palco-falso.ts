@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Bolinhas } from '../src/cena/cidade/bolinhas';
 import { Sucata } from '../src/cena/cidade/sucata';
 import { CenaCidade } from '../src/cena/cenas/cidade';
+import { Mapa } from '../src/cena/mapa';
 import type { Mundo } from '../src/cena/mundo';
 import { Partida, type Ficha } from '../src/partida';
 import type { Moeda } from '../src/regras/precos';
@@ -21,7 +22,7 @@ export function montar() {
     abrirFicha: (f: Ficha | null) => { fichas.push(f); cena.mostrarFicha(f); },
     sopros: { soltar: nada }, vidro: { noMundo: nada },
     quintal: { cena: new THREE.Scene(), robos: [], esconderCidade: nada, cortarGrama: nada, focarSombra: nada, animar: nada, soltarFolhas: nada },
-    palco: { camera: new THREE.PerspectiveCamera(), distancia: 10, passo: { x: 0, z: 0 }, enquadrar: nada, tremer: nada, deslizando: false, deslizar: (_: number, meio: () => void) => meio() },
+    palco: { camera: new THREE.PerspectiveCamera(), distancia: 10, passo: { x: 0, z: 0 }, enquadrar: nada, tremer: nada, mapa: new Mapa(), origem: { x: 0, z: 0 }, naCidade: false },
   };
   const cena: CenaCidade = new CenaCidade(m as unknown as Mundo);
   let t = 0;
