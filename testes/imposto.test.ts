@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cobrar, consertarComodo } from '../src/regras/casa';
 import { clima, recomendado, rendaDoPredio, type Cidade, type Morador, type Predio } from '../src/regras/cidade';
-import { GREVES, LISTA_DE_COMODOS, PERSONAGENS, TIPOS, relacao, type Tipo } from '../src/regras/conteudo';
+import { GREVES, LISTA_DE_COMODOS, PERSONAGENS, TIPOS, provoca, relacao, type Tipo } from '../src/regras/conteudo';
 import { alvo, causa, demora, farol, indicadores, pontosDoImposto, rumo, sentir } from '../src/regras/humor';
 import { DIA, HORA, HUMOR, MINUTO } from '../src/regras/precos';
 import { subir } from '../src/regras/classes';
@@ -40,7 +40,7 @@ describe('na hora', () => {
 
 describe('greve', () => {
   it('a carta diz que não paga mais nada, cita quem mora na caixa e some quando a greve acaba', () => {
-    const { c, m } = sozinho('urso', 2); expect(c.cartas).toHaveLength(1); expect(c.cartas[0]).toMatchObject({ de: m.id, texto: GREVES.urso!.sozinho, motivos: expect.arrayContaining(['greve']) }); cobrar(c, m.id, 1); expect(c.cartas).toEqual([]);
+    const { c, m } = sozinho('urso', 2); expect(c.cartas).toHaveLength(1); expect(c.cartas[0]).toMatchObject({ de: m.id, texto: GREVES.urso!.sozinho, problema: 'imposto', resta: 0 }); cobrar(c, m.id, 1); expect(c.cartas).toEqual([]);
     const d = sozinho('urso', 1, (e) => { casa(e, 'encomenda', 1, 'boneca'); }); cobrar(d.c, d.m.id, 2); expect(d.c.cartas.find((k) => k.de === d.m.id)).toMatchObject({ culpa: 'boneca', texto: expect.stringContaining('a boneca') });
     const f = sozinho('urso', 1, (e) => { casa(e, 'encomenda', 1, 'boneca'); casa(e, 'encomenda', 2, 'palhaco'); }); cobrar(f.c, f.m.id, 2); expect(f.c.cartas.find((k) => k.de === f.m.id)!.texto).toBe(GREVES.urso!.carta);
   });
@@ -60,9 +60,9 @@ describe('felicidade', () => {
     const { c, p, m } = sozinho('palhaco', 1.8), i = indicadores(c, onde(p), m); expect(causa(i)).toBe('imposto'); expect(i.imposto.frase).toBe('O imposto está 80% acima do recomendado (−56).'); expect(farol(i.imposto.pontos)).toBe('vermelho'); expect(rumo(50, alvo(c, onde(p), m))).toBe(-1);
     for (const k of Object.values(i)) expect(k.frase.length).toBeLessThan(110);
   });
-  it('os desafetos formam uma roda: cada um odeia um, e ninguém implica com o próprio amigo', () => { for (const t of TIPOS) { const x = PERSONAGENS[t]; expect(new Set([t, x.desafeto, x.implica, x.amigo]).size).toBe(4); expect([relacao(t, x.desafeto), relacao(t, x.implica), relacao(t, x.amigo)]).toEqual([2, 1, -1]); } });
+  it('os desafetos formam uma roda: cada um implica com um só, e ninguém com o próprio amigo', () => { for (const t of TIPOS) { const x = PERSONAGENS[t]; expect(new Set([t, x.desafeto, x.amigo]).size).toBe(3); expect(TIPOS.filter((q) => relacao(t, q) > 0)).toEqual([x.desafeto]); expect(relacao(t, x.amigo)).toBe(-1); if (x.provoca) { expect(relacao(t, x.provoca)).toBe(0); expect(provoca(t, x.provoca)).toBe(true); } } });
   it('passar de uma vez dá o mesmo que passar aos pedaços, aberto ou fechado', () => {
-    const foto = (c: Cidade) => JSON.stringify({ m: c.moradores.map((m) => [m.humor.toFixed(4), m.greve, m.desejo, m.sofreu, m.classe, m.alegre, m.festejou]), r: c.relacoes, q: Object.values(c.areas).flat().map((p) => p?.comodos), k: c.cartas.map((k) => [k.texto, k.motivos]) }).split('},');
+    const foto = (c: Cidade) => JSON.stringify({ m: c.moradores.map((m) => [m.humor.toFixed(4), m.greve, m.desejo, m.sofreu, m.classe, m.alegre, m.festejou]), r: c.relacoes, q: Object.values(c.areas).flat().map((p) => p?.comodos), k: c.cartas.map((k) => [k.texto, k.problema]) }).split('},');
     for (const aberto of [false, true]) { const a = papelaoCheio(), l = TIPOS.filter((t) => t !== 'soldado'); for (const [i, m] of a.moradores.entries()) { m.tipo = l[i % 9]; m.imposto = 1 + (i % 4) / 10; } const b = structuredClone(a); a.partida.proxima = b.partida.proxima = 1e12; anda(a, 30 * HORA, aberto); if (aberto) continue; for (let i = 0; i < 30 * 60; i++) anda(b, MINUTO, aberto); expect(foto(b).filter((x, i) => x !== foto(a)[i])).toEqual([]); }
   });
   it('uma cidade abandonada por dez dias volta ao normal só com sucata', () => {

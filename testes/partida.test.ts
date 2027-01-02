@@ -1,3 +1,4 @@
+import { reclamar } from '../src/regras/correio';
 import { describe, expect, it } from 'vitest';
 import { Partida, type Acontecimento } from '../src/partida';
 import { faltaConsertar } from '../src/regras/oficina';
@@ -64,8 +65,8 @@ describe('partida', () => {
   it('faltar anda o tempo da cidade sem mexer no relógio do aparelho', () => { const { p, c } = comeco(), r = c.relogio; expect(p.faltar(48 * HORA)!.tempo).toBe(48 * HORA); expect(c.relogio - r).toBe(48 * HORA); expect(c.visto).toBe(T0); });
   it('morador: do banco para a casa, imposto, cômodo e carta, cada um com o seu aviso', () => {
     const { p, houve, c } = comeco(), onde = { area: 'encomenda', lote: 0 } as const; poe(c, 200); houve.length = 0; expect(p.construirOficina()).toBe(true); p.construir(onde, 'barraco'); const s = p.fabricar('robo')!; p.consertar(s.id, 'desmontado'); p.entregar(s.id);
-    expect(p.morar(s.quem.id, onde)).toBe(true); expect(p.morar(s.quem.id, onde)).toBe(false); expect(p.cobrar(s.quem.id, 0.5)).toBe(0.5); expect(p.reformarComodo(onde, 'sala')).toBe(true); p.forcar('quebrar'); const k = LISTA_DE_COMODOS.find((x) => c.areas.encomenda![0]!.comodos[x].quebrou !== null)!; expect(c.cartas).toHaveLength(1); expect(p.ler(c.cartas[0].id)?.lida).toBe(true); expect(p.consertarComodo(onde, k)).toBe(true); expect(c.cartas).toHaveLength(0);
-    expect(houve.map((a) => a.que).filter((q) => q !== 'passou')).toEqual(['oficina', 'construiu', 'fabricou', 'consertou', 'entregou', 'mudouDeCasa', 'imposto', 'comodo', 'mudou', 'leu', 'comodo']);
+    expect(p.morar(s.quem.id, onde)).toBe(true); expect(p.morar(s.quem.id, onde)).toBe(false); expect(p.cobrar(s.quem.id, 0.5)).toBe(0.5); expect(p.reformarComodo(onde, 'sala')).toBe(true); p.forcar('quebrar'); const k = LISTA_DE_COMODOS.find((x) => c.areas.encomenda![0]!.comodos[x].quebrou !== null)!; const carta = reclamar(c)!; expect(carta.comodo).toBe(k); expect(p.ler(carta.id)?.lida).toBe(true); expect(p.resolver(carta.id, 'consertar')).not.toBeNull(); expect(c.cartas).toHaveLength(0); expect(c.areas.encomenda![0]!.comodos[k].quebrou).toBeNull();
+    expect(houve.map((a) => a.que).filter((q) => q !== 'passou')).toEqual(['oficina', 'construiu', 'fabricou', 'consertou', 'entregou', 'mudouDeCasa', 'imposto', 'comodo', 'mudou', 'leu', 'mudou', 'resolveu']);
   });
   it('subir o imposto na hora de recolher fecha a conta antiga antes', () => { const { p, c, anda } = comeco(), onde = { area: 'encomenda', lote: 0 } as const; poe(c, 100); p.construirOficina(); p.construir(onde, 'barraco'); const s = p.fabricar('robo')!; p.consertar(s.id, 'desmontado'); p.entregar(s.id); p.morar(s.quem.id, onde); p.recolher(onde); anda(10 * HORA); p.cobrar(s.quem.id, 2); const n = c.areas.encomenda![0]!.guardado; expect(n).toBeCloseTo(20, 0); p.passar(); expect(c.areas.encomenda![0]!.guardado).toBeCloseTo(n, 5); });
 });

@@ -56,7 +56,7 @@ export class Oficio {
       if (t && p && p.que === t.que && p.lote === t.lote) { Object.assign(t, p); continue; }
       if (t && t.mudou < 3) continue;
       if (t) { this.encerrar(t); if (!p) this.elenco.postar(a, null, null, t.que === 'telhado' ? 'bravo' : 'feliz'); }
-      if (!p || (!this.elenco.livre(a) && !a.posto) || a.voo || a.atua || a.pede === 'envelope') continue;
+      if (!p || (!this.elenco.livre(a) && !a.posto) || a.voo || a.atua || a.pede === 'bravo') continue;
       const e = this.ensaio(), n: Turno = { id: m.id, e, mudou: 0, ...p }, o = this.posto(p); e.comecar([{ tipo: 'mecanico', escala: NA_CIDADE.mecanico }]); e.lado = LOTES[p.lote].lado > 0 ? -1 : 1; e.grupo.position.set(o.x, o.y ?? LOTES[p.lote].y, o.z); e.grupo.updateMatrixWorld(true);
       this.turnos.push(n);
       this.elenco.postar(a, o, (g) => { if (n.que === 'telhado') noTelhado(e, g); else if (n.que === 'espera') semServico(e, g); else consertando(e, g, n.feito, n.rancor); const [px, , pz] = e.ponto(g, 0, 0, 0); a.dx = px * PALMO; a.dz = pz * PALMO; }, n.que === 'espera' ? 'normal' : n.rancor ? 'bravo' : n.que === 'telhado' ? 'bravo' : 'feliz');

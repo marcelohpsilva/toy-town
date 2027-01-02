@@ -7,6 +7,7 @@ import { abriga, achar, caixasAbertas, cacamba, casaDe, clima, forca, marteladas
 import { naoMuda, nasceMorador } from '../../regras/casa';
 import { podeMorar } from '../../regras/classes';
 import { carinha } from '../../regras/humor';
+import { emRelogio, pressa, queixaDe, vencida } from '../../regras/correio';
 import { caixaMaisPerto, contorno, lugarDaCaixa, mesmo } from '../../regras/mapa';
 import { escudoResta, protegida } from '../../regras/quartel';
 import { alcanceDoMecanico } from '../../regras/vida';
@@ -16,7 +17,7 @@ import { novaCidade } from '../../regras/nova';
 import { predioNovo } from '../../regras/obras';
 import type { Achado } from '../../regras/oficina';
 import { snowPronta, type Visita } from '../../regras/snow';
-import { AREAS, FILHOTE, MONTE, OFICINA, type AreaId, type DeSucata, type PredioId } from '../../regras/precos';
+import { AREAS, CARTAS_NUMEROS, FILHOTE, MONTE, OFICINA, type AreaId, type DeSucata, type PredioId } from '../../regras/precos';
 import { rondas } from '../../regras/quintal';
 import { novoSalvo } from '../../regras/salvo';
 import type { NomeSom } from '../../som/receitas';
@@ -43,7 +44,8 @@ import { Rua } from '../cidade/rua';
 import { Torre } from '../cidade/torre';
 import { Tropa } from '../cidade/tropa';
 import { VisitaDaSnow } from '../cidade/visita-da-snow';
-import { pedinte } from '../teatro/rua';
+import { folha } from '../teatro/coisas';
+import { grevista, pedinte } from '../teatro/rua';
 import { CORO } from '../coro';
 import type { Anim, Mundo } from '../mundo';
 import type { Motivo } from '../paciencia';
@@ -51,6 +53,7 @@ import type { Enquadro } from '../palco';
 import { Cena, type Alvo } from './cena';
 
 const P = new THREE.Vector3(), D = new THREE.Vector3(), CIMA = new THREE.Vector3(0, 1, 0.3);
+const PAU = new THREE.CylinderGeometry(0.012, 0.012, 0.6, 6), PAPEL_DO_PAU = new THREE.MeshStandardMaterial({ color: '#c98a4a', roughness: 0.7 });
 const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
 /** Quanto tempo sem toque até a seta aparecer. */
 const PACIENCIA = 6;
@@ -270,16 +273,33 @@ export class CenaCidade extends Cena {
   private topoDe(i: number, q: Predio): number { return LOTES[i].y + TOPO[q.tipo] * CASA_GRANDE; }
   /** Quem escreveu e foi chamado à rua sai de casa com a carta na mão. Lida a carta, volta. */
   private atendeu = 0;
+  /** Há quanto tempo cada um chama na rua. */
+  private chamaram = new Map<number, number>();
+  /** As placas de quem está em greve, na calçada da própria casa. */
+  private greves = new Map<number, THREE.Group>();
+  private daPlaca(a: Ator): THREE.Group {
+    let g = this.greves.get(a.quem.id); if (g) return g;
+    g = new THREE.Group(); const f = folha('placa', 'greve'), pau = new THREE.Mesh(PAU, PAPEL_DO_PAU); f.scale.setScalar(0.34); f.position.set(0, 0.5, 0.012); pau.position.y = 0.3; pau.castShadow = true; g.add(pau, f); g.traverse((o) => { o.raycast = () => {}; });
+    this.greves.set(a.quem.id, g); this.raiz.add(g); return g;
+  }
   private aRua(dt: number, c: Cidade, livre: boolean): void {
     const { elenco, m } = this; let espera: Carta | null = null;
+    for (const [id, g] of this.greves) { const a = elenco.ator(id); if (!a || a.pede !== 'greve' || a.papel !== 'mora') { this.raiz.remove(g); this.greves.delete(id); } }
     for (const a of elenco.gente) {
       if (a.papel !== 'mora') continue;
-      const k = c.cartas.find((x) => x.de === a.quem.id && x.chamou && !x.lida && !x.elogio);
-      if (k && !a.posto && elenco.livre(a) && !this.rua.marcado(a.quem.id)) { const o = naRua(a.vaga); elenco.postar(a, { ...o, giro: -Math.PI / 2 }, (g) => pedinte(g, a.tipo, a.t), 'bravo'); a.pede = 'envelope'; }
-      else if (!k && a.pede === 'envelope') { a.pede = null; elenco.postar(a, null, null, 'bravo'); }
-      if (k && a.naPose && a.pede === 'envelope') espera = k;
+      // greve: placa na mão, parado na calçada, sem pagar nada
+      const para = !this.ensaio && !!c.moradores.find((x) => x.id === a.quem.id)?.greve && a.tipo !== 'mecanico';
+      if (para && a.pede !== 'greve' && elenco.livre(a) && !this.rua.marcado(a.quem.id)) { const o = naRua(a.vaga); elenco.postar(a, { ...o, giro: -Math.PI / 2 }, (g) => grevista(g, a.tipo, a.t), 'bravo'); a.pede = 'greve'; }
+      else if (!para && a.pede === 'greve' && a.tipo !== 'mecanico') { a.pede = null; elenco.postar(a, null, null, 'feliz'); }
+      if (a.pede === 'greve' && a.tipo !== 'mecanico') { const g = this.daPlaca(a), s = Math.sin(a.t * 2.1 + a.quem.id); g.position.set(a.x + 0.25, chaoEm(a) + (a.naPose ? 0.03 * Math.abs(Math.sin(a.t * 4.2)) : 0.05 * Math.abs(Math.sin(a.t * 9))), a.z + 0.13); g.rotation.set(-0.08, 0, -0.16 + 0.07 * s); continue; }
+      // ninguém passa dez minutos plantado na rua: chama por meio minuto e volta para casa. O envelope fica
+      const k = c.cartas.find((x) => x.de === a.quem.id && x.chamou && !x.lida && !x.elogio && !vencida(x) && (x.treino || (this.chamaram.get(x.id) ?? 0) < 26));
+      if (k) this.chamaram.set(k.id, (this.chamaram.get(k.id) ?? 0) + dt);
+      if (k && !a.posto && elenco.livre(a) && !this.rua.marcado(a.quem.id)) { const o = naRua(a.vaga); elenco.postar(a, { ...o, giro: -Math.PI / 2 }, (g) => pedinte(g, a.tipo, a.t), 'bravo'); a.pede = 'bravo'; }
+      else if (!k && a.pede === 'bravo') { a.pede = null; elenco.postar(a, null, null, 'bravo'); }
+      if (k?.treino && a.naPose && a.pede === 'bravo') espera = k;
     }
-    // ninguém precisa descobrir a carta: se o jogador está à toa, ela se abre
+    // a primeira carta da cidade ensina: se o jogador está à toa, ela se abre sozinha. As outras esperam o toque
     this.atendeu = espera && livre && !this.ficha && !this.foco && !this.ensaio && this.ocioso > 1.5 ? this.atendeu + dt : 0;
     if (espera && this.atendeu > 1.2) { this.atendeu = 0; m.dizer('papelCai', { vol: 0.8 }); m.abrirFicha({ tipo: 'carta', id: espera.id }); }
   }
@@ -382,6 +402,10 @@ export class CenaCidade extends Cena {
     else if (a.que === 'greve') { for (const id of a.pararam) { const x = elenco.ator(id); if (x) elenco.assustar(x); } for (const id of a.voltaram) { const x = elenco.ator(id); if (x) elenco.comemorar(x); } }
     else if (a.que === 'adotou') { this.bichos.sincronizar(c); const x = elenco.ator(a.id); if (x) elenco.comemorar(x, 0.1); this.agendar(0.9, () => this.bichos.dueto(a.id)); }
     else if (a.que === 'cresceu') { elenco.sincronizar(c); m.dizer('tada', { vol: 0.6 }); const x = elenco.ator(a.pais); if (x) elenco.comemorar(x, 0.2); }
+    else if (a.que === 'resolveu') { for (const k of a.cartas) { const x = elenco.ator(k.de); if (x) { if (x.posto && x.pede) { x.pede = null; elenco.postar(x, null, null, 'feliz'); } elenco.comemorar(x, 0.15); this.brilhar(x.vaga); } } elenco.sincronizar(c); }
+    else if (a.que === 'limpou') { if (a.onde.area === c.aberta) { const i = indice(a.onde), o = noLote(i, 'casa'); m.dizer('esfrega'); this.brilhar(i); for (let q = 0; q < 5; q++) m.sopros.soltar('poeira', P.set(o.x, LOTES[i].y + 0.1, o.z + 0.3), D.set(Math.cos(q * 1.3), 0.6, Math.sin(q * 1.3)), 0.9); } }
+    else if (a.que === 'aparelho') { const x = elenco.ator(a.de), y = elenco.ator(a.em); m.dizer('consertou', { vol: 0.8 }); for (const z of [x, y]) if (z) elenco.comemorar(z, 0.2); }
+    else if (a.que === 'mediou') { const x = elenco.ator(a.certo), y = elenco.ator(a.outro); if (x) elenco.comemorar(x, 0.2); if (y) elenco.assustar(y, 0.3); }
     else if (a.que === 'presente') { const x = elenco.ator(a.de), y = elenco.ator(a.em); m.dizer('achado', { vol: 0.8 }); if (x && y) this.rua.pedir({ que: 'cena', qual: 'prato', de: a.de, em: a.em }); }
     else if (a.que === 'briga') { const x = elenco.ator(a.de); if (a.sucata) m.estourar('sucata', P.set((x?.x ?? 0) + (x?.dx ?? 0), 0.5, (x?.z ?? 1.7) + (x?.dz ?? 0)).clone(), a.sucata); if (a.apartou) m.recado(a.sucata === null ? 'Apartados. Eles já brigaram hoje, e esta não contou.' : 'Apartados. A relação dos dois sobe 3.', 'coracao'); else if (a.sucata) m.recado(`Brigaram até o fim: ${a.sucata} de sucata no chão, e a relação cai 5.`, 'briga'); this.aoEvento('briga'); }
     else if (a.que === 'escudo') { if (a.custou.quanto) this.cobrar(a.custou, P.set(0, 0.6, 2.6).clone()); this.brilho = 0; this.tinhaEscudo = true; m.dizer('escudoLiga'); this.tropa.pular(); }
@@ -538,8 +562,8 @@ export class CenaCidade extends Cena {
       m.abrirFicha({ tipo: 'predio', onde: this.onde(a.vaga) });
     }
   }
-  /** A carta de quem saiu à rua para reclamar e ainda não foi ouvido. */
-  private chamou(id: number): Carta | undefined { return this.cidade?.cartas.find((k) => k.de === id && k.chamou && !k.lida); }
+  /** A queixa aberta de quem foi tocado: na rua ou na calçada da greve, o toque abre a carta. */
+  private chamou(id: number): Carta | undefined { return this.cidade?.cartas.find((k) => k.de === id && (k.resta !== null || (k.chamou && !k.lida))); }
   /** Com a ficha de mudança aberta, tocar numa casa a escolhe. */
   private escolherCasa(i: number, id: number): void {
     const { m } = this, p = this.predio(i), v = this.obras[i], b = m.partida!.achar(id), c = this.cidade!, vai = !!p && abriga(p) && (c.moradores.some((x) => x.id === id) ? !naoMuda(c, id, this.onde(i)) : p.morador === null && !!b && 'classe' in b && podeMorar(b as Morador, p));
@@ -729,7 +753,7 @@ export class CenaCidade extends Cena {
       for (let i = 0; i < 6; i++) this.agendar(0.9 + 2.4 * i, () => { const a = elenco.ator(URSO); if (!a) return; m.dizer('gude', { tom: i % 2 ? 6 : -4 }); if (i % 2) elenco.assustar(a, 0.1); else elenco.comemorar(a, 0.1); });
       fim(1.5);
     } else if (passo === 6) {
-      this.agendar(0.6, () => { c.cartas = [{ id: 900, de: URSO, elogio: false, motivos: ['pirraca'], texto: '', culpa: 'palhaco', causa: 'vizinhos', desde: 0, lida: false, chamou: true, injusta: false, presente: 0 }]; const a = elenco.ator(URSO); if (a) elenco.assustar(a); m.dizer('papelCai'); });
+      this.agendar(0.6, () => { c.cartas = [{ id: 900, de: URSO, elogio: false, texto: '', culpa: 'palhaco', problema: 'vizinho', alvo: null, comodo: null, resta: CARTAS_NUMEROS.prazo, desde: 0, lida: false, chamou: true, injusta: false, presente: 0 }]; const a = elenco.ator(URSO); if (a) elenco.assustar(a); m.dizer('papelCai'); });
       fim(1.5);
     } else {
       // chega sucata contada: dá para encher a caixa, derrubar uma parede e mais nada. A caixa enche num instante e a parede cai
@@ -805,7 +829,7 @@ export class CenaCidade extends Cena {
     if (em) this.seta.avancar(dt, em.x, em.y, em.z, 1); else this.seta.avancar(dt, s.x, s.y, s.z);
   }
   /** O que se vê da casa de longe: na mudança, a cara da vizinhança; no dia a dia, só carta, defeito, greve ou festa. */
-  private daCasa(x: Erguido, c: Cidade): { figura: NomeDaFigura; chama: number; cor?: string } | null {
+  private daCasa(x: Erguido, c: Cidade): { figura: NomeDaFigura; chama: number; cor?: string; texto?: string } | null {
     const f = this.ficha?.tipo === 'morar' ? this.ficha : this.muda, id = x.predio.morador, m = id === null ? undefined : c.moradores.find((q) => q.id === id);
     if (f) {
       const b = (this.ensaio ?? this.m.partida!).achar(f.id), banco = c.esperando.some((q) => q.id === f.id), escolhida = !!f.onde && mesmo(f.onde, x);
@@ -816,7 +840,10 @@ export class CenaCidade extends Cena {
       return { figura: k === 'brava' ? 'bravo' : k === 'feliz' ? 'feliz' : 'casa', chama: escolhida ? 1 : 0, cor: escolhida ? '#ffd23c' : k === 'brava' ? '#ffb3a5' : k === 'feliz' ? '#c9f0c4' : undefined };
     }
     if (!m || this.ensaio) return null;
-    if (c.cartas.some((k) => k.de === m.id && !k.lida && !k.chamou)) return { figura: 'envelope', chama: 0 };
+    // a queixa fica em cima da casa até ser resolvida, com o relógio; as outras cartas somem do telhado depois de lidas
+    const q = queixaDe(c, m.id);
+    if (q) { const p = pressa(q), fim = vencida(q); return { figura: 'envelope', chama: !fim && p === 'aperta' ? 0.6 : 0, cor: fim || p === 'aperta' ? '#ffb3a5' : p === 'corre' ? '#ffd23c' : '#fff8e7', texto: fim ? 'greve' : emRelogio(q.resta!) }; }
+    if (c.cartas.some((k) => k.de === m.id && !k.lida)) return { figura: 'envelope', chama: 0 };
     if (quebradosDaCasa(x.predio).length) return { figura: 'aviso', chama: this.passo === 'comodo' && this.ocioso > PACIENCIA && !this.ficha ? 1 : 0, cor: '#ffb3a5' };
     if (m.greve) return { figura: 'greve', chama: 0 };
     if (m.filhote && c.relogio - m.filhote.nasceu >= FILHOTE.cresce) return { figura: 'mala', chama: 0, cor: '#c9f0c4' };
@@ -842,12 +869,12 @@ export class CenaCidade extends Cena {
       for (const x of c.quintal.montinhos) if (x.oculto) { const o = this.lugarDo(x); vivos.set(`m${x.id}`, { x: o.x, y: o.y + 0.36, z: o.z, figura: 'sucata', chama: chama('catar') }); }
     }
     const grande = this.recuo > LONGE.longe ? 62 : 46; this.avisam = vivos;
-    for (const [k, v] of vivos) { let b = this.avisos.get(k); if (!b) { b = new Balao(0.42, 46); this.avisos.set(k, b); this.raiz.add(b.sprite); } b.minimo = v.figura === 'envelope' ? Math.max(52, grande) : 46; b.mostrar(v.figura, v.cor ?? (v.chama ? '#ffd23c' : '#fff8e7')); b.avancar(dt, v.x, v.y, v.z, v.chama); }
-    for (const [k, b] of this.avisos) if (!vivos.has(k)) { const s = b.sprite.position; b.mostrar(null); b.avancar(dt, s.x, s.y, s.z); if (!b.sprite.visible) { this.raiz.remove(b.sprite); this.avisos.delete(k); } }
+    for (const [k, v] of vivos) { let b = this.avisos.get(k); if (!b) { b = new Balao(0.42, 46); this.avisos.set(k, b); this.raiz.add(b.sprite); } b.minimo = v.figura === 'envelope' ? Math.max(v.texto ? 60 : 52, grande) : 46; b.mostrar(v.figura, v.cor ?? (v.chama ? '#ffd23c' : '#fff8e7'), v.texto); b.avancar(dt, v.x, v.y, v.z, v.chama); }
+    for (const [k, b] of this.avisos) if (!vivos.has(k)) { const s = b.sprite.position; b.mostrar(null); b.avancar(dt, s.x, s.y, s.z); if (!b.sprite.visible) { this.raiz.remove(b.sprite); b.largar(); this.avisos.delete(k); } }
   }
 
   /** Os balões que estão na tela, com a casa de cada um. */
-  private avisam = new Map<string, { x: number; y: number; z: number; figura: NomeDaFigura; chama: number; cor?: string; onde?: Endereco }>();
+  private avisam = new Map<string, { x: number; y: number; z: number; figura: NomeDaFigura; chama: number; cor?: string; texto?: string; onde?: Endereco }>();
   private tocado: Endereco | null = null;
   /** O aviso embaixo do dedo. A carta ganha de tudo o que estiver junto; nos outros bairros, qualquer aviso vale. */
   private avisoEm(px: number, py: number): boolean {
@@ -860,7 +887,7 @@ export class CenaCidade extends Cena {
     return !!this.tocado;
   }
   private abrirAviso(): void {
-    const { m } = this, x = this.tocado, c = this.cidade; if (!x || !c) return; const p = c.areas[x.area]?.[x.lote], k = c.cartas.find((q) => q.de === p?.morador && !q.lida);
+    const { m } = this, x = this.tocado, c = this.cidade; if (!x || !c) return; const p = c.areas[x.area]?.[x.lote], k = c.cartas.filter((q) => q.de === p?.morador && (q.resta !== null || !q.lida)).sort((a, b) => Number(b.resta !== null) - Number(a.resta !== null))[0];
     if (k) { m.dizer('papelCai', { vol: 0.8 }); m.abrirFicha({ tipo: 'carta', id: k.id }); return; }
     this.irPara(x.area); m.abrirFicha({ tipo: 'predio', onde: x });
   }

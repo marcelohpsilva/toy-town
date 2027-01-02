@@ -62,7 +62,7 @@ export function DoBrinquedo({ jogo, c, t }: Props & { t: Tipo }) {
       <div className="quem"><CaraDe tipo={t} /><span><h2>{BRINQUEDOS[t].nome}</h2>{soldado ? <small>Mora no quartel, não ocupa casa</small> : <DaClasse k={p.classe} />}</span></div>
       <Efeito frase={p.jeito} faz={<>{p.faz}{p.mais && ` ${p.mais}`}{igual && ` ${igual}`}</>} />
       {p.embreve && <p className="embreve"><em>em breve</em>{p.embreve}</p>}
-      {!soldado && <div className="pares">{par('briga com ', p.desafeto, 'bravo')}{par('implica com ', p.implica)}{par('amigo: ', p.amigo, 'feliz')}</div>}
+      {!soldado && <div className="pares">{par('briga com ', p.desafeto, 'bravo')}{par('provoca ', p.provoca)}{par('amigo: ', p.amigo, 'feliz')}</div>}
       {porque ? <Fazer jogo={jogo} porque={porque === 'sucata' ? { texto: `Falta ${MATERIAIS.filter((m) => pouco[m]).map((m) => `${pouco[m]} de ${NOME_DO_MATERIAL[m]}`).join(' e ')}`, leva: { a: 'sucata' } } : { texto: trava ?? 'Agora não dá', leva: porque === 'quartel' ? { a: 'quartel' } : { a: 'construir' } }} figura="chave" nome="Fabricar" aoTocar={() => {}} />
         : <button className="tecla principal fabricar" aria-label={`Fabricar ${comArtigo(t)}: ${lista.map((m) => `${p.receita[m]} de ${NOME_DO_MATERIAL[m]}`).join(', ')}`} onClick={() => jogo.fabricar(t)}><b>Fabricar</b><span>{lista.map((m) => <DeQue key={m} m={m} n={p.receita[m]!} tem={c.recursos[m]} />)}</span></button>}
     </div>

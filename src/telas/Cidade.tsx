@@ -5,7 +5,7 @@ import type { NomeDaFigura } from '../nucleo/figuras';
 import type { Ficha } from '../partida';
 import { achar, caixasAbertas, lotesLivres, predios, semComeco, type Cidade } from '../regras/cidade';
 import { NOME_DA_AREA } from '../regras/conteudo';
-import { porLer } from '../regras/correio';
+import { porResolver } from '../regras/correio';
 import { quarteto } from '../regras/festas';
 import { sugestao, type Passo } from '../regras/guia';
 import { proximaCaixa } from '../regras/obras';
@@ -132,7 +132,7 @@ export function BaseDaCidade({ jogo }: { jogo: Jogo }) {
   const c = jogo.partida.cidade, passo = jogo.passo;
   // o prefeito e o tutorial vêm antes dos botões
   if (!c || semComeco(c) || !c.prefeito) return null;
-  const cartas = porLer(c), fila = c.oficina.length + c.esperando.length, abrir = (f: Ficha) => () => { if (f.tipo === 'prefeitura') jogo.levar({ a: 'prefeitura' }); else jogo.abrirFicha(f); };
+  const cartas = porResolver(c), fila = c.oficina.length + c.esperando.length, abrir = (f: Ficha) => () => { if (f.tipo === 'prefeitura') jogo.levar({ a: 'prefeitura' }); else jogo.abrirFicha(f); };
   return (
     <>
       {jogo.briga && <button className="tecla principal sobe apartar" onClick={() => jogo.apartar()}><Figura nome="proibido" tam={26} /><span><b>Apartar a briga</b><small>Relação +3. Se deixar, cai 5 e sobram 5 de sucata</small></span></button>}

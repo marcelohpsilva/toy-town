@@ -5,21 +5,23 @@ import { casaDe, melhorias, moradias, moradorDe, nivelInteiro, type Cidade, type
 import { naoMuda, naoSai, seSair, trava } from '../regras/casa';
 import { pagaARecusa } from '../regras/chegadas';
 import { faltaParaSubir } from '../regras/classes';
-import { BRINQUEDOS, CASAS, comArtigo, ehTrabalhador, LISTA_DE_PETS, NOME_DA_AREA, NOME_DA_CLASSE, PERSONAGENS, PETS, PREDIOS, PREFERIDO, VISITA_DOS_PETS, type Tipo } from '../regras/conteudo';
+import { aparelhoDe, BRINQUEDOS, LISTA_DE_TAREFAS, TAREFAS, CASAS, comArtigo, ehTrabalhador, LISTA_DE_PETS, NOME_DA_AREA, NOME_DA_CLASSE, PERSONAGENS, PETS, PREDIOS, PREFERIDO, VISITA_DOS_PETS, type Tipo } from '../regras/conteudo';
 import { casasDoFilhote, classeDoFilhote, cresceu, oficios } from '../regras/filhotes';
 import { quarteto } from '../regras/festas';
 import { faltaPagar } from '../regras/guia';
 import { agradoDoPet, carinha, daCaixa, petAtivo, petsAtivos, pronome } from '../regras/humor';
 import { mesmo } from '../regras/mapa';
 import { cabePet, escolhendoPet } from '../regras/pets';
-import { BANCO, CHEGADA, CLASSES, EXIGENTE, FILHOTE, HUMOR, MODELOS, PET, RELACAO, type AreaId } from '../regras/precos';
-import { nivel, NOME_DA_RELACAO, podePresentear, valor } from '../regras/relacoes';
+import { BANCO, CHEGADA, CLASSES, EXIGENTE, FILHOTE, HUMOR, MODELOS, PET, DIA, RELACAO, VIZINHOS, type AreaId } from '../regras/precos';
+import { nivelDe, nomeDaRelacao, podePresentear, podeTarefa, proximoDegrau, temAparelho, valor } from '../regras/relacoes';
+import { cartasDaBriga } from '../regras/saidas';
 import { alcanceDoMecanico } from '../regras/vida';
 import { Cabeca, Efeito, Fazer, juntas } from './Comum';
 import { CaraDe, duracao, Figura } from './Figura';
 import { nomeDoLote } from './Obras';
 
 type Props = { jogo: Jogo; c: Cidade };
+const FIGURA_DA_TAREFA = { plantar: 'quintal', consertar: 'cerca', pintar: 'tintas' } as const;
 type DoMorador = Props & { id: number };
 const HUMOR_DA = { brava: 'bravo', feliz: 'feliz', neutra: undefined } as const;
 const nomeDaCasa = (x: Erguido): string => (x.predio.tipo === 'casa' ? CASAS[x.predio.modelo].nome : PREDIOS[x.predio.tipo].nome);
@@ -87,23 +89,47 @@ export function Embora({ jogo, c, id }: DoMorador) {
   );
 }
 
-/** A vida social dele: a classe, o pet e como anda com cada vizinho. */
+const sinal = (v: number): string => (v > 0 ? `+${v}` : String(v).replace('-', '−'));
+const nivelCss = (v: number) => (v >= RELACAO.melhor ? 'melhor' : nivelDe(v));
+/** A régua da dupla, com uma marca em cada degrau. */
+const Regua = ({ v }: { v: number }) => <i className="regua" role="img" aria-label={`Relação ${sinal(v)}, de −100 a 100`}>{[RELACAO.desafeto, RELACAO.amigo, RELACAO.melhor].map((n) => <s key={n} style={{ left: `${(n + 100) / 2}%` }} />)}<i style={{ left: `${(v + 100) / 2}%` }} /></i>;
+/** Vizinhos de quem: como ele anda com cada um, e o botão que leva às formas de melhorar. */
 export function Relacoes({ jogo, c, id }: DoMorador) {
   const m = c.moradores.find((x) => x.id === id), x = casaDe(c, id);
   if (!m || !x) return null;
-  const viz = daCaixa(c, x.area).map((y) => y.m).filter((q) => q.id !== id).sort((a, b) => valor(c, m, a) - valor(c, m, b)), preco = { quanto: RELACAO.precoDoPresente, moeda: 'sucata' } as const, teto = m.classe === 3;
+  const viz = daCaixa(c, x.area).map((y) => y.m).filter((q) => q.id !== id).sort((a, b) => valor(c, m, a) - valor(c, m, b)), teto = m.classe === 3;
   return (
     <>
-      <Cabeca cara={<CaraDe tipo={m.tipo} />} titulo={m.nome} abaixo={PERSONAGENS[m.tipo].jeito} />
-      <div className="classe-dele"><Figura nome="classe" tam={30} /><span><b>Classe {NOME_DA_CLASSE[m.classe]}</b>{!teto && <i className="barra"><i style={{ width: `${(100 * m.alegre) / CLASSES.sobe}%` }} /></i>}<small>{teto ? 'A mais alta. Mora em qualquer casa e nunca desce.' : m.humor >= HUMOR.festa ? `Sobe em ${duracao(faltaParaSubir(m))} se continuar em festa. A próxima mora em casa melhor e paga mais.` : `Sobe depois de 3 dias com ${HUMOR.festa} de felicidade ou mais. ${m.humor < HUMOR.normal ? 'Bravo, a contagem recomeça.' : 'Agora a contagem está parada.'}`}</small></span></div>
-      <h3>Vizinhos</h3>
+      <Cabeca cara={<CaraDe tipo={m.tipo} />} titulo={`Vizinhos de ${m.nome}`} abaixo={PERSONAGENS[m.tipo].jeito} />
       {!viz.length && <p>Mora sozinho nesta caixa. Paz absoluta, tédio também.</p>}
       <ul className="fila relacoes">{viz.map((q) => {
-        const n = nivel(c, m, q), v = Math.round(valor(c, m, q)), hoje = !podePresentear(c, m, q), falta = faltaPagar(c, preco);
-        return <li key={q.id}><CaraDe tipo={q.tipo} humor={n === 'amigo' ? 'feliz' : n === 'desafeto' ? 'bravo' : undefined} /><span><b>{q.nome}</b><small className={n}>{NOME_DA_RELACAO[n]}, {v > 0 ? `+${v}` : String(v).replace('-', '−')}</small><i className="regua" aria-hidden="true"><i style={{ left: `${(v + 100) / 2}%` }} /></i></span>
-          {hoje ? <small className="ja">já foi hoje</small> : <button className={`tecla pequena${falta ? ' travado' : ' principal'}`} aria-label={`Presente para ${q.nome}, ${preco.quanto} de sucata`} onClick={() => (falta ? jogo.levar(falta.leva) : jogo.presentear(id, q.id))}><Figura nome={falta ? 'cadeado' : 'presente'} tam={22} />{preco.quanto}</button>}</li>;
+        const v = Math.round(valor(c, m, q)), n = nivelCss(v), ruim = v < RELACAO.amigo;
+        return <li key={q.id}><CaraDe tipo={q.tipo} humor={v >= RELACAO.amigo ? 'feliz' : v <= RELACAO.desafeto ? 'bravo' : undefined} /><span><b>{q.nome}</b><small className={n}>{nomeDaRelacao(v)}, {sinal(v)}</small><Regua v={v} /></span>
+          <button className={`tecla pequena${ruim ? ' principal' : ''}`} aria-label={`${ruim ? 'Melhorar' : 'Ver'} a relação com ${q.nome}`} onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'vizinho', id, com: q.id }); }}>{ruim ? 'Melhorar' : 'Ver'}</button></li>;
       })}</ul>
-      {viz.length > 0 && <p className="miudo">Um presente custa {preco.quanto} de sucata, vale +{RELACAO.presente} e pode ser dado uma vez por dia para cada dupla. Acima de −{Math.abs(RELACAO.implica)} acabam as brigas; de {RELACAO.amigo} em diante, viram amigos.</p>}
+      <div className="classe-dele"><Figura nome="classe" tam={30} /><span><b>Classe {NOME_DA_CLASSE[m.classe]}</b>{!teto && <i className="barra"><i style={{ width: `${(100 * m.alegre) / CLASSES.sobe}%` }} /></i>}<small>{teto ? 'A mais alta. Mora em qualquer casa e nunca desce.' : m.humor >= HUMOR.festa ? `Sobe em ${duracao(faltaParaSubir(m))} se continuar em festa. A próxima mora em casa melhor e paga mais.` : `Sobe depois de 3 dias com ${HUMOR.festa} de felicidade ou mais. ${m.humor < HUMOR.normal ? 'Bravo, a contagem recomeça.' : 'Agora a contagem está parada.'}`}</small></span></div>
+    </>
+  );
+}
+/** Uma dupla: onde está, quanto falta, por que mudou e tudo o que dá para fazer hoje. */
+export function DoVizinho({ jogo, c, id, com }: DoMorador & { com: number }) {
+  const a = c.moradores.find((m) => m.id === id), b = c.moradores.find((m) => m.id === com), [tarefa, setTarefa] = useState(false);
+  if (!a || !b) return <><h2>Mudou-se</h2><p>Um dos dois já não mora aqui. Problema resolvido, de certa forma.</p></>;
+  const v = Math.round(valor(c, a, b)), d = c.relacoes[`${Math.min(id, com)}-${Math.max(id, com)}`], degrau = proximoDegrau(v), ap = aparelhoDe(a.tipo, b.tipo), briga = cartasDaBriga(c, id, com).length > 0, hoje = d?.mudou && c.relogio - d.mudou.quando < DIA ? d.mudou : null, clique = () => jogo.motor.tocar('clique');
+  const presente = { quanto: RELACAO.precoDoPresente, moeda: 'sucata' } as const, aparelho = { quanto: RELACAO.aparelho.preco, moeda: 'sucata' } as const, amanha = (t: string) => ({ texto: t, leva: null });
+  return (
+    <>
+      <button className="elo volta-vizinhos" onClick={() => { clique(); jogo.abrirFicha({ tipo: 'relacoes', id }); }}>Todos os vizinhos de {a.nome}</button>
+      <div className="dupla"><CaraDe tipo={a.tipo} /><span><b className={nivelCss(v)}>{nomeDaRelacao(v)}</b><Regua v={v} /><small>{degrau ? `${sinal(v)}. Faltam ${degrau.falta} para virarem ${degrau.vira}.` : `${sinal(v)}. Não dá para ficar melhor. Dá para ficar barulhento.`}</small></span><CaraDe tipo={b.tipo} /></div>
+      {hoje && <p className="mudou-hoje"><b>{sinal(Math.round(hoje.quanto))}:</b> {hoje.porque}</p>}
+      <h3>Com {b.nome}, hoje</h3>
+      {briga && <Fazer jogo={jogo} porque={null} figura="prefeitura" nome="Mediação do prefeito" depois={`+${RELACAO.mediacao}. Você escolhe quem tem razão`} gratis aoTocar={() => { clique(); jogo.abrirFicha({ tipo: 'mediacao', de: id, em: com }); }} />}
+      <Fazer jogo={jogo} porque={podePresentear(c, a, b) ? faltaPagar(c, presente) : amanha('Presente de hoje já foi')} figura="presente" nome="Presente" depois={`+${RELACAO.presente}. Vai ser o presente errado`} preco={presente} principal={!briga} aoTocar={() => jogo.presentear(id, com)} />
+      {tarefa && podeTarefa(c, a, b) ? <div className="tarefas">{LISTA_DE_TAREFAS.map((t) => <button key={t} className="tecla" onClick={() => jogo.fazerJuntos(id, com, t)}><Figura nome={FIGURA_DA_TAREFA[t]} tam={34} /><b>{TAREFAS[t].nome}</b><small>{TAREFAS[t].faz}</small></button>)}</div>
+        : <Fazer jogo={jogo} porque={podeTarefa(c, a, b) ? null : amanha('Tarefa de hoje já foi')} figura="lapis" nome="Tarefa juntos" depois={`+${RELACAO.tarefa}. Começa em briga e termina torta`} gratis principal={!briga} aoTocar={() => { clique(); setTarefa(true); }} />}
+      {temAparelho(c, a, b) ? <p className="tem-aparelho"><Figura nome="certo" tam={22} /><span><b>{ap.nome}</b><small>“{ap.frase}” {ap.efeito}. +{RELACAO.aparelho.dia} por dia.</small></span></p>
+        : <Fazer jogo={jogo} porque={faltaPagar(c, aparelho)} figura="chave" nome={ap.nome} depois={<>“{ap.frase}” {ap.efeito}. +{RELACAO.aparelho.dia} por dia</>} preco={aparelho} principal={false} aoTocar={() => jogo.aparelhar(id, com)} />}
+      <p className="miudo">{v >= RELACAO.amigo ? 'Amigo não volta a ser inimigo. Nem precisa cuidar: eles cuidam.' : `Desafeto na mesma caixa tira ${-VIZINHOS.desafeto} de felicidade de quem implica. Amigo dá +${VIZINHOS.amigo}, melhor amigo, +${VIZINHOS.melhor}.`}</p>
     </>
   );
 }
@@ -180,8 +206,8 @@ export function Quarteto({ jogo, c, area }: Props & { area: AreaId }) {
       <h2>A festa dos quatro<small>{NOME_DA_AREA[area]}</small></h2>
       <div className="mesa-de-quatro">{[0, 1, 2, 3].map((i) => { const m = q.quem[i]; return m ? <span key={i}><CaraDe tipo={m.tipo} humor={m.humor >= 40 ? 'feliz' : 'bravo'} /><small>{m.nome}</small></span> : <span key={i}><span className="cara falta-um">?</span><small>vago</small></span>; })}</div>
       <p><b>{q.falta}</b>{q.espera ? ` A próxima pode ser em ${duracao(q.espera)}.` : ''}</p>
-      <p>Quatro da mesma caixa, com 40 ou mais de felicidade e sem implicância entre eles: festa de +10 por um dia. Com churrasqueira em casa, +15 por dois dias, e os vizinhos ganham +5.</p>
-      {fora.length > 0 && q.quem.length < 4 && <ul className="fila">{fora.map((m) => { const pior = q.quem.map((k) => ({ k, v: valor(c, m, k) })).sort((a, b) => a.v - b.v)[0], ruim = pior && pior.v <= RELACAO.implica; return <li key={m.id}><CaraDe tipo={m.tipo} /><span><b>{m.nome}</b><small>{ruim ? `Não se dá com ${pior.k.nome}. Um presente por dia ajuda.` : `Precisa que ${pronome(m)} fique mais feliz.`}</small></span><button className="tecla pequena" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'relacoes', id: m.id }); }}>Ver</button></li>; })}</ul>}
+      <p>Quatro da mesma caixa, com 40 ou mais de felicidade e sem desafeto entre eles: festa de +10 por um dia. Com churrasqueira em casa, +15 por dois dias, e os vizinhos ganham +5.</p>
+      {fora.length > 0 && q.quem.length < 4 && <ul className="fila">{fora.map((m) => { const pior = q.quem.map((k) => ({ k, v: valor(c, m, k) })).sort((a, b) => a.v - b.v)[0], ruim = pior && pior.v <= RELACAO.paz; return <li key={m.id}><CaraDe tipo={m.tipo} /><span><b>{m.nome}</b><small>{ruim ? `Não se dá com ${pior.k.nome}. Presente e tarefa juntos ajudam.` : `Precisa que ${pronome(m)} fique mais feliz.`}</small></span><button className="tecla pequena" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'relacoes', id: m.id }); }}>Ver</button></li>; })}</ul>}
     </>
   );
 }

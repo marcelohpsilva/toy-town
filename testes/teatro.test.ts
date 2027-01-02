@@ -39,8 +39,8 @@ describe('dentro de casa', () => {
   });
 });
 describe('na rua', () => {
-  it('cada morador tem duas pirraças próprias: a do desafeto e a da segunda implicância', () => {
-    for (const t of TIPOS) for (const contra of [PERSONAGENS[t].desafeto, PERSONAGENS[t].implica]) expect(PIRRACAS[t]?.[contra], `${t} contra ${contra}`).toBeDefined();
+  it('cada morador tem duas pirraças próprias: a do desafeto e a de quem ele só provoca', () => {
+    for (const t of TIPOS) for (const contra of [PERSONAGENS[t].desafeto, PERSONAGENS[t].provoca]) if (contra) expect(PIRRACAS[t]?.[contra], `${t} contra ${contra}`).toBeDefined();
   });
   it.each(TIPOS)('%s apronta dos dois lados da rua', (t) => { for (const [em, c] of Object.entries(PIRRACAS[t]!)) for (const l of [1, -1] as const) expect(passar(c!, [t, em as Tipo], l), `${t} contra ${em}`).toBeNull(); });
   it('bóing, amigos, careta, bate-boca e a nuvem de briga', () => {

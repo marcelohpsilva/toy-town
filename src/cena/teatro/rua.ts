@@ -391,6 +391,12 @@ export function pedinte(g: G.Gesto, tipo: Tipo, t: number): void {
     default: p.p1y = 0.14 * Math.max(0, Math.sin(t * 9)); p.treme = 0.4 * bate; p.calor = tipo === 'robo' ? bate : 0;
   }
 }
+/** Em greve na calçada: placa na mão direita, o resto do corpo de braços cruzados. De vez em quando cada um perde a pose do seu jeito. */
+export function grevista(g: G.Gesto, tipo: Tipo, t: number): void {
+  const { p } = g, u = t % 7, bate = j(u, 2.2, 3.6, 0.15), cansa = j(u, 4.8, 6.6, 0.25); G.cara(g, 'bravo'); G.mao(g, 1, 0.34, 0.5 + 0.06 * Math.sin(t * 4.2), 0.24); G.mao(g, 0, 0.2, -0.1, -0.3, 0.9); p.amassa = 1 - 0.035 * Math.abs(Math.sin(t * 4.2));
+  if (bate > 0) { G.cara(g, 'furioso', bate); p.p1y = 0.14 * bate * Math.max(0, Math.sin(t * 11)); p.treme = 0.35 * bate; }
+  if (cansa > 0) { if (tipo === 'urso') { G.cara(g, 'dorme', cansa); p.cabP = -0.3 * cansa; } else if (tipo === 'palhaco') { p.mola = 0.4 * cansa * Math.abs(Math.sin(t * 6)); G.cara(g, 'feliz', cansa); } else if (tipo === 'dinossauro') { G.cara(g, 'susto', 0.6 * cansa); p.rabo = Math.sin(t * 5) * cansa; } else if (tipo === 'articulado' || tipo === 'boneca') { p.rola = 0.14 * cansa; p.cabT = 0.2 * cansa; } else G.encara(g, cansa); }
+}
 /** O jeito de andar de quem vai aprontar, de quem sai de mal e de quem se divertiu. `d` é a distância andada, em palmos. */
 export function andaAssim(g: G.Gesto, tipo: Tipo, d: number, humor: 'sonso' | 'bravo' | 'feliz' | 'normal'): void {
   passos(g, tipo, d); if (humor === 'bravo') { hunf(g, 1); g.p.cabP = 0.12; } else if (humor === 'sonso') { G.cara(g, 'sonso'); g.p.frente += 0.12; g.p.cabY = 0.4 * Math.sin(d * 1.3); G.maos(g, 0.4, -0.1, -0.25, 0.8); } else G.cara(g, humor === 'feliz' ? 'feliz' : 'normal', 0.8);

@@ -83,12 +83,16 @@ export const prazo = (_c: Cidade): number => N.prazo;
 // ---------- quando escreve ----------
 /** As queixas com relógio, inclusive as vencidas: nunca mais de duas na cidade. */
 export const queixas = (c: Cidade): Carta[] => c.cartas.filter((k) => k.resta !== null);
+/** O relógio da carta como o jogador lê: 7:42. */
+export const emRelogio = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/** Calma, pressa ou aperto: a cor do relógio. */
+export const pressa = (k: Carta): 'calmo' | 'corre' | 'aperta' => (k.treino || (k.resta ?? N.prazo) > 0.4 * N.prazo ? 'calmo' : k.resta! > 0.2 * N.prazo ? 'corre' : 'aperta');
 export const vencida = (k: Carta): boolean => k.resta === 0 && !k.treino;
-/** Abre lugar na caixa de correio. Queixa passa na frente de pedido, de comentário e de elogio já lido. */
+/** Abre lugar na caixa de correio. Queixa passa na frente de pedido, de comentário e de elogio. O presente de um elogio que sai fica com o jogador. */
 function vaga(c: Cidade, queixa: boolean): boolean {
   if (c.cartas.length < N.abertas) return true;
-  const sai = queixa && c.cartas.filter((k) => k.resta === null && !k.presente).sort((a, b) => Number(b.lida) - Number(a.lida))[0];
-  if (sai) c.cartas.splice(c.cartas.indexOf(sai), 1);
+  const sai = queixa && c.cartas.filter((k) => k.resta === null).sort((a, b) => Number(b.lida) - Number(a.lida) || a.presente - b.presente)[0];
+  if (sai) { if (sai.presente) receber(c, 'sucata', sai.presente); c.cartas.splice(c.cartas.indexOf(sai), 1); }
   return !!sai;
 }
 /** A primeira carta da cidade só ensina. */
@@ -203,6 +207,8 @@ export function ler(c: Cidade, id: number): Carta | null {
   return k;
 }
 export const jogarFora = (c: Cidade, id: number): void => { c.cartas = c.cartas.filter((k) => k.id !== id || k.problema !== null); };
+/** O número no botão: o que ainda não foi lido e o que ainda não foi resolvido. */
+export const porResolver = (c: Cidade): number => c.cartas.filter((k) => !k.lida || k.resta !== null).length;
 export const porLer = (c: Cidade): number => c.cartas.filter((k) => !k.lida).length;
 /** A queixa aberta deste morador: é ela que põe o botão dentro da casa. */
 export const queixaDe = (c: Cidade, id: number): Carta | undefined => c.cartas.find((k) => k.de === id && k.resta !== null);

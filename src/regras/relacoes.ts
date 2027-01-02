@@ -1,6 +1,6 @@
 // A história de cada dupla: começa mal, faz trégua e pode virar amizade. O valor vai de -100 a 100 e é um só para os dois; quem implica é que perde felicidade.
 import { DIA, HUMOR, RELACAO as R, type AreaId } from './precos.ts';
-import { AMIZADES, aparelhoDe, DUPLAS, PRESENTES, relacao as deNascenca, TAREFAS, type FaseDaDupla, type TarefaId, type Tipo } from './conteudo/index.ts';
+import { AMIZADES, aparelhoDe, DUPLAS, MEDIACOES, MEDIACOES_COMUNS, PRESENTES, relacao as deNascenca, TAREFAS, type FaseDaDupla, type TarefaId, type Tipo } from './conteudo/index.ts';
 import { dado, pagar, receber, type Boneco, type Cidade, type Exposto, type Morador, type Relacao } from './cidade.ts';
 
 export type NivelDaRelacao = 'desafeto' | 'neutro' | 'amigo';
@@ -62,8 +62,16 @@ export function darAparelho(c: Cidade, a: Boneco, b: Boneco): boolean {
   if (a.id === b.id || temAparelho(c, a, b) || !pagar(c, { quanto: R.aparelho.preco, moeda: 'sucata' })) return false;
   Object.assign(dupla(c, a, b), { aparelho: true, agrado: c.relogio }); mexer(c, a, b, R.aparelho.dia, `Estrearam: ${aparelhoDe(a.tipo, b.tipo).nome.toLowerCase()}.`); return true;
 }
+const caso = (a: Boneco, b: Boneco): string => `mediou|${chave(a.id, b.id)}`;
+/** As duas versões da briga, e o que este prefeito decide nela. Muda a cada mediação da dupla. */
+export function versoes(c: Cidade, a: Boneco, b: Boneco): { de: Boneco; em: Boneco; falas: readonly [string, string]; decide: string | null } {
+  const n = c.cenas[caso(a, b)]?.length ?? 0, l = MEDIACOES.filter((x) => (x.de === a.tipo && x.em === b.tipo) || (x.de === b.tipo && x.em === a.tipo));
+  if (!l.length) return { de: a, em: b, falas: MEDIACOES_COMUNS[n % MEDIACOES_COMUNS.length], decide: null };
+  const x = l[n % l.length], [de, em] = x.de === a.tipo ? [a, b] : [b, a];
+  return { de, em, falas: x.versoes, decide: (c.prefeito && x.decide?.[c.prefeito]) ?? null };
+}
 /** O prefeito decidiu, e os dois vão embora: um contente, o outro resmungando. */
-export const mediar = (c: Cidade, certo: Boneco, outro: Boneco): number => mexer(c, certo, outro, R.mediacao, `O prefeito deu razão a ${certo.nome}. Ninguém entendeu por quê.`);
+export function mediar(c: Cidade, certo: Boneco, outro: Boneco): number { const k = (c.cenas[caso(certo, outro)] ??= []); k.push(String(k.length)); if (k.length > 8) k.splice(0, 2); return mexer(c, certo, outro, R.mediacao, `O prefeito deu razão a ${certo.nome}. Ninguém entendeu por quê.`); }
 /** A briga acabou: o jogador apartou ou deixou rolar. Só conta uma por dia de cada dupla. Devolve a sucata que caiu. */
 export function acabarBriga(c: Cidade, a: Boneco, b: Boneco, apartou: boolean): number | null {
   const d = dupla(c, a, b);

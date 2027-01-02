@@ -32,7 +32,7 @@ describe('a rua por alguns minutos', () => {
     const { cena, roda, c, dentro, partida, m, fichas } = abrir(osDez(quais)), P = new THREE.Vector3(), saiu = new Set<string>(), cenas = new Set<string>(), artes = new Set<string>(), visitas: number[] = []; let vinha = false;
     c.snow.espera = 0; const naCaixa = cena.elenco.gente.length; expect(naCaixa).toBe(quais === 'primeiros' ? 5 : 4);
     for (let s = 0; s < 480; s += 0.5) {
-      roda(0.5, true); if (fichas.at(-1)) m.abrirFicha(null); // quem joga fecha a carta e segue
+      roda(0.5, true); const aberta = fichas.at(-1); if (aberta) { if (aberta.tipo === 'carta') partida.ler(aberta.id); m.abrirFicha(null); } // quem joga lê, fecha a carta e segue
       if (dentro.visita.passando && !vinha) visitas.push(s); vinha = dentro.visita.passando;
       for (const a of cena.elenco.gente) {
         a.b.raiz.updateMatrixWorld(true); a.b.raiz.getWorldPosition(P);

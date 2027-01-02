@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { moradorDe, moradias, quebradosDaCasa, sucata, type Cidade } from '../src/regras/cidade';
 import { CARTAS, TIPOS } from '../src/regras/conteudo';
-import { conferir } from '../src/regras/correio';
+import { conferir, reclamar } from '../src/regras/correio';
 import { DIA, FUNCAO, MINUTO, SEGUNDO, SNOW } from '../src/regras/precos';
 import { lerSalvo, novoSalvo } from '../src/regras/salvo';
 import { irEmbora, planejar, revirar, snowPronta } from '../src/regras/snow';
@@ -40,9 +40,9 @@ describe('cartas sobre ela', () => {
     const c = caixaPronta(); c.marcos.push('primeiraCarta'); let n = 0;
     for (let i = 0; i < 30; i++) if (irEmbora(c, { protegida: false })) n++;
     expect(n).toBe(1); const k = c.cartas[0]; expect(k).toMatchObject({ snow: true, chamou: false }); expect(c.partida.cartas).toBe(0);
-    // o mesmo morador fica bravo de verdade: a carta dele vem mesmo assim
-    c.moradores.find((m) => m.id === k.de)!.humor = 30; conferir(c, true); expect(c.cartas.filter((x) => x.de === k.de)).toHaveLength(2); expect(c.cartas.find((x) => !x.snow)!.chamou).toBe(true);
-    c.relogio += SNOW.carta + MINUTO; conferir(c, true); expect(c.cartas.some((x) => x.snow)).toBe(false);
+    // outro morador tem um problema de verdade: a carta dele vem mesmo assim, e a da Snow não gasta o lugar de uma queixa
+    const x = moradias(c).find((y) => y.predio.morador !== null && y.predio.morador !== k.de)!; x.predio.coco = 0; expect(reclamar(c)).toMatchObject({ problema: 'coco' }); expect(c.cartas.some((y) => y.snow)).toBe(true);
+    c.relogio += SNOW.carta + MINUTO; conferir(c, true); expect(c.cartas.some((y) => y.snow)).toBe(false);
   });
   it('antes da primeira briga entre vizinhos, ninguém fala dela', () => { const c = caixaPronta(); for (let i = 0; i < 20; i++) expect(irEmbora(c, { protegida: false })).toBeNull(); });
 });

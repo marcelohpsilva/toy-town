@@ -9,13 +9,14 @@ import type { Entrega } from '../regras/oficina';
 import { CORDA, DIA, HORA } from '../regras/precos';
 import type { Passagem } from '../regras/tempo';
 import { Motor } from '../som/motor';
+import { Mediacao } from './Briga';
 import { Cartas, DaCarta, Missoes } from './Cartas';
 import { Utensilios } from './Casa';
 import { Batizar, MinhasCidades } from './Cidades';
 import { juntas } from './Comum';
 import { CaraDe, duracao, Figura, numero, Valor } from './Figura';
 import { Oficina } from './Fabrica';
-import { DoFilhote, DoPet, Embora, Morar, OsPets, Quarteto, Relacoes } from './Gente';
+import { DoFilhote, DoPet, DoVizinho, Embora, Morar, OsPets, Quarteto, Relacoes } from './Gente';
 import { Cofre, Construir, DaCaixa, DoPredio, DoSoldado, Recursos, Vender } from './Obras';
 import { CidadeInteira, DaPrefeitura, Eleicao } from './Prefeitura';
 import { Chave, Volumes } from './Paineis';
@@ -48,7 +49,7 @@ function Volta({ jogo, p }: { jogo: Jogo; p: Passagem }) {
         {p.escavada >= 1 && <Linha figura="sucata"><b>+{numero(p.escavada)} nas caçambas</b><small>As mineradoras cavam sozinhas, na metade do ritmo.</small></Linha>}
         {p.aluguel >= 1 && <Linha figura="gude"><b>+{numero(p.aluguel)} nas portas</b><small>O imposto chega igual com o jogo fechado, até encher a porta.</small></Linha>}
         {cartas > 0 && <Linha figura="envelope"><b>{cartas === 1 ? 'Chegou uma carta' : `Chegaram ${cartas} cartas`}</b><small>{cartas === 1 ? 'A culpa é do vizinho, diz ela.' : 'Todas dizem que a culpa é do vizinho.'}</small></Linha>}
-        {greve.length > 0 && <Linha figura="greve"><b>{juntas(greve)} em greve</b><small>{greve.length > 1 ? 'Não pagam' : 'Não paga'} nada até o imposto voltar ao recomendado.</small></Linha>}
+        {greve.length > 0 && <Linha figura="greve"><b>{juntas(greve)} em greve</b><small>{greve.length > 1 ? 'Não pagam' : 'Não paga'} nada até você resolver a carta ou baixar o imposto.</small></Linha>}
         {p.roubo && <Linha figura="aviso"><b>A Snow passou por aqui</b><small>{p.roubo.que === 'morador' ? 'Levou um morador pela roupa. Ele volta sozinho, enlameado.' : p.roubo.que === 'sucata' ? `Levou ${numero(p.roubo.quanto)} de sucata.` : `Levou ${numero(p.roubo.quanto)} bolinhas de uma porta.`} Com escudo, ela foge.</small></Linha>}
         {p.chegaram.length > 0 && <Linha figura="maos"><b>{p.chegaram.length === 1 ? 'Alguém espera' : `${p.chegaram.length} esperam`} na porta da oficina</b><small>Em pedaços. Conserte, e escolha a casa.</small></Linha>}
         {nasceu.length > 0 && <Linha figura="filhote"><b>Chegou filhote para {juntas(nasceu.map((f) => nome(f.quem)))}</b><small>Veio pelo correio, numa caixinha com furos.</small></Linha>}
@@ -75,7 +76,7 @@ function Backup({ jogo }: { jogo: Jogo }) {
       <p>Um arquivo com todas as suas cidades. Guarde fora do jogo: se o aparelho apagar tudo, ele traz de volta.</p>
       <div className="acoes"><button className="tecla principal" onClick={() => void jogo.guardarCopia().then(setAviso)}><Figura nome="guardar" />Guardar</button><button className="tecla" onClick={() => entrada.current?.click()}><Figura nome="abrir" />Trazer</button></div>
       <input ref={entrada} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => setAviso(jogo.trazerCopia(t))); e.target.value = ''; }} />
-      {antiga && <button className="elo" onClick={() => void jogo.entregar(antiga, 'toy-town-antes-da-rodada-3.json').then(setAviso)}>Baixar as cidades como eram antes desta versão</button>}
+      {antiga && <button className="elo" onClick={() => void jogo.entregar(antiga, 'toy-town-antes-da-rodada-4.json').then(setAviso)}>Baixar as cidades como eram antes desta versão</button>}
       <p className="miudo" role="status">{aviso || 'Trazer uma cópia nunca apaga o que já está aqui.'}</p>
     </>
   );
@@ -156,6 +157,8 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'eleicao') return <Eleicao jogo={jogo} c={c} />;
   if (f.tipo === 'embora') return <Embora jogo={jogo} c={c} id={f.id} />;
   if (f.tipo === 'relacoes') return <Relacoes jogo={jogo} c={c} id={f.id} />;
+  if (f.tipo === 'mediacao') return <Mediacao key={`${f.de}-${f.em}`} jogo={jogo} c={c} de={f.de} em={f.em} />;
+  if (f.tipo === 'vizinho') return <DoVizinho jogo={jogo} c={c} id={f.id} com={f.com} />;
   if (f.tipo === 'pet') return <DoPet jogo={jogo} c={c} id={f.id} />;
   if (f.tipo === 'pets') return <OsPets jogo={jogo} c={c} area={f.area} />;
   if (f.tipo === 'filhote') return <DoFilhote jogo={jogo} c={c} id={f.id} />;

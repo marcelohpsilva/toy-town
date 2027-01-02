@@ -44,7 +44,7 @@ export type Acontecimento =
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
-  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null }
+  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'mediacao'; de: number; em: number } | { tipo: 'vizinho'; id: number; com: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null }
   | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
   | { tipo: 'cidades' } | { tipo: 'backup' } | { tipo: 'ausencia' } | { tipo: 'som' };
 
@@ -98,7 +98,7 @@ export class Partida {
   passar(): Passagem | null {
     const c = this.cidade;
     if (!c) return null;
-    const p = passar(c, this.agora(), true, this.lendo);
+    const p = passar(c, this.agora(), true, this.lendo || c.notas.length > 0);
     if (p.tempo) this.avisar({ que: 'passou', passagem: p }, !!(p.punhados || p.parou || p.enguicou || p.quebraram.length || p.quebraramComodos.length || p.consertaram.length || p.pirracas.length || p.cartas.length || p.resolvidas.length || p.venceram.length || p.missoes.length || p.grevistas.length || p.chegaram.length || p.voltaram.length || p.festas.length || p.filhotes.length || p.subiram.length || p.travessuras.length));
     return p;
   }

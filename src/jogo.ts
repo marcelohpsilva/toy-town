@@ -11,12 +11,14 @@ import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
 import { Partida, type Acontecimento, type Ficha } from './partida';
-import { lotesLivres, saldo, type Cidade, type Endereco } from './regras/cidade';
-import { ARMAS, BRINQUEDOS, MISSOES, NOVIDADES, PETS, type ArmaId, type ComodoId, type FerramentaId, type Material, type ModeloDeCasa, type Ocasiao, type PetId, type Tipo } from './regras/conteudo';
+import { lotesLivres, saldo, type Carta, type Cidade, type Endereco } from './regras/cidade';
+import { VOZES } from './cena/gente';
+import { ARMAS, BRINQUEDOS, LISTA_DE_COMODOS, MISSOES, NOVIDADES, PETS, QUEIXAS, type ArmaId, type ComodoId, type FerramentaId, type Material, type ModeloDeCasa, type Ocasiao, type PetId, type TarefaId, type Tipo } from './regras/conteudo';
 import { achar, casaDe, semComeco } from './regras/cidade';
 import { fala } from './regras/prefeitura';
 import { escudoResta } from './regras/quartel';
-import { proximoPasso, type Leva, type Passo } from './regras/guia';
+import { naoReforma, proximoPasso, type Leva, type Passo } from './regras/guia';
+import type { Saida } from './regras/saidas';
 import type { Passagem } from './regras/tempo';
 import { MINUTO, PREFEITO, type AreaId, type Moeda, type PredioId } from './regras/precos';
 import { escreverBackup, lerBackup, type Copia, type Salvo } from './regras/salvo';
@@ -95,7 +97,7 @@ export class Jogo {
     this.partida.aoMudar = () => this.guarda.gravar(this.partida.salvo);
     this.partida.ouvir((a) => {
       if (a.que === 'recolheu') this.partida.marcar(a.veio.moeda === 'sucata' ? 'esvaziou' : 'recolheu'); else if (a.que === 'corda' || a.que === 'catou' || a.que === 'remendou') this.partida.marcar(a.que);
-      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length || a.passagem.cartas.length || a.passagem.missoes.length || a.passagem.chegaram.length || a.passagem.filhotes.length || a.passagem.grevistas.length || a.passagem.subiram.length) this.avisar();
+      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length || a.passagem.cartas.length || a.passagem.resolvidas.length || a.passagem.missoes.length || a.passagem.chegaram.length || a.passagem.filhotes.length || a.passagem.grevistas.length || a.passagem.subiram.length) this.avisar();
       if (a.que === 'passou') this.noticiar(a.passagem);
     });
     this.partida.ouvir((a) => this.naOficina(a));
@@ -258,6 +260,7 @@ export class Jogo {
     else if (a.que === 'revirou' && c) { if (c.snow.visitas <= 1 && !achar(c, 'quartel')) this.discursar('quartel', true); else if (escudoResta(c)) this.discursar('fugiu'); }
     else if (a.que === 'prefeitura') { this.discursar('nivel', true); setTimeout(() => { if (this.partida.cidade?.eleicao && !this.estado.ficha) this.abrirFicha({ tipo: 'eleicao' }); }, 6500); }
     else if (a.que === 'leu' && !a.carta.elogio) this.discursar('carta');
+    else if (a.que === 'resolveu') this.festejarCarta(a.cartas);
     else if (a.que === 'adotou') this.discursar('pet');
     else if (a.que === 'despejou') this.discursar('despejo');
   }
@@ -265,7 +268,10 @@ export class Jogo {
   private contarNovas(p: Passagem): void {
     const c = this.partida.cidade; if (!c || this.estado.fase !== 'jogo') return;
     const nome = (id: number): string => c.moradores.find((m) => m.id === id)?.nome ?? 'Alguém';
-    if (p.filhotes.length) { const f = p.filhotes[0]; this.recado(f.que === 'nasceu' ? `Chegou uma caixinha com furos para ${nome(f.quem)}. É um filhote!` : `O filhote de ${nome(f.quem)} cresceu. Toque na casa e escolha o futuro dele.`, 'filhote'); }
+    const cansou = p.venceram.find((id) => c.moradores.some((m) => m.id === id && m.greve));
+    if (cansou !== undefined) this.recado(`${nome(cansou)} cansou de esperar: greve. Qualquer saída da carta acaba com ela.`, 'greve');
+    else if (p.resolvidas.length) this.festejarCarta(p.resolvidas);
+    else if (p.filhotes.length) { const f = p.filhotes[0]; this.recado(f.que === 'nasceu' ? `Chegou uma caixinha com furos para ${nome(f.quem)}. É um filhote!` : `O filhote de ${nome(f.quem)} cresceu. Toque na casa e escolha o futuro dele.`, 'filhote'); }
     else if (p.subiram.length) this.recado(`${nome(p.subiram[0])} subiu de classe e já empinou o nariz.`, 'classe');
     else if (p.chegaram.length) this.recado(`${BRINQUEDOS[p.chegaram[0].quem.tipo].nome} na porta da oficina, em pedaços. Toque para consertar.`, 'maos');
     for (const t of p.travessuras) if (t.onde.area === c.aberta) { const m = c.moradores.find((x) => x.id === t.dono); if (m?.pet) this.recado(PETS[t.pet].aprontou.replaceAll('{dono}', m.nome).replaceAll('{pet}', m.pet.nome), t.pet); }
@@ -360,11 +366,36 @@ export class Jogo {
   }
   abrirFicha(f: Ficha | null): void {
     if (f === this.estado.ficha) return;
-    if (f?.tipo === 'carta') this.partida.ler(f.id);
+    if (f?.tipo === 'carta') this.partida.ler(f.id); else this.resolvida = null;
     if (f?.tipo === 'cidades') this.fotografar();
     this.mudar({ ficha: f });
     if (this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade') this.cidadeEmCena.mostrarFicha(f);
   }
+  // ---------- as cartas ----------
+  /** A carta que acabou de se resolver: a tela dela diz isso antes de fechar sozinha. */
+  resolvida: { id: number; tipo: Tipo; nome: string; frase: string; greve: boolean } | null = null;
+  private festejarCarta(l: readonly Carta[]): void {
+    const c = this.partida.cidade, k = l.find((x) => x.resta !== null) ?? l[0], m = k && c?.moradores.find((x) => x.id === k.de), f = this.estado.ficha; if (!k || !m || this.estado.fase !== 'jogo') return;
+    const frase = (k.problema !== 'desejo' && QUEIXAS[m.tipo]?.resolvido) || 'Era só isso. Até a próxima carta.';
+    this.motor.tocar('tada', { vol: 0.6 });
+    if (f?.tipo === 'carta' && l.some((x) => x.id === f.id)) { const fim = (this.resolvida = { id: f.id, tipo: m.tipo, nome: m.nome, frase, greve: k.resta === 0 && !k.treino }); this.avisar(); setTimeout(() => { if (this.resolvida === fim) { this.resolvida = null; if (this.estado.ficha === f) this.abrirFicha(null); } }, 2600); return; }
+    if (f?.tipo !== 'mediacao') this.recado(`Resolvido! ${m.nome}: “${frase}”`, 'certo');
+  }
+  /** O botão da carta: faz a saída na hora ou leva até onde ela acontece. */
+  resolverCarta(id: number, s: Saida): void {
+    const c = this.partida.cidade, k = c?.cartas.find((x) => x.id === id), x = k && casaDe(c!, k.de), m = k && c!.moradores.find((y) => y.id === k.de); if (!c || !k || !x || !m) return;
+    const onde = { area: x.area, lote: x.lote };
+    this.motor.tocar('clique');
+    if (s.como === 'faz') { if (!this.partida.resolver(id, s.id)) this.motor.tocar('semBolinhas'); return; }
+    if (s.id === 'mediar' && k.alvo !== null) this.abrirFicha({ tipo: 'mediacao', de: k.de, em: k.alvo });
+    else if (s.id === 'mudar') this.abrirNaRua({ tipo: 'morar', id: k.de, onde: null });
+    else if (s.id === 'mecanico') this.levar({ a: 'oficina', tipo: 'mecanico' });
+    else if (s.id === 'reformar') this.levar({ a: 'comodo', onde, comodo: LISTA_DE_COMODOS.find((q) => !naoReforma(c, x, q)) ?? 'sala' });
+    else if (m.desejo && 'comodo' in m.desejo.quer) this.levar({ a: 'comodo', onde, comodo: m.desejo.quer.comodo });
+    else if (m.desejo) this.abrirFicha({ tipo: 'utensilios', onde, vaga: Math.max(0, x.predio.utensilios.indexOf(null)) });
+  }
+  /** Um morador diz alguma coisa, sem palavras. */
+  falar(t: Tipo, tom: 'feliz' | 'bravo' | 'susto'): void { const l = VOZES[t][tom]; this.motor.tocar(l[Math.floor(Math.random() * l.length)], { vol: 0.8 }); }
   // ---------- a casa por dentro ----------
   get casaEmCena(): CenaCasa { return this.mundo.cena('casa') as CenaCasa; }
   private entrando = false;
@@ -497,7 +528,12 @@ export class Jogo {
   recusar(id: number): void { const n = this.partida.recusar(id); if (n === null) return; this.abrirFicha(null); this.recado(n ? `Pagou ${n} de sucata pelo conserto e foi embora.` : 'Foi embora. Só a primeira recusa de cada hora paga.', n ? 'sucata' : 'mala'); }
   adotar(id: number, pet: PetId): void { if (this.obra(this.partida.adotar(id, pet))) this.recado(`${this.partida.cidade!.moradores.find((m) => m.id === id)?.pet?.nome} se mudou para o quintal.`, pet); }
   encaminhar(id: number, para: Tipo | Endereco): void { if (this.obra(this.partida.encaminhar(id, para))) this.motor.tocar('mudanca', { vol: 0.6 }); }
-  presentear(de: number, em: number): boolean { const foi = this.partida.presentear(de, em); if (foi) this.recado('Presente entregue: a relação dos dois sobe 15.', 'presente'); else this.motor.tocar('semBolinhas'); return foi; }
+  /** Por que a dupla mudou agora, com o número na frente. */
+  private contarDupla(a: number, b: number, figura: NomeDaFigura): void { const r = this.partida.cidade?.relacoes[`${Math.min(a, b)}-${Math.max(a, b)}`]?.mudou; if (r) this.recado(`+${Math.round(r.quanto)}: ${r.porque}`, figura); }
+  presentear(de: number, em: number): boolean { const foi = this.partida.presentear(de, em); if (foi) this.contarDupla(de, em, 'presente'); else this.motor.tocar('semBolinhas'); return foi; }
+  aparelhar(de: number, em: number): void { if (this.partida.aparelhar(de, em)) this.contarDupla(de, em, 'coracao'); else this.motor.tocar('semBolinhas'); }
+  /** A tarefa acontece na rua: o papel fecha, e a câmera vai ver. */
+  fazerJuntos(de: number, em: number, que: TarefaId): void { if (!this.partida.tarefaJuntos(de, em, que)) { this.motor.tocar('semBolinhas'); return; } this.naRua(() => { const c = this.partida.cidade, x = c && casaDe(c, de); this.abrirFicha(null); if (x) this.cidadeEmCena.irPara(x.area); this.contarDupla(de, em, 'coracao'); }); }
   recarregar(): void { if (this.partida.recarregar()) this.recado('Munição completa. A Snow que venha.', 'escudo'); }
   treinar(id: number, a: ArmaId): void { if (this.partida.treinar(id, a)) this.recado(`Treinado: ${ARMAS[a].nome}.`, a); }
   virarAlavanca(onde: Endereco): void { this.partida.virarAlavanca(onde); }
@@ -623,7 +659,7 @@ export class Jogo {
   }
 
   // ---------- avisos para o React ----------
-  private mudar(e: Partial<Estado>): void { this.estado = { ...this.estado, ...e }; for (const f of this.ouvintes) f(); }
+  private mudar(e: Partial<Estado>): void { this.estado = { ...this.estado, ...e }; const q = this.estado.ficha?.tipo; this.partida.lendo = q === 'carta' || q === 'mediacao'; for (const f of this.ouvintes) f(); }
   private avisar(): void { this.estado = { ...this.estado }; for (const f of this.ouvintes) f(); }
   ouvir = (f: () => void): (() => void) => { this.ouvintes.add(f); return () => this.ouvintes.delete(f); };
 }

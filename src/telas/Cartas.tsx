@@ -1,43 +1,75 @@
 // O correio e as missões: quem reclama, quem agradece e o que a cidade ainda quer provar.
+import { useState } from 'react';
 import type { Jogo } from '../jogo';
+import type { NomeDaFigura } from '../nucleo/figuras';
 import { casaDe, type Carta, type Cidade } from '../regras/cidade';
 import { LISTA_DE_MISSOES, MISSOES, NOME_DA_AREA } from '../regras/conteudo';
-import { meta, type Meta } from '../regras/guia';
+import { dica, emRelogio, pressa } from '../regras/correio';
+import { faltaPagar, meta, type Meta } from '../regras/guia';
 import { CARTAS_NUMEROS as NUMEROS } from '../regras/precos';
 import { andamento, feita } from '../regras/missoes';
+import { principal, saidas, type Saida as UmaSaida, type SaidaId } from '../regras/saidas';
+import { Fazer } from './Comum';
 import { CaraDe, FIGURA_DA_MOEDA, Figura, numero, Valor } from './Figura';
 import { nomeDoLote } from './Obras';
 
 type Props = { jogo: Jogo; c: Cidade };
 const remetente = (c: Cidade, k: Carta): string => { const m = c.moradores.find((x) => x.id === k.de), x = casaDe(c, k.de); return `${m?.nome ?? 'Alguém'}${x ? `, ${nomeDoLote(x, c.aberta).toLowerCase()}` : ''}`; };
 
+/** Quanto falta para a greve. Amarelo na metade, vermelho no fim, e a palavra junto da cor. */
+export function Relogio({ k, curto = false }: { k: Carta; curto?: boolean }) {
+  if (k.resta === null) return null;
+  if (k.treino) return <span className="relogio-da-carta calmo"><Figura nome="relogio" tam={20} /><b>{emRelogio(k.resta)}</b>{!curto && <small>de treino: esta não vira greve</small>}</span>;
+  if (!k.resta) return <span className="relogio-da-carta vencida"><Figura nome="greve" tam={20} /><b>Em greve</b>{!curto && <small>não paga nada até resolver</small>}</span>;
+  return <span className={`relogio-da-carta ${pressa(k)}`}><Figura nome="relogio" tam={20} /><b>{emRelogio(k.resta)}</b><small>{curto ? 'até a greve' : 'depois, greve'}</small></span>;
+}
 export function Cartas({ jogo, c }: Props) {
-  const l = [...c.cartas].sort((a, b) => Number(a.lida) - Number(b.lida) || b.desde - a.desde);
+  // o que vence primeiro fica em cima
+  const l = [...c.cartas].sort((a, b) => (a.resta ?? 1e12) - (b.resta ?? 1e12) || Number(a.lida) - Number(b.lida) || b.desde - a.desde);
   if (!l.length) return <><h2>Cartas</h2><p>Nenhuma carta. Ou está tudo bem, ou alguém comeu o papel.</p></>;
   return (
     <>
       <h2>Cartas</h2>
       <ul className="fila cartas">{l.map((k) => {
         const m = c.moradores.find((x) => x.id === k.de);
-        return m && <li key={k.id}><button className={k.lida ? 'envelope lida' : 'envelope'} onClick={() => { jogo.motor.tocar('papelCai'); jogo.abrirFicha({ tipo: 'carta', id: k.id }); }}><CaraDe tipo={m.tipo} humor={k.elogio ? 'feliz' : 'bravo'} /><span><b>{m.nome}</b><small>{k.texto}</small></span>{!k.lida && <i aria-label="Não lida" />}</button></li>;
+        return m && <li key={k.id}><button className={k.lida && k.resta === null ? 'envelope lida' : 'envelope'} onClick={() => { jogo.motor.tocar('papelCai'); jogo.abrirFicha({ tipo: 'carta', id: k.id }); }}><CaraDe tipo={m.tipo} humor={k.elogio ? 'feliz' : 'bravo'} /><span><b>{m.nome}</b><small>{k.texto}</small><Relogio k={k} curto /></span>{!k.lida && <i aria-label="Não lida" />}</button></li>;
       })}</ul>
-      <p className="miudo">Ler não resolve. A carta some sozinha quando o motivo acaba.</p>
+      <p className="miudo">Toda queixa tem saída grátis ou quase. O relógio só anda com o jogo aberto, e para enquanto você lê.</p>
     </>
   );
 }
-/** Uma carta curta, assinada, quase sempre pondo a culpa em alguém. */
+
+const FIGURA_DA_SAIDA: Record<SaidaId, NomeDaFigura> = { baixar: 'imposto', cozinha: 'cozinha', mediar: 'prefeitura', presente: 'presente', aparelho: 'coracao', cerca: 'cerca', mudar: 'mala', consertar: 'martelo', mecanico: 'blocos', enfeite: 'estrela', reformar: 'sala', desligar: 'karaoke', tapaOuvidos: 'tapaOuvidos', limpar: 'esponja', varal: 'varal', atender: 'sugestoes' };
+/** Uma saída: o nome, o que ela faz e quanto custa. Sem sucata, o toque leva ao monte. */
+function Saida({ jogo, c, id, s, principal }: Props & { id: number; s: UmaSaida; principal: boolean }) {
+  const porque = s.trava ? { texto: s.trava, leva: null } : faltaPagar(c, ...s.preco);
+  return <Fazer jogo={jogo} porque={porque} figura={FIGURA_DA_SAIDA[s.id]} nome={s.nome} depois={<>{s.efeito}{s.dura && <em className="dura">dura</em>}</>} preco={s.preco} gratis principal={principal} aoTocar={() => jogo.resolverCarta(id, s)} />;
+}
+/** A carta: culpa o vizinho, mostra o relógio, conta a verdade no P.S. e termina no botão que resolve. */
 export function DaCarta({ jogo, c, id }: Props & { id: number }) {
-  const k = c.cartas.find((x) => x.id === id), m = k && c.moradores.find((x) => x.id === k.de), casa = m && casaDe(c, m.id);
+  const k = c.cartas.find((x) => x.id === id), m = k && c.moradores.find((x) => x.id === k.de), casa = m && casaDe(c, m.id), [todas, setTodas] = useState(false), fim = jogo.resolvida;
+  if (fim?.id === id) return (
+    <div className="resolvida" role="status">
+      <CaraDe tipo={fim.tipo} humor="feliz" /><h2>Resolvido!</h2><p className="mania">“{fim.frase}”</p>
+      <small>{fim.greve ? `A greve de ${fim.nome} acabou agora. A felicidade volta aos poucos.` : `${fim.nome} guardou a caneta. A felicidade volta aos poucos.`}</small>
+    </div>
+  );
   if (!k || !m) return <><h2>Carta rasgada</h2><p>O problema acabou antes de você ler. Melhor assim.</p></>;
+  const ps = dica(c, k), l = saidas(c, k), um = principal(c, k);
   return (
     <>
+      <Relogio k={k} />
       <div className="quem"><CaraDe tipo={m.tipo} humor={k.elogio ? 'feliz' : 'bravo'} /><small>De: <b>{remetente(c, k)}</b></small></div>
       <p className="texto-da-carta">{k.texto}</p>
+      {ps && <p className="ps"><b>P.S.:</b> {ps}</p>}
       {k.elogio && <p className="sobra">Veio um presente dentro: <Valor n={NUMEROS.presente} moeda="sucata" mais /></p>}
-      <div className="acoes">
-        {casa ? <button className="tecla principal" onClick={() => jogo.entrarNaCasa(casa)}><Figura nome="casa" />Entrar na casa</button> : null}
-        {(k.elogio || k.snow) && <button className="tecla" onClick={() => { jogo.motor.tocar('rasga'); jogo.partida.jogarFora(k.id); jogo.abrirFicha(null); }}>Guardar na gaveta</button>}
-      </div>
+      {um && <Saida jogo={jogo} c={c} id={id} s={um} principal />}
+      {l.length > 1 && !todas && <button className="tecla outras" onClick={() => { jogo.motor.tocar('clique'); setTodas(true); }}>Ver outras saídas</button>}
+      {todas && <div className="saidas">{l.filter((s) => s !== um && s.id !== um?.id).map((s) => <Saida key={s.id} jogo={jogo} c={c} id={id} s={s} principal={false} />)}</div>}
+      {!k.problema && <div className="acoes">
+        {casa ? <button className="tecla" onClick={() => jogo.entrarNaCasa(casa)}><Figura nome="casa" />Ver a casa</button> : null}
+        <button className="tecla principal" onClick={() => { jogo.motor.tocar('rasga'); jogo.partida.jogarFora(k.id); jogo.abrirFicha(null); }}>Guardar na gaveta</button>
+      </div>}
     </>
   );
 }

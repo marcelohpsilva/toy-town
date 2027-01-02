@@ -134,7 +134,9 @@ export function Utensilios({ jogo, onde, vaga }: { jogo: Jogo; onde: { area: Erg
   return (
     <>
       <h2>Utensílios<small>Cabem dois por casa.</small></h2>
-      <div className="vagas">{utensilios.map((u, i) => <button key={i} className="tecla" aria-pressed={i === vaga} aria-label={u ? `Lugar ${i + 1}: ${UTENSILIOS[u].nome}` : `Lugar ${i + 1}: vazio`} onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'utensilios', onde, vaga: i }); }}>{u ? <><Figura nome={u} tam={34} /><small>{UTENSILIOS[u].nome}</small></> : <small>vazio</small>}</button>)}
+      <div className="vagas">{utensilios.map((u, i) => <button key={i} className="tecla" aria-pressed={i === vaga} aria-label={u ? `Lugar ${i + 1}: ${UTENSILIOS[u].nome}` : `Lugar ${i + 1}: vazio`} onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha({ tipo: 'utensilios', onde, vaga: i }); }}>{u ? <><Figura nome={u} tam={34} /><small>{UTENSILIOS[u].nome}{x.predio.desligados?.includes(u) && ', desligado'}</small></> : <small>vazio</small>}</button>)}
+        {atual && x.predio.desligados?.includes(atual) && <button className="tecla pequena principal" onClick={() => { jogo.motor.tocar('clique'); jogo.partida.ligar(onde, atual, true); }}>Ligar de novo</button>}
+        {atual === 'karaoke' && !x.predio.desligados?.includes('karaoke') && <button className="tecla pequena" onClick={() => { jogo.motor.tocar('clique'); jogo.partida.ligar(onde, 'karaoke', false); }}>Desligar</button>}
         {atual && <button className="apagar" onClick={() => jogo.partida.tirarUtensilio(onde, vaga)}>Tirar</button>}</div>
       <div className="obras">{[...LISTA_DE_UTENSILIOS].sort((a, b) => Number(b === quer) - Number(a === quer) || Number(naOficina(c, b)) - Number(naOficina(c, a))).map((u) => {
         const t = UTENSILIOS[u], pode = naOficina(c, u), tem = utensilios.includes(u), quanto = precoDoUtensilio(c, u), porque = pode ? faltaPagar(c, { quanto, moeda: 'sucata' }) : { texto: `Precisa da prefeitura ${DE_UTENSILIO[u].desde}`, leva: { a: 'prefeitura' } as const };

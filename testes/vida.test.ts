@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { consertarComodo, daParaReformar, instalar, mudarDeCasa, porUtensilio, precoDoComodo, reformarComodo } from '../src/regras/casa';
 import { recomendado, sucata, type Cidade, type Endereco } from '../src/regras/cidade';
 import { CARTAS, LISTA_DE_COMODOS, PERSONAGENS, TIPOS, UTENSILIOS, type Tipo } from '../src/regras/conteudo';
-import { conferir, frase, ler } from '../src/regras/correio';
+import { frase, ler } from '../src/regras/correio';
 import { catalogo, construirOficina, fabricar, falta, impedimento } from '../src/regras/fabrica';
 import { alvo, indicadores } from '../src/regras/humor';
 import { vizinhas } from '../src/regras/mapa';
 import { andamento } from '../src/regras/missoes';
 import { entregar, faltaConsertar } from '../src/regras/oficina';
-import { CARTAS_NUMEROS, DIA, FUNCAO, HORA, MINUTO, SEGUNDO } from '../src/regras/precos';
+import { CARTAS_NUMEROS, DIA, FUNCAO, HORA, MINUTO, PIRRACA, SEGUNDO } from '../src/regras/precos';
 import { alcanceDoMecanico, quebrarComodo } from '../src/regras/vida';
 import { anda, casa, consertarTudo, erguer, nova, papelaoCheio, poe, rica } from './ajuda';
 
@@ -36,36 +36,21 @@ describe('oficina da aba', () => {
 });
 
 describe('cartas', () => {
-  it('chega com humor baixo e só some acima de 55; ler não resolve', () => {
-    const c = nova(), { m } = casa(c, 'encomenda', 0, 'urso'); m.humor = 44; const [k] = conferir(c, true); expect(k).toMatchObject({ de: m.id, motivos: ['humor'], chamou: true }); ler(c, k.id); expect(c.cartas).toHaveLength(1);
-    m.humor = 54; conferir(c, true); expect(c.cartas).toHaveLength(1); m.humor = 55.1; conferir(c, true); expect(c.cartas).toHaveLength(0);
-  });
-  it('a de cômodo some com o conserto, a de pirraça em um dia', () => {
-    const c = rica(), { m } = casa(c, 'encomenda', 0, 'boneca'), x = em(c, L(0)); quebrarComodo(c, x, 'telhado'); conferir(c, true); expect(c.cartas).toHaveLength(1); expect(consertarComodo(c, L(0), 'telhado')).toBe(true); expect(c.cartas).toHaveLength(0);
-    m.sofreu = { de: 'massinha', quando: c.relogio }; conferir(c, true); expect(CARTAS.boneca.contra.massinha).toContain(c.cartas[0].texto); m.sofreu.quando -= CARTAS_NUMEROS.pirraca; conferir(c, true); expect(c.cartas).toHaveLength(0);
-  });
-  it('no máximo três interrompem por partida, e os mais bravos primeiro', () => { const c = papelaoCheio(); for (const [i, m] of c.moradores.entries()) m.humor = 20 + i; const n = conferir(c, true); expect(n).toHaveLength(c.moradores.length); expect(n.filter((k) => k.chamou).map((k) => k.de)).toEqual(c.moradores.slice(0, 3).map((m) => m.id)); });
-  it('com o desafeto ao lado, perto de 7 em cada 10 culpam o desafeto, seja qual for o motivo', () => {
-    let culpou = 0; const total = 400;
-    for (let i = 0; i < total; i++) { const c = nova(i + 1); c.id = `c${i}`; const { m, p } = casa(c, 'encomenda', 0, 'urso'); casa(c, 'encomenda', vizinho(c), 'palhaco'); p.comodos.telhado.quebrou = 0; m.imposto = 2; c.relogio = i * HORA; const k = conferir(c, true).find((x) => x.de === m.id)!; expect(k.causa).toBe('imposto'); if (k.culpa === 'palhaco') { culpou++; expect(k.injusta).toBe(true); } }
-    expect(culpou / total).toBeGreaterThan(0.62); expect(culpou / total).toBeLessThan(0.78);
-  });
-  it('sem desafeto por perto, a carta fala do problema de verdade', () => { for (const t of TIPOS) { const c = nova(), { m } = casa(c, 'encomenda', 0, t); m.imposto = 2; m.humor = 40; const k = conferir(c, true)[0]; expect(k.culpa).toBeNull(); expect(k.causa).toBe('imposto'); expect(CARTAS[t].imposto).toContain(k.texto); } });
   it('a mesma frase só volta depois que as outras daquele brinquedo tiverem saído', () => {
     const c = nova(), k = CARTAS.robo, todas = [...Object.values(k.contra).flat(), ...k.imposto, ...k.casa], saiu: string[] = []; for (let i = 0; i < todas.length; i++) saiu.push(frase(c, 'robo', k.imposto, (i * 0.37) % 1, todas)); expect(new Set(saiu).size).toBe(todas.length); expect(saiu).toContain(frase(c, 'robo', k.imposto, 0.5, todas));
   });
   it('na primeira partida o palhaço faz bóing, o urso acorda e escreve a carta combinada', () => {
-    const c = rica(), a = casa(c, 'encomenda', 0, 'urso').m; casa(c, 'encomenda', 5, 'palhaco'); instalarDeNovo(c); let k; for (let s = 0; s < 40 && !k; s++) k = anda(c, SEGUNDO).cartas[0]; expect(k).toMatchObject({ de: a.id, culpa: 'palhaco', chamou: true }); expect(k!.texto).toMatch(/^BÓING às 3 da manhã/); expect(c.marcos).toContain('primeiraCarta');
+    const c = rica(), a = casa(c, 'encomenda', 0, 'urso').m; casa(c, 'encomenda', 5, 'palhaco'); instalarDeNovo(c); let k; for (let s = 0; s < 80 && !k; s++) k = anda(c, SEGUNDO).cartas[0]; expect(k).toMatchObject({ de: a.id, culpa: 'palhaco', chamou: true }); expect(k!.texto).toMatch(/^BÓING às 3 da manhã/); expect(c.marcos).toContain('primeiraCarta');
   });
   it('quem está em festa às vezes manda um elogio com presente, no máximo um por partida', () => {
     const c = nova(), { m } = casa(c, 'encomenda', 0, 'boneca'); m.humor = 95; m.imposto = 0; const l = []; for (let s = 0; s < 900; s++) l.push(...anda(c, SEGUNDO).cartas.filter((k) => k.elogio)); expect(l).toHaveLength(1); const n = sucata(c); ler(c, l[0].id); ler(c, l[0].id); expect(sucata(c)).toBe(n + CARTAS_NUMEROS.presente);
   });
   it('dez cartas ou mais para cada um, todas curtas, e um segredo de estilo: ninguém escreve igual a outro', () => {
-    const vistas = new Set<string>(); for (const t of TIPOS) { const k = CARTAS[t], l = [...Object.values(k.contra).flat(), ...k.imposto, ...k.casa, ...Object.values(k.comodo).flat(), ...k.desejos.map((d) => d.frase), ...k.rua, ...k.elogio, ...k.surdo]; expect(l.length).toBeGreaterThanOrEqual(10); expect(Object.keys(k.contra)).toEqual([PERSONAGENS[t].desafeto, PERSONAGENS[t].implica]); for (const f of l) { expect(f!.length).toBeLessThanOrEqual(95); expect(vistas.has(f!)).toBe(false); vistas.add(f!); } }
+    const vistas = new Set<string>(); for (const t of TIPOS) { const k = CARTAS[t], l = [...Object.values(k.contra).flat(), ...k.imposto, ...k.casa, ...Object.values(k.comodo).flat(), ...k.desejos.map((d) => d.frase), ...k.rua, ...k.elogio, ...k.surdo]; expect(l.length).toBeGreaterThanOrEqual(10); expect(Object.keys(k.contra)[0]).toBe(PERSONAGENS[t].desafeto); for (const f of l) { expect(f!.length).toBeLessThanOrEqual(95); expect(vistas.has(f!)).toBe(false); vistas.add(f!); } }
   });
 });
 function vizinho(c: Cidade): number { for (let l = 1; l < 6; l++) { const d = structuredClone(c); casa(d, 'encomenda', l, 'urso'); if (vizinhas(d, L(0)).length) return l; } throw new Error(); }
-const instalarDeNovo = (c: Cidade) => { c.partida.proxima = CARTAS_NUMEROS.estreia; };
+const instalarDeNovo = (c: Cidade) => { c.partida.proxima = PIRRACA.primeira; };
 
 describe('o mecânico de blocos', () => {
   const rua = (quem: Tipo = 'boneca') => { const c = papelaoCheio(); const id = c.areas.cereal![0]!.morador; c.moradores.forEach((m) => { m.tipo = m.id === id ? 'mecanico' : quem; m.humor = 65; }); const casaDele = { ...L(0, 'cereal'), predio: c.areas.cereal![0]! }; return { c, casaDele, perto: alcanceDoMecanico(c, casaDele) }; };
@@ -94,13 +79,13 @@ describe('dentro da casa', () => {
     expect(conta(30, 1)).toBeCloseTo(1, 1); const calmo = conta(65, 1); expect(calmo).toBeGreaterThan(0.12); expect(calmo).toBeLessThan(0.32);
   });
   it('mudar é de graça, e com gente nas duas casas os dois trocam', () => { const c = rica(), a = casa(c, 'encomenda', 0, 'urso').m, b = casa(c, 'encomenda', 1, 'palhaco').m, antes = sucata(c); expect(mudarDeCasa(c, a.id, L(1))).toEqual({ trocou: b.id }); expect([em(c, L(0)).predio.morador, em(c, L(1)).predio.morador]).toEqual([b.id, a.id]); erguer(c, 'barraco', 'encomenda', 2); expect(mudarDeCasa(c, a.id, L(2))).toEqual({ trocou: null }); expect(em(c, L(1)).predio.morador).toBeNull(); expect(mudarDeCasa(c, a.id, L(2))).toBeNull(); expect(sucata(c)).toBeLessThan(antes); });
-  it('separar os brigões levanta o alvo na mesma hora', () => { const c = rica(), { m } = casa(c, 'encomenda', 0, 'urso'); casa(c, 'encomenda', vizinho(c), 'palhaco'); const antes = alvo(c, em(c, L(0)), m); casa(c, 'pizza', 5); mudarDeCasa(c, m.id, L(5, 'pizza')); expect(alvo(c, em(c, L(5, 'pizza')), m)).toBe(antes + 15); });
+  it('separar os brigões levanta o alvo na mesma hora', () => { const c = rica(), { m } = casa(c, 'encomenda', 0, 'urso'); casa(c, 'encomenda', vizinho(c), 'palhaco'); const antes = alvo(c, em(c, L(0)), m); casa(c, 'pizza', 5); mudarDeCasa(c, m.id, L(5, 'pizza')); expect(alvo(c, em(c, L(5, 'pizza')), m)).toBe(antes + 8); });
 });
 
 describe('utensílios', () => {
   it('resolvem um problema criando outro', () => {
     const c = rica(), { m } = casa(c, 'encomenda', 0, 'urso'), v = casa(c, 'encomenda', vizinho(c), 'palhaco').m, meu = () => indicadores(c, em(c, L(0)), m), dele = () => indicadores(c, em(c, L(c.areas.encomenda!.findIndex((p) => p?.morador === v.id))), v);
-    expect(porUtensilio(c, L(0), 'tapaOuvidos')).toBe(true); expect(meu().vizinhos.pontos).toBe(-7.5); expect(porUtensilio(c, L(0), 'gnomo')).toBe(true); expect(meu().rua.pontos).toBe(8); expect(dele().rua.pontos).toBe(-4); expect(porUtensilio(c, L(0), 'balde')).toBe(false); expect(porUtensilio(c, L(0), 'balde', 1)).toBe(true); expect(em(c, L(0)).predio.utensilios).toEqual(['tapaOuvidos', 'balde']);
+    expect(porUtensilio(c, L(0), 'tapaOuvidos')).toBe(true); expect(meu().vizinhos.pontos).toBe(-4); expect(porUtensilio(c, L(0), 'gnomo')).toBe(true); expect(meu().rua.pontos).toBe(8); expect(dele().rua.pontos).toBe(-4); expect(porUtensilio(c, L(0), 'balde')).toBe(false); expect(porUtensilio(c, L(0), 'balde', 1)).toBe(true); expect(em(c, L(0)).predio.utensilios).toEqual(['tapaOuvidos', 'balde']);
     quebrarComodo(c, em(c, L(0)), 'telhado'); expect(meu().casa.pontos).toBe(0); c.relogio += DIA; expect(meu().casa.pontos).toBe(-8);
   });
   it('cada um espera a prefeitura dele, e o que veio de casa vendida sai de graça do estoque', () => { const c = rica(), n = sucata(c); casa(c, 'encomenda', 0, 'urso'); expect(porUtensilio(c, L(0), 'placaSolar')).toBe(false); c.estoque.karaoke = 1; expect(porUtensilio(c, L(0), 'karaoke')).toBe(true); expect(sucata(c)).toBe(n); expect(c.estoque).toEqual({}); c.prefeitura = 3; expect(porUtensilio(c, L(0), 'placaSolar')).toBe(true); for (const u of Object.values(UTENSILIOS)) expect(u.falta).toBeUndefined(); });

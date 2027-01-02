@@ -12,13 +12,13 @@ const DICA: Record<Leva['a'], string> = {
   comodo: 'Toque para ver o cômodo', predio: 'Toque para ver a construção', classe: 'Toque para ver a classe do morador', pets: 'Toque para ver os dois', quartel: 'Toque para ir ao quartel', construir: 'Toque para construir',
 };
 /** O botão de fazer. Quando não dá, fica cinza, com cadeado e o motivo escrito, e o toque leva ao que falta. */
-export function Fazer({ jogo, porque, figura, nome, depois, preco, aoTocar, principal = true }: { jogo: Jogo; porque: Porque | null; figura: NomeDaFigura; nome: string; /** O que muda, embaixo do nome. */ depois?: ReactNode; preco?: Preco | readonly Preco[] | null; aoTocar: () => void; principal?: boolean }) {
+export function Fazer({ jogo, porque, figura, nome, depois, preco, aoTocar, principal = true, gratis = false }: { jogo: Jogo; porque: Porque | null; figura: NomeDaFigura; nome: string; /** O que muda, embaixo do nome. */ depois?: ReactNode; preco?: Preco | readonly Preco[] | null; aoTocar: () => void; principal?: boolean; /** Sem preço, escreve "grátis" no lugar dele. */ gratis?: boolean }) {
   const contas = ([] as Preco[]).concat(preco ? (preco as Preco | Preco[]) : []).filter((p) => p.quanto > 0);
   if (porque) return (
     <button className="tecla sobe travado" onClick={() => jogo.levar(porque.leva)}><Figura nome="cadeado" tam={26} /><span><b>{porque.texto}</b><small>{porque.leva ? DICA[porque.leva.a] : nome}</small></span>{contas.length > 0 && <span className="contas">{contas.map((p) => <Valor key={p.moeda} n={p.quanto} moeda={p.moeda} />)}</span>}</button>
   );
   return (
-    <button className={`tecla sobe${principal ? ' principal' : ''}`} onClick={aoTocar}><Figura nome={figura} tam={30} /><span><b>{nome}</b>{depois && <small>{depois}</small>}</span>{contas.length > 0 && <span className="contas">{contas.map((p) => <Valor key={p.moeda} n={p.quanto} moeda={p.moeda} />)}</span>}</button>
+    <button className={`tecla sobe${principal ? ' principal' : ''}`} onClick={aoTocar}><Figura nome={figura} tam={30} /><span><b>{nome}</b>{depois && <small>{depois}</small>}</span>{contas.length > 0 ? <span className="contas">{contas.map((p) => <Valor key={p.moeda} n={p.quanto} moeda={p.moeda} />)}</span> : gratis && <span className="contas"><small className="ok">grátis</small></span>}</button>
   );
 }
 /** Piada em cima, efeito embaixo. */

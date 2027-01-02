@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { limitar } from '../../nucleo/matematica';
 import type { Cidade, Morador } from '../../regras/cidade';
 import { clima } from '../../regras/cidade';
-import type { Tipo } from '../../regras/conteudo';
+import { provoca, relacao, type Tipo } from '../../regras/conteudo';
 import { DUPLAS } from '../../regras/conteudo/duplas';
 import { moradias, moradorDe } from '../../regras/cidade';
-import { nivel, proximaCena } from '../../regras/relacoes';
+import { nivel, proximaCena, temAparelho } from '../../regras/relacoes';
 import type { Pirraca } from '../../regras/vida';
 import { NA_CIDADE, VOZES } from '../gente';
 import type { Mundo } from '../mundo';
@@ -74,7 +74,7 @@ export class Rua {
   deUmaPirraca(p: Pirraca, c: Cidade): void {
     if (p.estreia) { this.pedir({ que: 'boing', de: p.de, em: p.em }); return; }
     const a = this.elenco.ator(p.de), b = this.elenco.ator(p.em); if (!a || !b) return;
-    if (Math.random() < 0.75 && this.daDupla(c, a, b)) return; this.pedir({ que: 'pirraca', de: p.de, em: p.em });
+    if (Math.random() < 0.75 && this.daDupla(c, a, b)) return; this.pedir({ que: nivel(c, a.quem, b.quem) === 'neutro' && relacao(a.tipo, b.tipo) <= 0 ? 'careta' : 'pirraca', de: p.de, em: p.em });
   }
   private daDupla(c: Cidade, a: Ator, b: Ator): boolean {
     if (this.fila.length || this.ocupada) return false; const x = proximaCena(c, a.quem, b.quem); if (!x || !CENAS_DA_DUPLA[x.id]) return false;
@@ -84,7 +84,7 @@ export class Rua {
   private daqui(c: Cidade): Ator[] { return moradias(c).flatMap((x) => { const m = x.area === c.aberta ? moradorDe(c, x.predio) : undefined, a = m && this.elenco.ator(m.id); return a && a.papel === 'mora' ? [a] : []; }); }
   /** Alguém acabou de se mudar: careta para quem ele não engole, cena curta com o amigo. */
   chegou(c: Cidade, id: number): void {
-    const eu = this.elenco.ator(id); if (!eu) return; const l = this.daqui(c).filter((a) => a !== eu), briga = l.find((a) => nivel(c, eu.quem, a.quem) === 'desafeto') ?? l.find((a) => nivel(c, eu.quem, a.quem) === 'implica');
+    const eu = this.elenco.ator(id); if (!eu) return; const l = this.daqui(c).filter((a) => a !== eu), briga = l.find((a) => nivel(c, eu.quem, a.quem) === 'desafeto') ?? l.find((a) => nivel(c, eu.quem, a.quem) === 'neutro' && (provoca(eu.tipo, a.tipo) || provoca(a.tipo, eu.tipo)));
     if (briga) { this.pedir({ que: 'careta', de: id, em: briga.quem.id }); return; }
     const am = l.find((a) => nivel(c, eu.quem, a.quem) === 'amigo'); if (am) this.deAmigos(c, eu, am);
   }
@@ -96,8 +96,10 @@ export class Rua {
     l.forEach((a, i) => l.slice(i + 1).forEach((b) => {
       const n = nivel(c, a.quem, b.quem), ma = c.moradores.find((m) => m.id === a.quem.id)!, mb = c.moradores.find((m) => m.id === b.quem.id)!; if (ma.greve || mb.greve) return;
       const [de, em] = Math.random() < 0.5 ? [a, b] : [b, a];
-      if (n === 'desafeto' || n === 'implica') opcoes.push(() => { if (Math.random() < 0.6 && this.daDupla(c, a, b)) return; this.pedir({ que: bravo(ma) && bravo(mb) ? 'nuvem' : n === 'desafeto' && Math.random() < 0.5 ? (Math.random() < 0.4 ? 'nuvem' : 'boca') : 'pirraca', de: de.quem.id, em: em.quem.id }); });
+      if (n === 'desafeto' && !temAparelho(c, a.quem, b.quem)) opcoes.push(() => { if (Math.random() < 0.6 && this.daDupla(c, a, b)) return; this.pedir({ que: bravo(ma) && bravo(mb) ? 'nuvem' : Math.random() < 0.5 ? (Math.random() < 0.4 ? 'nuvem' : 'boca') : 'pirraca', de: de.quem.id, em: em.quem.id }); });
       else if (n === 'amigo') opcoes.push(() => this.deAmigos(c, a, b)); else if (DUPLAS.some((d) => d.fase === 'tregua' && [d.de, d.em].sort().join() === [a.tipo, b.tipo].sort().join())) opcoes.push(() => { this.daDupla(c, a, b); });
+      // vizinho que só provoca faz careta e pronto; quem já foi desafeto ainda apronta, e ninguém perde nada
+      if (n === 'neutro' && !temAparelho(c, a.quem, b.quem)) { const implica = (x: Ator, y: Ator) => relacao(x.tipo, y.tipo) > 0, rixa = implica(a, b) || implica(b, a), p = implica(a, b) || (!rixa && provoca(a.tipo, b.tipo)) ? [a, b] : implica(b, a) || (!rixa && provoca(b.tipo, a.tipo)) ? [b, a] : null; if (p) opcoes.push(() => this.pedir({ que: rixa ? 'pirraca' : 'careta', de: p[0].quem.id, em: p[1].quem.id })); }
     }));
     if (opcoes.length) sorte(opcoes)();
   }
