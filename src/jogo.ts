@@ -11,7 +11,7 @@ import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
 import { Partida, type Acontecimento, type Ficha } from './partida';
-import { lotesLivres, saldo, type Carta, type Cidade, type Endereco } from './regras/cidade';
+import { moradias, type Morador as Habitante, lotesLivres, saldo, type Carta, type Cidade, type Endereco } from './regras/cidade';
 import { VOZES } from './cena/gente';
 import { ARMAS, BRINQUEDOS, LISTA_DE_COMODOS, MISSOES, NOVIDADES, PETS, QUEIXAS, type ArmaId, type ComodoId, type FerramentaId, type Material, type ModeloDeCasa, type Ocasiao, type PetId, type TarefaId, type Tipo } from './regras/conteudo';
 import { achar, casaDe, semComeco } from './regras/cidade';
@@ -409,6 +409,20 @@ export class Jogo {
     this.entrando = true; this.abrirFicha(null); this.cidadeEmCena.irAPorta(o); this.motor.tocar('portinha', { vol: 0.8 });
     setTimeout(dentro, 420);
   }
+  /** As casas habitadas, na ordem dos lotes e dos bairros: a próxima e a anterior, sem passar pela rua. */
+  vizinhaDe(dir: 1 | -1): { onde: Endereco; quem: Habitante } | null {
+    const c = this.partida.cidade, o = this.casaEmCena.onde;
+    if (!c || !o) return null;
+    const l = moradias(c).filter((x) => c.moradores.some((m) => m.id === x.predio.morador)), i = l.findIndex((x) => x.area === o.area && x.lote === o.lote);
+    if (i < 0 || l.length < 2) return null;
+    const x = l[(i + dir + l.length) % l.length];
+    return { onde: { area: x.area, lote: x.lote }, quem: c.moradores.find((m) => m.id === x.predio.morador)! };
+  }
+  passarDeCasa(dir: 1 | -1): void {
+    const v = this.vizinhaDe(dir);
+    if (!v || this.estado.cortina || this.estado.lugar !== 'casa') return;
+    this.motor.tocar('portinha', { vol: 0.5, tom: dir * 2 }); this.casaEmCena.preparar(v.onde); this.cidadeEmCena.irPara(v.onde.area); this.mundo.escolher('casa', 'parado'); this.avisar();
+  }
   /** O caminho de volta: a câmera começa na porta e recua até a cidade. */
   sairDaCasa(depois: Ficha | (() => void) | null = null): void {
     const o = this.casaEmCena.onde;
@@ -659,7 +673,7 @@ export class Jogo {
   }
 
   // ---------- avisos para o React ----------
-  private mudar(e: Partial<Estado>): void { this.estado = { ...this.estado, ...e }; const q = this.estado.ficha?.tipo; this.partida.lendo = q === 'carta' || q === 'mediacao'; for (const f of this.ouvintes) f(); }
+  private mudar(e: Partial<Estado>): void { this.estado = { ...this.estado, ...e }; const q = this.estado.ficha?.tipo; this.partida.lendo = q === 'carta' || q === 'mediacao'; if (this.estado.lugar === 'casa') this.casaEmCena.espera = !!q; for (const f of this.ouvintes) f(); }
   private avisar(): void { this.estado = { ...this.estado }; for (const f of this.ouvintes) f(); }
   ouvir = (f: () => void): (() => void) => { this.ouvintes.add(f); return () => this.ouvintes.delete(f); };
 }

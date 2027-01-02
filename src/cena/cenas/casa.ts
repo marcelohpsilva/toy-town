@@ -21,6 +21,8 @@ import { DE_PERTO, ENCOSTA, VOZES, type Tom } from '../gente';
 import type { Anim, Mundo } from '../mundo';
 import type { Enquadro } from '../palco';
 import { ATUACOES, cenaDe, type CenaDeCasa } from '../teatro';
+import { FURIA, calma } from '../teatro/furia';
+import { queixaDe } from '../../regras/correio';
 import { materialDeCena } from '../teatro/coisas';
 import { Ensaio, type Bastidor } from '../teatro/ensaio';
 import { Cena, type Alvo } from './cena';
@@ -52,6 +54,10 @@ export class CenaCasa extends Cena {
   private elenco: Ator[] = [];
   private leves = new Map<string, { b: Corpo; roupa: Roupa }>();
   private cena: CenaDeCasa = ATUACOES.robo.normal[0]; private humor: Clima = 'normal'; private vez = 0; private segredo = false;
+  /** Com carta aberta ele está furioso, seja qual for a felicidade. Resolvida a carta, um momento de calma. */
+  private furia = false; private calmando = false;
+  /** Há um painel por cima: quem parou no meio do arremesso fica assim até alguém poder ver. */
+  espera = false;
   /** Reação curta por cima da cena: um toque, um imposto que mudou, um conserto. */
   private reage = { t: 9, tom: 'feliz' as Tom, forca: 1 };
   private toques = 0; private quietoHa = 0; private calou = 0; private tempo = 0; private forca = 1; private corDaLuz: string | null = null; private pisca = 0;
@@ -113,7 +119,7 @@ export class CenaCasa extends Cena {
     this.dentro.add((this.casca = sala(m.tipo, this.m.reflexo)));
     for (const x of this.moveis.values()) x.chave = '';
     this.arrumar(true);
-    this.humor = clima(m); this.encenar(Math.random() < (AO_ENTRAR[m.tipo] ?? 0) && this.humor === 'normal');
+    this.humor = clima(m); this.furia = this.zangado(m); this.calmando = false; this.encenar(Math.random() < (AO_ENTRAR[m.tipo] ?? 0) && this.humor === 'normal' && !this.furia);
     this.enquadrar(); this.m.palco.moverCamera(0);
   }
   override sair(): void {
@@ -156,14 +162,15 @@ export class CenaCasa extends Cena {
     const m = this.morador;
     if (!m) return;
     const mec = this.mecanico; this.mecanico = null; this.desescalar(); this.mecanico = mec;
-    this.segredo = segredo; this.cena = cenaDe(m.tipo, segredo ? 'segredo' : this.humor, this.vez++);
+    this.segredo = segredo; this.cena = this.calmando ? calma(m.tipo) : segredo ? cenaDe(m.tipo, 'segredo') : this.furia ? FURIA[m.tipo] : cenaDe(m.tipo, this.humor, this.vez++);
     this.elenco = [this.escalar(m, 0)];
-    if (!segredo && this.humor === 'festa') this.convidados(m).forEach((q, i) => this.elenco.push(this.escalar(q, i + 1)));
+    if (!segredo && !this.furia && !this.calmando && this.humor === 'festa') this.convidados(m).forEach((q, i) => this.elenco.push(this.escalar(q, i + 1)));
     // dois articulados frente a frente viram espelho
     if (segredo && m.tipo === 'articulado') this.elenco.push(this.escalar({ ...m, cores: { ...m.cores }, enfeite: 'nenhum' }, 1));
     this.palco.comecar(this.elenco.map((a) => ({ tipo: a.tipo, escala: DE_PERTO[a.tipo] })), this.vez + m.id);
     this.forca = 1; this.corDaLuz = null;
   }
+  private zangado(m: Morador): boolean { const c = this.m.partida?.cidade; return !!c && !m.greve && !!queixaDe(c, m.id); }
   private falar(a: Ator | null, nome: NomeSom, vol = 1): void {
     if (this.m.quieto) return;
     const tom = a?.tom ?? 0, q = this.m.som?.tocar(nome, { vol, tom }), { fala } = receita(nome);
@@ -266,10 +273,10 @@ export class CenaCasa extends Cena {
   // ---------- luz e festa ----------
   private iluminar(k: number): void { this.m.quintal.sol.intensity = 2.3 * k; if (this.hemi) this.hemi.intensity = 1.9 * misturar(0.35, 1, k); }
   private clima(dt: number, t: number): void {
-    const festa = this.humor === 'festa' && !this.segredo;
+    const festa = this.humor === 'festa' && !this.segredo && !this.furia && !this.calmando;
     // quebra-pau: a lâmpada não sabe se fica
-    if (this.humor === 'quebra' && !this.segredo) { if ((this.pisca -= dt) < -0.16) this.pisca = 0.5 + 2.4 * Math.random(); }
-    const k = this.humor === 'quebra' && this.pisca < 0 ? 0.45 : 1; this.iluminar(limitar(this.forca, 0.12, 1.5) * k * (this.humor === 'greve' ? 0.82 : 1)); this.m.quintal.sol.color.set(this.corDaLuz ?? '#fff6e8');
+    const treva = (this.humor === 'quebra' || this.furia) && !this.segredo && !this.calmando; if (treva) { if ((this.pisca -= dt) < -0.16) this.pisca = 0.5 + 2.4 * Math.random(); }
+    const k = treva && this.pisca < 0 ? 0.45 : 1; this.iluminar(limitar(this.forca, 0.12, 1.5) * k * (this.humor === 'greve' ? 0.82 : 1)); this.m.quintal.sol.color.set(this.corDaLuz ?? '#fff6e8');
     this.luzes.visible = this.confete.visible = festa;
     if (!festa) return;
     const CORES = ['#ff4d5e', '#ffd23c', '#4db6ff', '#6fe07a', '#ff8fd0'];
@@ -330,7 +337,7 @@ export class CenaCasa extends Cena {
     if (a !== this.elenco[0]) { this.falar(a, sorte(VOZES[a.tipo].oi), 0.7); return; }
     this.toques++;
     if (this.toques >= TOQUES_DO_SEGREDO && !this.segredo) { this.toques = 0; this.encenar(true); return; }
-    this.reagir(this.humor === 'festa' ? 'feliz' : this.humor === 'greve' || this.humor === 'quebra' ? 'bravo' : this.toques % 3 ? 'susto' : 'fala');
+    if (this.calmando) return; this.reagir(this.furia ? 'bravo' : this.humor === 'festa' ? 'feliz' : this.humor === 'greve' || this.humor === 'quebra' ? 'bravo' : this.toques % 3 ? 'susto' : 'fala');
   }
   /** A cara muda na hora, sem esperar o humor andar. `rumo` positivo é notícia boa. */
   sentir(rumo: number): void { if (rumo) this.reagir(rumo > 0 ? 'feliz' : 'bravo', 0.4); }
@@ -363,10 +370,14 @@ export class CenaCasa extends Cena {
     this.tempo += dt; this.reage.t += dt; this.calou -= dt; this.quietoHa += dt;
     const agora = clima(m), espera = ESPERA_DO_SEGREDO[m.tipo];
     // o humor virou outra coisa, ou a cena acabou
-    if (agora !== this.humor && !this.obras.size) { this.humor = agora; this.poeira(0, 0.3, 0.2, 0.9, 9); this.m.dizer('poeirada', { vol: 0.5 }); this.encenar(); }
-    else if (this.palco.t + dt >= this.cena.dura) this.encenar(!this.segredo && !!espera && this.quietoHa > espera && ((this.quietoHa = 0), true));
+    const furia = this.zangado(m);
+    if (this.furia && !furia) { this.furia = false; this.calmando = true; this.humor = agora; this.encenar(); }
+    else if (furia && !this.furia) { this.furia = true; this.calmando = false; this.humor = agora; this.poeira(0, 0.3, 0.2, 0.9, 9); this.m.dizer('poeirada', { vol: 0.5 }); this.encenar(); }
+    else if (this.calmando) { if (this.palco.t + dt >= this.cena.dura) { this.calmando = false; this.humor = agora; this.encenar(); } }
+    else if (agora !== this.humor && !this.obras.size) { this.humor = agora; this.poeira(0, 0.3, 0.2, 0.9, 9); this.m.dizer('poeirada', { vol: 0.5 }); this.encenar(); }
+    else if (this.palco.t + dt >= this.cena.dura) this.encenar(!this.segredo && !this.furia && !!espera && this.quietoHa > espera && ((this.quietoHa = 0), true));
     this.tocarObras(dt); this.consertar(dt); this.arrumar();
-    this.palco.abrirQuadro(dt);
+    this.palco.abrirQuadro(this.calmando && this.espera && this.palco.t > 0.25 ? 0 : dt);
     const cam = this.m.palco.camera.position, dono = this.elenco[0].b.raiz.position;
     this.elenco.forEach((a, i) => { a.roupa.avancar(dt); mover(a.b, dt, { t: this.palco.t, camera: cam, outro: i ? dono : this.elenco[1]?.b.raiz.position ?? null, pose: (g) => this.pose(g, i) }); });
     this.palco.fecharQuadro();

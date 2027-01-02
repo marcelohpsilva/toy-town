@@ -8,6 +8,7 @@ import { NA_CIDADE } from '../src/cena/gente';
 import { Ensaio } from '../src/cena/teatro/ensaio';
 import { ATUACOES, type CenaDeCasa } from '../src/cena/teatro/index';
 import { AMIGOS, BATE_BOCA, BOING, CARETA, PIRRACAS, nuvem } from '../src/cena/teatro/rua';
+import { FURIA, calma } from '../src/cena/teatro/furia';
 import { PERSONAGENS, TIPOS, type Tipo } from '../src/regras/conteudo';
 import { RECEITAS } from '../src/som/receitas';
 
@@ -37,6 +38,9 @@ describe('dentro de casa', () => {
     const a = ATUACOES[t]; expect(a.normal.length).toBeGreaterThanOrEqual(2);
     for (const [nome, c] of [['festa', a.festa], ...a.normal.map((x, i) => [`normal ${i}`, x] as const), ['quebra', a.quebra], ['greve', a.greve], ['segredo', a.segredo]] as [string, CenaDeCasa][]) expect(passar(c, [t]), `${t} ${nome}`).toBeNull();
   });
+});
+describe('com carta aberta', () => {
+  it.each(TIPOS)('%s perde a cabeça, e se acalma quando resolvem', (t) => { expect(passar(FURIA[t], [t])).toBeNull(); expect(passar(calma(t), [t])).toBeNull(); });
 });
 describe('na rua', () => {
   it('cada morador tem duas pirraças próprias: a do desafeto e a de quem ele só provoca', () => {

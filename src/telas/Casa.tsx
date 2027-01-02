@@ -12,6 +12,7 @@ import { escolhendoPet } from '../regras/pets';
 import { CASA, DE_UTENSILIO, HUMOR, IMPOSTO } from '../regras/precos';
 import { AgoraEDepois, Fazer } from './Comum';
 import { Contador, Simbolo } from './Cidade';
+import { emRelogio, pressa, queixaDe } from '../regras/correio';
 import { CaraDe, duracao, Figura, ritmo, Valor } from './Figura';
 
 const CLIMA: Record<Clima, { nome: string; figura: NomeDaFigura }> = { festa: { nome: 'em festa', figura: 'festa' }, normal: { nome: 'normal', figura: 'normal' }, quebra: { nome: 'quebra-pau', figura: 'bravo' }, greve: { nome: 'em greve', figura: 'greve' } };
@@ -89,20 +90,30 @@ function DoComodo({ jogo, a: { c, x, m }, k }: { jogo: Jogo; a: Aqui; k: ComodoI
   );
 }
 
+/** A casa ao lado, com o nome e o humor de quem mora lá. */
+function Seta({ jogo, dir }: { jogo: Jogo; dir: 1 | -1 }) {
+  const v = jogo.vizinhaDe(dir), c = jogo.partida.cidade;
+  if (!v || !c) return null;
+  const brava = v.quem.greve || !!queixaDe(c, v.quem.id), k = CLIMA[clima(v.quem)];
+  return <button className={`tecla passar ${dir > 0 ? 'proxima' : 'anterior'}`} aria-label={`Ir à casa de ${v.quem.nome}, ${brava && !v.quem.greve ? 'com uma carta aberta' : k.nome}`} onClick={() => jogo.passarDeCasa(dir)}><Figura nome="voltar" tam={22} /><CaraDe tipo={v.quem.tipo} humor={brava ? 'bravo' : clima(v.quem) === 'festa' ? 'feliz' : undefined} /><small>{v.quem.nome}</small><i className={v.quem.humor >= HUMOR.normal ? '' : 'baixo'}>{brava && !v.quem.greve ? <Figura nome="envelope" tam={15} /> : Math.round(v.quem.humor)}</i></button>;
+}
+
 export function BaseDaCasa({ jogo }: { jogo: Jogo }) {
   const a = aqui(jogo), [olhado, setOlhado] = useState<IndicadorId | null>(null), [mexeu, setMexeu] = useState(false), foco = jogo.casaEmCena.foco;
   if (!a) { const o = jogo.casaEmCena.onde; return jogo.casaEmCena.quartel && o ? <button className="tecla sobe principal arrumar" onClick={() => jogo.abrirNaRua({ tipo: 'predio', onde: o })}><Figura nome="escudo" tam={30} /><span><b>Escudo e treino</b><small>Recarregar, treinar e chamar mais soldados</small></span></button> : null; }
-  const { c, x, m } = a, i = indicadores(c, x, m), real = causa(i), doi = i[real].pontos < 0, qual = olhado ?? (doi && !foco && !m.greve && !m.pazes ? real : null), pedido = m.desejo && 'utensilio' in m.desejo.quer, clique = () => jogo.motor.tocar('clique'), o = { area: x.area, lote: x.lote }, caiu = x.predio.caido === undefined ? null : x.predio.utensilios[x.predio.caido], preso = naoSai(c, m.id), abrir = (f: Parameters<Jogo['abrirFicha']>[0]) => () => jogo.abrirFicha(f);
+  const { c, x, m } = a, carta = queixaDe(c, m.id), i = indicadores(c, x, m), real = causa(i), doi = i[real].pontos < 0, qual = olhado ?? (doi && !foco && !m.greve && !m.pazes ? real : null), pedido = m.desejo && 'utensilio' in m.desejo.quer, clique = () => jogo.motor.tocar('clique'), o = { area: x.area, lote: x.lote }, caiu = x.predio.caido === undefined ? null : x.predio.utensilios[x.predio.caido], preso = naoSai(c, m.id), abrir = (f: Parameters<Jogo['abrirFicha']>[0]) => () => jogo.abrirFicha(f);
   return (
     <>
       <div className="lados">
         <Simbolo jogo={jogo} canto="lado" nome="Utensílios" curto="Utensílio" figura="gnomo" chama={!!pedido} aoTocar={abrir({ tipo: 'utensilios', onde: o, vaga: Math.max(0, x.predio.utensilios.indexOf(null)) })} />
-        <Simbolo jogo={jogo} canto="lado" nome="Classe e vizinhos" curto="Relações" figura="coracao" aoTocar={abrir({ tipo: 'relacoes', id: m.id })} />
-        <Simbolo jogo={jogo} canto="lado" nome="Melhorar a casa" curto="Melhorar" figura="subir" aoTocar={abrir({ tipo: 'predio', onde: o })} />
+        <Simbolo jogo={jogo} canto="lado" nome={`Vizinhos de ${m.nome}`} curto="Vizinhos" figura="vizinhos" aoTocar={abrir({ tipo: 'relacoes', id: m.id })} />
+        <Simbolo jogo={jogo} canto="lado" nome="Aprimorar a casa" curto="Aprimorar" figura="subir" aoTocar={abrir({ tipo: 'predio', onde: o })} />
         {m.pet && <Simbolo jogo={jogo} canto="lado" nome={m.pet.nome} curto={m.pet.nome} figura={m.pet.tipo} aoTocar={abrir({ tipo: 'pet', id: m.id })} />}
         {m.filhote && <Simbolo jogo={jogo} canto="lado" nome={m.filhote.nome} curto="Filhote" figura="filhote" chama={cresceu(c, m)} aoTocar={abrir({ tipo: 'filhote', id: m.id })} />}
         {c.ferramentas.includes('tintas') && <Simbolo jogo={jogo} canto="lado" nome={`Pintar ${m.nome}`} curto="Pintar" figura="tintas" aoTocar={() => jogo.pintar(m.id)} />}
       </div>
+      {carta && <button className={`tecla carta-da-casa ${pressa(carta)}`} aria-label={`Abrir a carta de ${m.nome}`} onClick={() => { jogo.motor.tocar('abreCarta'); jogo.abrirFicha({ tipo: 'carta', id: carta.id }); }}><Figura nome="envelope" tam={30} /><span><b>{emRelogio(carta.resta!)}</b><small>Ler a carta</small></span></button>}
+      <Seta jogo={jogo} dir={-1} /><Seta jogo={jogo} dir={1} />
       {(caiu || x.predio.sofa) && <button className="tecla sobe arrumar" onClick={() => { clique(); jogo.partida.arrumar(o); }}><Figura nome={caiu ?? 'sala'} tam={28} /><span><b>{caiu ? `Levantar: ${UTENSILIOS[caiu].nome.toLowerCase()}` : 'Buscar o sofá no vizinho'}</b><small>{caiu ? 'O gato empurrou. No chão, não faz efeito' : 'A formiga levou. É de graça'}</small></span></button>}
       {(m.greve || m.pazes) && <Greve a={a} mexeu={mexeu && m.imposto > 1} />}
       {qual && <p className="porque" role="status"><b>{NOME_DO_INDICADOR[qual]}</b>{i[qual].frase}</p>}
