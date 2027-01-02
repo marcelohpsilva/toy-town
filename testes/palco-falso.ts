@@ -21,7 +21,7 @@ export function montar() {
     recolherTudo: () => { gudes.esvaziarTudo(); sucata.esvaziarTudo(); aCaminho.sucata = aCaminho.bolinhas = 0; },
     abrirFicha: (f: Ficha | null) => { fichas.push(f); cena.mostrarFicha(f); },
     sopros: { soltar: nada }, vidro: { noMundo: nada },
-    quintal: { cena: new THREE.Scene(), robos: [], esconderCidade: nada, cortarGrama: nada, focarSombra: nada, animar: nada, soltarFolhas: nada },
+    quintal: { cena: new THREE.Scene(), robos: [], esconderCidade: nada, cortarGrama: nada, focarSombra: nada, animar: nada, emprestar: nada, deslizar: nada, soltarFolhas: nada },
     palco: { camera: new THREE.PerspectiveCamera(), distancia: 10, passo: { x: 0, z: 0 }, enquadrar: nada, tremer: nada, mapa: new Mapa(), origem: { x: 0, z: 0 }, naCidade: false },
   };
   const cena: CenaCidade = new CenaCidade(m as unknown as Mundo);

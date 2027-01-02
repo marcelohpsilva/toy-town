@@ -276,7 +276,7 @@ export class Mundo {
     if (cansou) this.reclamar(cansou);
     this.reger(dt);
     palco.moverCamera(dt);
-    this.quintal.ajustarNevoa(palco.distancia);
+    this.quintal.ajustarNevoa(palco.distancia, palco.naCidade);
     const tv = Math.tan((palco.camera.fov * Math.PI) / 360);
     for (const b of [this._robo, this._urso]) if (b) { b.abertura.altura = tv; b.abertura.largura = tv * palco.camera.aspect; }
     this.atual!.avancar(dt, this.t, this.anim);

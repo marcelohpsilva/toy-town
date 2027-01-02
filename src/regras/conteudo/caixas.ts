@@ -19,6 +19,8 @@ export const TEXTO_DA_CAIXA: Record<AreaId, TextoDaCaixa> = {
   geladeira: { nome: 'Caixa de Geladeira', marca: 'POLO SUL', frase: 'O robô visita toda semana e fica calado, de chapéu na mão.', estampa: 'gelo', papel: '#a9cfe6', tinta: '#ffffff', detalhe: '#2f7de1' },
   televisao: { nome: 'Caixa de Televisão', marca: '99 CANAIS, NADA PASSANDO', frase: 'Todo mundo aqui acha que está no ar.', estampa: 'chiado', papel: '#3a3f4d', tinta: '#e9e4d8', detalhe: '#ff7a24' },
 };
+/** O que cabe no muro da frente e se lê de longe. A primeira caixa leva o nome da cidade. */
+export const NO_MURO: Record<AreaId, string> = { encomenda: 'FRÁGIL', sapato: 'PÉ DIREITO', cereal: 'CROQUE-CROC', pizza: 'ZÉ BORDA', videogame: 'MEGA PULO 3', ovos: 'CÓ-CÓ', cha: 'SUMIÇO', tenis: 'CORRE-CORRE', ferramentas: 'APERTA & TORCE', chapeu: 'ABA LARGA', natal: 'SÓ EM DEZEMBRO', geladeira: 'POLO SUL', televisao: '99 CANAIS' };
 export const NOME_DO_BAIRRO: Record<BairroId, string> = { comeco: 'Começo', varanda: 'Varanda', canteiro: 'Canteiro', gramado: 'Gramado', arvore: 'Casa da árvore', galpao: 'Galpão' };
 /** O perigo de cada bairro. Nenhum foi construído ainda: a prefeitura mostra "em breve". */
 export const PERIGO_DO_BAIRRO: Record<BairroId, string | null> = { comeco: null, varanda: 'chuva de vento', canteiro: 'regador fora de hora', gramado: 'cortador de grama', arvore: 'passarinho curioso', galpao: 'faxina de sábado' };

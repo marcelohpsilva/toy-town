@@ -31,7 +31,7 @@ import { Balao } from './baloes';
 import { VOLTA, jeito, proseia } from './jeitos';
 import { cartazDeCasa, mala } from './mala';
 import { BANCO_ALTO } from './oficina';
-import { CALCADA, CALCADA_DE_ESPERA, FILA, LOTES, PASSEIOS, VAGA, caminho, chaoEm, indice, noLote } from './planta';
+import { CALCADA_DE_ESPERA, ESQUINA, FILA, LOTES, VAGA, frente, caminho, chaoEm, indice, noLote, passeios } from './planta';
 import { andaAssim } from '../teatro/rua';
 import { Trambolho } from './trambolho';
 
@@ -131,14 +131,15 @@ export class Elenco {
   sincronizar(c: Cidade, ja = false, de?: THREE.Vector3): void {
     const querem = new Map<number, Destino>();
     this.haCasa = moradias(c).some((x) => x.predio.morador === null && !x.predio.vago);
-    c.oficina.filter((s) => s.origem !== 'maquina').forEach((s, i) => querem.set(s.quem.id, { papel: 'fila', vaga: i, quem: s.quem, estragos: faltaConsertar(s), servico: s.id }));
-    c.esperando.slice(0, CALCADA_DE_ESPERA.length).forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: -1 - i, quem: b, estragos: [], servico: null }));
+    // a oficina só tem gente em cena quando o pátio é o da caixa da tela; dos outros bairros, ela se vê de longe
+    if (frente.patio) c.oficina.filter((s) => s.origem !== 'maquina').forEach((s, i) => querem.set(s.quem.id, { papel: 'fila', vaga: i, quem: s.quem, estragos: faltaConsertar(s), servico: s.id }));
+    if (frente.patio) c.esperando.slice(0, CALCADA_DE_ESPERA.length).forEach((b, i) => querem.set(b.id, { papel: 'espera', vaga: -1 - i, quem: b, estragos: [], servico: null }));
     for (const x of moradias(c)) {
       const m = x.area === c.aberta ? moradorDe(c, x.predio) : undefined; if (!m || querem.has(m.id)) continue;
       if (m.levado === null) querem.set(m.id, { papel: 'mora', vaga: indice(x), quem: m, estragos: [], servico: null });
       if (m.filhote) querem.set(numeroDoFilhote(m.id), { papel: 'filhote', vaga: indice(x), quem: { ...m, id: numeroDoFilhote(m.id), nome: m.filhote.nome, tom: m.tom + 7 }, estragos: [], servico: null });
     }
-    const mq = c.maquina, sm = mq && c.oficina.find((s) => s.origem === 'maquina');
+    const mq = frente.patio ? c.maquina : null, sm = mq && c.oficina.find((s) => s.origem === 'maquina');
     if (mq) querem.set(mq.quem.id, { papel: 'maquina', vaga: 0, quem: mq.quem, estragos: sm ? faltaConsertar(sm) : [], servico: sm?.id ?? null });
     this.trambolho.maquina = mq;
     for (const a of [...this.gente]) {
@@ -205,13 +206,13 @@ export class Elenco {
     if (a.papel === 'sai') return;
     a.papel = 'sai'; a.estragos = []; a.servico = null; this.vestir(a);
     this.comemorar(a);
-    a.anda = new Caminhada(new Rota(caminho(a, { x: 3.2, z: CALCADA })), a.tipo, a.b.escala, 1.15);
+    a.anda = new Caminhada(new Rota(caminho(a, ESQUINA)), a.tipo, a.b.escala, 1.15);
     a.espera = 1.1; a.aoChegar = () => this.liberar(a);
   }
   /** Sai de cena sem caminhada: a Snow já o levou para longe. */
   sumir(a: Ator): void { this.liberar(a); }
   /** Volta pela calçada, enlameado e com uma história para contar. */
-  voltarDeLonge(id: number): void { const a = this.ator(id); if (!a || a.papel !== 'mora') return; Object.assign(a, { x: -3.1, z: CALCADA, anda: null, voo: null, posto: null, atua: null }); a.roupa.estragar(['sujo']); this.levar(a, this.lugarDe(a), 'bravo', () => { a.gira = this.lugarDe(a).giro; a.t = 0; setTimeout(() => { if (this.gente.includes(a)) this.vestir(a); }, 20000); }, 0.9); }
+  voltarDeLonge(id: number): void { const a = this.ator(id); if (!a || a.papel !== 'mora') return; Object.assign(a, { x: -ESQUINA.x, z: ESQUINA.z, anda: null, voo: null, posto: null, atua: null }); a.roupa.estragar(['sujo']); this.levar(a, this.lugarDe(a), 'bravo', () => { a.gira = this.lugarDe(a).giro; a.t = 0; setTimeout(() => { if (this.gente.includes(a)) this.vestir(a); }, 20000); }, 0.9); }
   private liberar(a: Ator): void {
     const i = this.gente.indexOf(a);
     if (i < 0) return;
@@ -286,7 +287,7 @@ export class Elenco {
   private proximaCorrida = 2;
   /** Vai ao jardim, à calçada ou à esquina, olha a vista, faz o que costuma fazer e volta. */
   sairAPasseio(a: Ator): void {
-    const l = PASSEIOS.filter((p) => !this.gente.some((o) => o !== a && Math.hypot(o.x - p.x, o.z - p.z) < 0.5));
+    const l = passeios().filter((p) => !this.gente.some((o) => o !== a && Math.hypot(o.x - p.x, o.z - p.z) < 0.5));
     if (!l.length) return;
     const p = sorte(l), q = { x: p.x + 0.16 * (Math.random() - 0.5), z: p.z + 0.12 * (Math.random() - 0.5) };
     this.irPara(a, q, 1, () => { a.gira = FRENTE + 0.9 * (Math.random() - 0.5); a.fora = 4 + 5 * Math.random(); a.t = 0; if (Math.random() < 0.5) this.dizer(a, sorte(VOZES[a.tipo].feliz), 0.3); });
@@ -330,7 +331,7 @@ export class Elenco {
   /** Ela pegou alguém pela roupa. Null solta: ele cai em pé ali perto ou voa até a porta de casa. */
   naBocaDela(a: Ator, boca: THREE.Vector3 | null, pose: Ator['atua'] = null, salvo = false): void {
     if (boca) { if (a.papo) this.encerrar(a); Object.assign(a, { boca, atua: pose, anda: null, fora: null, aoChegar: null }); return; }
-    if (!a.boca) return; const de = a.b.raiz.position.clone(), l = this.lugarDe(a), z = Math.min(4.3, Math.max(a.z, a.z > 3 ? 3.95 : a.z)), x = limitar(a.x, -2.1, 2.1); a.boca = null; a.atua = null;
+    if (!a.boca) return; const de = a.b.raiz.position.clone(), l = this.lugarDe(a), z = Math.min(2.95, a.z), x = limitar(a.x, -2.1, 2.1); a.boca = null; a.atua = null;
     const para: Posto = salvo ? l : { x, z, giro: FRENTE }; a.voo = { de, t: 0, dura: salvo ? 0.95 : 0.5, alto: salvo ? 1.6 : 0.25, para };
     a.aoChegar = () => { if (salvo) { a.gira = l.giro; this.comemorar(a, 0.2); } else this.paraCasa(a, 'bravo'); };
   }

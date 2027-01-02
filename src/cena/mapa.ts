@@ -27,7 +27,7 @@ export class Mapa {
   x = 0; z = 0; d = 20; az = 0;
   terreno: Terreno = { x0: -2.6, x1: 2.6, z0: -3.2, z1: 2.6 };
   /** Onde a câmera abre e para onde o botão Centralizar volta. */
-  casa = { x: 0, z: 0.35 };
+  casa = { x: 0, z: 1.1 };
   lente: Lente = { L: 390, H: 844, dx: 0, dy: 0, tv: 0.268 };
   private dedos = new Map<number, Dedo>();
   private andou = false; private desceu = 0; private torcida = 0; private torceu = false;

@@ -19,9 +19,9 @@ import type { Ator, Elenco } from './moradores';
 import { CORES_DE_SUCATA, ENTULHO, pecinha } from './pecinhas';
 import { LOTES, MONTE_EM, chaoEm, indice, noLote, type Ponto } from './planta';
 
-const ESCALA = 0.72, VELOCIDADE = 2.3, LONGE = 4.1, Z = 4.44, PALMO = 0.375, FRENTE = -Math.PI / 2, ALTO = 0.5 * ESCALA;
+const ESCALA = 0.72, VELOCIDADE = 2.3, LONGE = 4.1, Z = 2.9, PALMO = 0.375, FRENTE = -Math.PI / 2, ALTO = 0.5 * ESCALA;
 /** Onde os soldados fazem fila para atirar: na entrada da caixa, de frente para a calçada. */
-const FILEIRA: readonly Ponto[] = [{ x: -0.42, z: 2.98 }, { x: 0.3, z: 3.06 }, { x: 0.86, z: 2.98 }, { x: -0.06, z: 2.72 }, { x: 0.56, z: 2.72 }];
+const FILEIRA: readonly Ponto[] = [{ x: -0.3, z: 2.3 }, { x: 0.12, z: 2.36 }, { x: 0.42, z: 2.22 }, { x: -0.1, z: 2.02 }, { x: 0.28, z: 2.0 }];
 /** Quantos tiros aparecem um a um. Com o quartel no máximo, saem todos juntos. */
 const TIROS = 3;
 interface Quadro { anim: 'correr' | 'latir' | 'roubo' | 'resgate' | null; tempo: number; rola: number; salta: number; treme?: number; olha?: number }

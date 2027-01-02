@@ -54,6 +54,8 @@ export class PredioDaPrefeitura {
   readonly raiz = grupo(PRACA.x, CAIXA.chao, PRACA.z);
   private corpo = grupo(); private malha: THREE.Mesh; private pano: THREE.Mesh; private haste: THREE.Mesh;
   private boneco: Corpo | null = null; private quem: Tipo | null = null; private nivel = 0; private guardados = new Map<Tipo, Corpo>();
+  /** De muito longe o prefeito nem aparece na sacada. */
+  longe = false;
   private tranco = 9; private nasce = 9; private t = 0; private fala = 0; private vez = 6; private humor: G.Cara = 'normal';
   constructor(private readonly m: Mundo) {
     const v = tintaDaCidade(m.reflexo); this.malha = malha(new THREE.BufferGeometry(), v);
@@ -82,7 +84,7 @@ export class PredioDaPrefeitura {
     const u = this.nasce, q = u < 1.8 ? Math.exp(-u * 3) : 0, k = Math.exp(-this.tranco * 5) + 0.12 * chama * Math.abs(Math.sin(this.t * 3));
     this.corpo.scale.set(1 - 0.18 * q * Math.sin(u * 17), 1 + 0.34 * q * Math.sin(u * 17) - 0.1 * k * Math.cos(this.tranco * 24), 1 - 0.18 * q * Math.sin(u * 17)); this.corpo.rotation.z = 0.05 * k * Math.sin(this.tranco * 20);
     this.pano.rotation.y = 0.3 * Math.sin(this.t * 1.7); this.pano.scale.y = 1 + 0.07 * Math.sin(this.t * 4.6);
-    const b = this.boneco; if (!b) return;
+    const b = this.boneco; if (!b) return; b.raiz.visible = !this.longe; if (this.longe) return;
     if ((this.vez -= dt) < 0 && this.m.anim === 'parado' && !this.m.quieto) { this.vez = 14 + 16 * Math.random(); const l = SOZINHO[this.quem!]; this.m.dizer(l[Math.floor(Math.random() * l.length)], { vol: 0.16 }); }
     const s = sacada(this.nivel), fala = this.fala > 0, c = this.t; b.casa.x = s.x; b.casa.z = s.z - 0.06; b.casa.giro = -Math.PI / 2;
     mover(b, dt, { t: c, camera: this.m.palco.camera.position, pose: (g) => { if (fala) { proseia(g, true, c); G.cara(g, this.humor, 0.9); } else { G.cara(g, 'orgulho', 0.6); g.p.cabY = 0.5 * Math.sin(c * 0.5); G.cruza(g, suave(limitar(Math.sin(c * 0.33) * 3, 0, 1))); } } });

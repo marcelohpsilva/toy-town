@@ -6,7 +6,7 @@ import { guardar, tintaDaCidade } from './construcao';
 import { Rota } from './andar';
 import { pecinha } from './pecinhas';
 import { MADEIRA, entre, tampa } from './retalhos';
-import { caminho, chaoEm, type Ponto } from './planta';
+import { caminho, chaoEm, frente, type Ponto } from './planta';
 
 const LOTACAO = 8, QUADRIL = 0.1;
 /** Cada um tem a cor de uma garrafa. */
@@ -44,7 +44,7 @@ export class Tropa {
   }
   /** De onde saem e quantos são. Null dispensa a tropa. */
   alojar(porta: Ponto | null, n = 0): void {
-    const k = porta ? `${porta.x.toFixed(2)},${porta.z.toFixed(2)}` : '';
+    const k = porta ? `${frente.patio}${porta.x.toFixed(2)},${porta.z.toFixed(2)}` : '';
     if (k !== this.chave) { this.chave = k; this.rotas = []; this.gente = []; }
     this.porta = porta;
     while (this.gente.length < n) this.gente.push({ x: porta!.x, z: porta!.z, giro: 0, passo: 0, carrega: false, some: 1, pulo: 9 });
@@ -52,7 +52,7 @@ export class Tropa {
   }
   /** Cada soldado tem um canto do quintal só dele. */
   private rota(i: number): Rota {
-    const r = (this.rotas[i] ??= (() => { const a = i * 2.39996 + 0.7, ate = { x: Math.max(-1.7, Math.min(3.0, 0.75 + 1.9 * Math.cos(a))), z: 3.95 + 0.2 * Math.sin(a * 1.7) }, l = caminho(this.porta!, ate) ?? [this.porta!, ate]; return { rota: new Rota(l, 0.12), ate }; })());
+    const r = (this.rotas[i] ??= (() => { const a = i * 2.39996 + 0.7, ate = { x: Math.max(-1.7, Math.min(3.0, 0.75 + 1.9 * Math.cos(a))), z: frente.patio ? 4.9 + 0.2 * Math.sin(a * 1.7) : 2.9 }, l = caminho(this.porta!, ate) ?? [this.porta!, ate]; return { rota: new Rota(l, 0.12), ate }; })());
     return r.rota;
   }
   pular(): void { this.gente.forEach((s, i) => { s.pulo = -0.06 * i; }); }

@@ -54,6 +54,11 @@ function quintal(c: Cola, nivel: number, s: number, cor: string): void {
   c.por(new THREE.SphereGeometry(0.03, 10, 7), '#8a4b2a', q(-0.04, 0.28, 0.02).multiply(encaixe(0, 0, 0, 0, 0.5, 0, 1.6, 0.8, 0.8)), PANO).por(new THREE.SphereGeometry(0.03, 10, 7), '#a5602c', q(0.05, 0.28, -0.03).multiply(encaixe(0, 0, 0, 0, -0.4, 0, 1.5, 0.8, 0.8)), PANO);
 }
 
+/** A cerca e o quintal de um lote, prontos para desenhar. A chave diz tudo o que muda. */
+export function doTerreno(p: Predio, i: number): { chave: string; geometria: THREE.BufferGeometry } | null {
+  if (!abriga(p)) return null; const l = LOTES[i], a = p.comodos.cerca.nivel, b = p.comodos.quintal.nivel, chave = `terreno${a}${b}${l.lado}${i}`;
+  return { chave, geometria: guardar(chave, () => { const c = new Cola(), cor = CORES_DE_CASA[i]; cerca(c, a, l.lado, cor); quintal(c, b, l.lado, cor); return c.geometria(); }) };
+}
 /** Uma malha por terreno. */
 export class Terrenos {
   readonly grupo = grupo();
@@ -63,10 +68,9 @@ export class Terrenos {
   constructor(private readonly env: THREE.Texture | null) {}
   ajustar(lotes: readonly (Predio | null)[]): void {
     LOTES.forEach((l, i) => {
-      const p = lotes[i], k = p && abriga(p) ? `${p.comodos.cerca.nivel}${p.comodos.quintal.nivel}${l.lado}${i}` : ''; if (k === this.chaves[i]) return;
-      this.chaves[i] = k; if (this.malhas[i]) this.grupo.remove(this.malhas[i]!); this.malhas[i] = null; if (!k) return;
-      const g = guardar(`terreno${k}`, () => { const c = new Cola(), cor = CORES_DE_CASA[i]; cerca(c, p!.comodos.cerca.nivel, l.lado, cor); quintal(c, p!.comodos.quintal.nivel, l.lado, cor); return c.geometria(); });
-      const m = malha(g, tintaDaCidade(this.env), l.x, l.y, l.z); m.raycast = () => {}; this.grupo.add(m); this.malhas[i] = m;
+      const p = lotes[i], q = p && doTerreno(p, i), k = q ? q.chave : ''; if (k === this.chaves[i]) return;
+      this.chaves[i] = k; if (this.malhas[i]) this.grupo.remove(this.malhas[i]!); this.malhas[i] = null; if (!q) return;
+      const m = malha(q.geometria, tintaDaCidade(this.env), l.x, l.y, l.z); m.raycast = () => {}; this.grupo.add(m); this.malhas[i] = m;
     });
   }
   derrubar(i: number): void { this.tombo[i] = 0; }

@@ -30,7 +30,8 @@ export class Quintal {
     this.focarSombra(0, 0, 6);
     const R = sorteio(5);
     this.capim = [this.folhas(R), this.margaridas(R)].map((m) => ({ m, inteiro: (m.instanceMatrix.array as Float32Array).slice() }));
-    cena.add(this.gramado(), ...this.capim.map((c) => c.m), this.cerca(), this.nuvens(), this.cidade);
+    this.verde = this.gramado(); this.jardim = [...this.capim.map((c) => c.m), this.cerca(), this.nuvens()];
+    cena.add(this.verde, ...this.jardim, this.cidade);
     this.montarCidade(R);
     this.tufoSolto.visible = false;
     this.tufoSolto.frustumCulled = false;
@@ -152,6 +153,11 @@ export class Quintal {
 
   /** Tira de cena as casinhas e os robozinhos de enfeite, quando o quintal vai receber uma cidade de verdade. */
   esconderCidade(sim: boolean): void { this.cidade.visible = !sim; }
+  /** A cidade colada traz a própria cerca e as próprias flores: daqui ficam só o gramado, o céu e o sol. */
+  emprestar(sim: boolean): void { for (const o of this.jardim) o.visible = !sim; if (!sim) this.deslizar(0, 0); }
+  private jardim: THREE.Object3D[] = []; private verde!: THREE.Mesh;
+  /** O gramado acompanha a origem da cena, sem as manchas saírem do lugar. */
+  deslizar(x: number, z: number): void { const p = 120 / 16; this.verde.position.set(-(((x % p) + p) % p), 0, -(((z % p) + p) % p)); }
   /** Abaixa o capim e as margaridas onde `dentro` disser. Com null, tudo cresce de volta. */
   cortarGrama(dentro: ((x: number, z: number) => boolean) | null): void {
     for (const { m, inteiro } of this.capim) {
@@ -257,9 +263,10 @@ export class Quintal {
     sol.shadow.needsUpdate = true;
   }
 
-  ajustarNevoa(distancia: number): void {
-    this.nevoa.near = distancia + 5;
-    this.nevoa.far = distancia + 34;
+  /** `larga`: a cidade inteira cabe na tela, e a névoa não pode comer o fundo dela. */
+  ajustarNevoa(distancia: number, larga = false): void {
+    this.nevoa.near = larga ? distancia * 1.2 + 9 : distancia + 5;
+    this.nevoa.far = larga ? distancia * 1.6 + 52 : distancia + 34;
   }
 }
 

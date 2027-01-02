@@ -10,9 +10,10 @@ import type { Anim, Mundo } from '../mundo';
 import { Caminhada, Rota, andarRobo, type Ponto } from './andar';
 import type { Ator } from './moradores';
 import { chaveDeCorda } from './pecinhas';
-import { CALCADA, LATA, VAGA } from './planta';
+import { CALCADA, LATA, RUA, VAGA } from './planta';
 
-const FORA: Ponto = { x: 3.1, z: CALCADA }, DESPEJA: Ponto = { x: -0.68, z: 3.98 }, FRENTE = -Math.PI / 2;
+/** Ele sai pela rua do lado e desce até sumir; volta pelo mesmo caminho. */
+const FORA: Ponto = { x: RUA.x, z: 8.8 }, DOBRA: Ponto = { x: RUA.x, z: CALCADA }, DESPEJA: Ponto = { x: -0.68, z: 4.93 }, FRENTE = -Math.PI / 2;
 /** Onde a chave entra, nas costas, medido no tronco. */
 export const NAS_COSTAS = encaixe(-0.33, 0.44, 0, 0, Math.PI, 0);
 type Fase = 'parado' | 'acorda' | 'vai' | 'fora' | 'traz' | 'despeja' | 'recolhe' | 'apaga';
@@ -82,13 +83,13 @@ export class Trambolho {
     if (!m.pronta && this.fase !== 'parado') this.estacionar();
     // ---------- o que ele faz agora ----------
     if (this.fase === 'parado') { Object.assign(this.cor, VAGA); if (this.trabalhando && (this.espera -= dt) < 0) { this.ir('acorda'); this.m.dizer('liga', { vol: 0.7 }); } }
-    else if (this.fase === 'acorda') { if (this.u > 0.9) this.ir('vai', [VAGA, { x: 0.7, z: CALCADA }, FORA], 1.15); }
+    else if (this.fase === 'acorda') { if (this.u > 0.9) this.ir('vai', [VAGA, { x: 0.7, z: CALCADA }, DOBRA, FORA], 1.15); }
     else if (this.fase === 'vai') { if (this.anda!.chegou) this.ir('fora'); }
-    else if (this.fase === 'fora') { if (this.u > 3.2) this.ir('traz', [FORA, { x: 0.6, z: CALCADA }, DESPEJA]); }
+    else if (this.fase === 'fora') { if (this.u > 3.2) this.ir('traz', [FORA, DOBRA, { x: 0.6, z: CALCADA }, DESPEJA]); }
     else if (this.fase === 'traz') { if (this.anda!.chegou) this.ir('despeja'); }
     else if (this.fase === 'despeja') {
       if (this.u > 0.62 && !this.despejou) { this.despejou = true; const cheio = this.devendo > 0; if (cheio) this.devendo--; this.aoDespejar(this.saco.position.clone().add(P.set(-0.14, 0.6, 0)), cheio); a.pulo = 0.2; a.forca = 0.8; }
-      if (this.u > (this.devendo ? 1.2 : 1.9)) { if (this.devendo) this.ir('despeja'); else if (this.trabalhando) this.ir('vai', [DESPEJA, { x: 0.6, z: CALCADA }, FORA], 1.15); else this.ir('recolhe', [DESPEJA, VAGA], 0.7); }
+      if (this.u > (this.devendo ? 1.2 : 1.9)) { if (this.devendo) this.ir('despeja'); else if (this.trabalhando) this.ir('vai', [DESPEJA, { x: 0.6, z: CALCADA }, DOBRA, FORA], 1.15); else this.ir('recolhe', [DESPEJA, VAGA], 0.7); }
     } else if (this.fase === 'recolhe') { if (this.anda!.chegou) { this.ir('apaga'); this.m.dizer('bipFraco', { vol: 0.8 }); this.m.dizer('apaga', { vol: 0.6 }, 0.5); } }
     else if (this.fase === 'apaga' && this.u > 1.4) this.ir('parado');
     if (this.fase !== antes && this.fase === 'parado') this.espera = 1.2;

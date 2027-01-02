@@ -11,7 +11,7 @@ import type { Mundo } from '../mundo';
 import { ADEUS, ESQUECEU, FESTA, RODA, comemoraNaJanela, despede, naFesta, protesta } from '../teatro/duplas';
 import { Ensaio, type Bastidor } from '../teatro/ensaio';
 import type { Ator, Elenco } from './moradores';
-import { CALCADA, PALCOS, PASSEATA, caminho, chaoEm, naRua, noLote, type Ponto } from './planta';
+import { ESQUINA, PALCOS, PASSEATA, caminho, chaoEm, naRua, noLote, type Ponto } from './planta';
 
 const PALMO = 0.375, FRENTE = -Math.PI / 2;
 const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
@@ -86,7 +86,7 @@ export class Eventos {
   despedida(c: Cidade, d: Despejo, lote: number, desafetos: readonly number[]): boolean {
     const { elenco, m } = this, a = elenco.ator(d.quem.id), fala = DESPEDIDAS[d.quem.tipo]; if (!a || !fala) return false;
     this.largar(); if (a.papo) a.papo = null;
-    const tipo = a.tipo, porta = noLote(lote, 'porta'), ini = noLote(lote, 'frente'), saida = new Trilho([ini, ...caminho(ini, { x: 3.3, z: CALCADA })]), entra = new Trilho([porta, ...caminho(porta, { x: 3.3, z: CALCADA })]), e = this.ensaio([tipo]), V = tipo === 'urso' ? 0.75 : 1, ida = V * ADEUS.volta, T1 = ADEUS.discurso, T2 = T1 + ADEUS.volta, T3 = T2 + ADEUS.volta * 0.8, T4 = T3 + ADEUS.busca, chega = Math.hypot(ini.x - porta.x, ini.z - porta.z) / V;
+    const tipo = a.tipo, porta = noLote(lote, 'porta'), ini = noLote(lote, 'frente'), saida = new Trilho([ini, ...caminho(ini, ESQUINA)]), entra = new Trilho([porta, ...caminho(porta, ESQUINA)]), e = this.ensaio([tipo]), V = tipo === 'urso' ? 0.75 : 1, ida = V * ADEUS.volta, T1 = ADEUS.discurso, T2 = T1 + ADEUS.volta, T3 = T2 + ADEUS.volta * 0.8, T4 = T3 + ADEUS.busca, chega = Math.hypot(ini.x - porta.x, ini.z - porta.z) / V;
     let t = 0; const passou = (x: number, dt: number) => t >= x && t - dt < x;
     this.prender(a, e, 0, { x: 0, z: 0 }, (g) => {
       const poe = (o: Ponto & { giro: number }, giro = o.giro) => e.anda(g, 0, o.x / PALMO, o.z / PALMO, giro);
@@ -105,7 +105,7 @@ export class Eventos {
       if (passou(T3 + chega, dt)) { m.dizer('portaAbre', { vol: 0.8 }); this.lugar.sacode(lote); } if (passou(T4 - 0.9, dt)) m.dizer('blocosCaem', { vol: 0.5 });
       if (passou(T4, dt)) { m.recado(`“${fala.volta}”`, 'mala'); e.b.voz(tipo, 'fala', 0.9); } if (passou(T4 + 0.5, dt)) { m.dizer('portaBate'); this.lugar.sacode(lote); m.palco.tremer(0.8); }
       return V * (t - T4) < entra.tamanho;
-    }, fim: () => { for (const x of alegres) this.soltar(x, 'feliz'); a.preso = false; a.atua = null; if (!elenco.gente.includes(a)) return; if (d.trabalhador) { Object.assign(a, { x: 2.9, z: CALCADA, dx: 0, dz: 0 }); elenco.sincronizar(c); } else elenco.sumir(a); } };
+    }, fim: () => { for (const x of alegres) this.soltar(x, 'feliz'); a.preso = false; a.atua = null; if (!elenco.gente.includes(a)) return; if (d.trabalhador) { Object.assign(a, { ...ESQUINA, dx: 0, dz: 0 }); elenco.sincronizar(c); } else elenco.sumir(a); } };
     return true;
   }
 

@@ -3,11 +3,12 @@
 import type { Endereco } from '../../regras/cidade';
 import { BORDA, LOTES_DA_CAIXA } from '../../regras/mapa';
 import type { AreaId } from '../../regras/precos';
+import { limitar } from '../../nucleo/matematica';
 import type { Enquadro } from '../palco';
 
 export interface Ponto { x: number; z: number }
 /** Meia largura, começo e fim em Z, altura das paredes, chão e espessura do papelão. */
-export const CAIXA = { ...BORDA, alto: 0.62, chao: 0.05 } as const;
+export const CAIXA = { ...BORDA, alto: 0.36, chao: 0.05 } as const;
 /** Quanto as construções crescem em relação ao molde: com seis lotes na tela, cabe casa maior. */
 export const CASA_GRANDE = 1.3;
 
@@ -31,42 +32,52 @@ export const TRAVESSAS = [0.62, -1.33] as const, FAIXA = 0.38;
 /** A prefeitura: uma pracinha no meio da primeira caixa, fora dos lotes. */
 export const PRACA = { x: 0, z: -0.42, area: 'encomenda' as AreaId } as const;
 
-// ---------- a calçada da oficina: fica na frente da caixa que estiver aberta ----------
+// ---------- a rua da frente e o pátio da oficina, que fica depois dela ----------
+/** Meio da rua que passa na frente da caixa, e meio das ruas dos lados. */
+export const RUA = { z: 2.9, x: 3, meia: 0.33 } as const;
+/** O pátio existe na frente da caixa que está na tela? Só a primeira tem. Quem passeia precisa saber: na frente das outras há outro bairro. */
+export const frente = { patio: true };
+/** O retângulo do pátio. */
+export const PATIO = { x: BORDA.x, z0: 3.3, z1: 9.05 } as const;
 /** Onde quem veio quebrado espera a vez. */
-export const FILA: readonly Ponto[] = [{ x: 1.02, z: 3.3 }, { x: 1.62, z: 3.34 }, { x: 2.2, z: 3.3 }];
-export const OFICINA_EM = { x: 1.6, y: 0.05, z: 2.92, tam: 1.22 };
+export const FILA: readonly Ponto[] = [{ x: 1.02, z: 4.25 }, { x: 1.62, z: 4.29 }, { x: 2.2, z: 4.25 }];
+export const OFICINA_EM = { x: 1.6, y: 0.05, z: 3.87, tam: 1.22 };
 /** O banco de quem já está consertado e quer casa. */
-export const CALCADA_DE_ESPERA: readonly Ponto[] = [{ x: 0.98, z: 3.98 }, { x: 1.6, z: 4.0 }, { x: 2.22, z: 3.98 }];
-export const RAMPA = { z: 3.45 };
-export const MONTE_EM = { x: -1.62, z: 3.5, r: 0.8, alto: 0.68 };
-/** A vaga do robô de corda, a lata em que ele mora, logo atrás, e a calçada por onde passam ele e a Snow. */
-export const VAGA = { x: 0.2, z: 3.95, giro: -1.35 }, LATA = { x: -0.24, z: 3.6, giro: -0.42, alto: 0.76 }, CALCADA = 4.36;
+export const CALCADA_DE_ESPERA: readonly Ponto[] = [{ x: 0.98, z: 4.93 }, { x: 1.6, z: 4.95 }, { x: 2.22, z: 4.93 }];
+export const MONTE_EM = { x: -1.62, z: 4.45, r: 0.8, alto: 0.68 };
+/** A vaga do robô de corda, a lata em que ele mora, logo atrás, e por onde ele sai do pátio. */
+export const VAGA = { x: 0.2, z: 4.9, giro: -1.35 }, LATA = { x: -0.24, z: 4.55, giro: -0.42, alto: 0.76 }, CALCADA = 5.31;
 
 /** Onde a sucata cai: duas fileiras na grama da frente, perto do dedo. */
-export const GRAMA: readonly Ponto[] = [...Array.from({ length: 7 }, (_, i) => ({ x: -2.16 + 0.72 * i, z: 4.92 + 0.05 * (i % 2) })), ...Array.from({ length: 7 }, (_, i) => ({ x: -1.84 + 0.64 * i, z: 5.46 - 0.05 * (i % 2) }))];
-/** Esconderijos que só a torre vê: atrás da caixa e nos cantos da frente. */
-export const ESCONDERIJOS: readonly Ponto[] = [{ x: -2.2, z: -3.8 }, { x: 2.2, z: -3.8 }, { x: -0.75, z: -3.85 }, { x: 0.75, z: -3.85 }, { x: -2.5, z: 2.86 }, { x: 2.52, z: 2.9 }];
+export const GRAMA: readonly Ponto[] = [...Array.from({ length: 7 }, (_, i) => ({ x: -2.16 + 0.72 * i, z: 5.72 + 0.05 * (i % 2) })), ...Array.from({ length: 7 }, (_, i) => ({ x: -1.84 + 0.64 * i, z: 6.24 - 0.05 * (i % 2) }))];
+/** Esconderijos que só a torre vê: nos cantos do pátio, atrás da oficina e do monte. */
+export const ESCONDERIJOS: readonly Ponto[] = [{ x: -2.4, z: 7.1 }, { x: 2.4, z: 7.1 }, { x: -0.8, z: 7.2 }, { x: 0.8, z: 7.2 }, { x: -2.4, z: 3.62 }, { x: 0.62, z: 3.6 }];
 export const lugarDoMontinho = (m: { lugar: number; oculto: boolean }): Ponto & { y: number } => { const l = m.oculto ? ESCONDERIJOS : GRAMA, p = l[m.lugar % l.length]; return { ...p, y: chaoEm(p) }; };
 
 /** Onde cabe uma cena de rua: as travessas, os dois largos e a frente da caixa. */
-export const PALCOS: readonly Ponto[] = [{ x: 0, z: 1.72 }, { x: 0, z: -2.2 }, ...TRAVESSAS.flatMap((z) => [{ x: -1.35, z: z + 0.06 }, { x: 1.35, z: z + 0.06 }]), { x: -0.2, z: 2.86 }];
+export const PALCOS: readonly Ponto[] = [{ x: 0, z: 1.72 }, { x: 0, z: -2.2 }, ...TRAVESSAS.flatMap((z) => [{ x: -1.35, z: z + 0.06 }, { x: 1.35, z: z + 0.06 }]), { x: -0.2, z: 2.9 }];
 /** Beira da rua, na frente de cada lote: é onde quem escreveu uma carta ou entrou em greve vem esperar. */
 export const naRua = (i: number): Ponto => { const l = LOTES[i]; return { x: l.x - l.lado * 0.96, z: l.z + 0.62 }; };
 /** A volta da passeata: desce por um lado da rua e sobe pelo outro. */
 export const PASSEATA: readonly Ponto[] = [{ x: -0.5, z: 2.2 }, { x: 0.5, z: 2.2 }, { x: 0.5, z: -2.6 }, { x: -0.5, z: -2.6 }];
-/** Lugares bons para passear: o jardim da frente, a calçada, o pé do monte e as esquinas. */
-export const PASSEIOS: readonly Ponto[] = [{ x: -2.1, z: 4.5 }, { x: -1.2, z: 4.62 }, { x: -0.45, z: 4.5 }, { x: 0.6, z: 4.6 }, { x: 1.55, z: 4.55 }, { x: 2.4, z: 4.3 }, { x: -2.55, z: 3.5 }, { x: -0.3, z: 3.05 }, { x: -1.2, z: 0.66 }, { x: 1.2, z: -1.28 }, { x: 0.1, z: 2.1 }, { x: 0.05, z: -2.75 }];
+/** Lugares bons para passear: o pátio, a rua, o pé do monte e as esquinas. */
+export const PASSEIOS: readonly Ponto[] = [{ x: -2.1, z: 5.4 }, { x: -1.2, z: 5.48 }, { x: -0.45, z: 5.4 }, { x: 0.6, z: 5.45 }, { x: 1.55, z: 5.42 }, { x: 2.4, z: 5.2 }, { x: -2.5, z: 3.6 }, { x: -0.3, z: 2.95 }, { x: 1.5, z: 2.9 }, { x: -1.9, z: 2.9 }, { x: -1.2, z: 0.66 }, { x: 1.2, z: -1.28 }, { x: 0.1, z: 2.1 }, { x: 0.05, z: -2.75 }];
+/** Os que valem para a caixa que está na tela. */
+export const passeios = (): readonly Ponto[] => (frente.patio ? PASSEIOS : PASSEIOS.filter((p) => p.z < 3.2));
+/** Por onde se sai da cidade: a rua da frente até a esquina. */
+export const ESQUINA: Ponto = { x: RUA.x, z: RUA.z };
 
 // ---------- chão e caminhos ----------
 export type Zona = 'fora' | 'caixa';
 export const zona = (p: Ponto): Zona => (p.z > CAIXA.z1 + 0.04 || p.z < CAIXA.z0 - 0.02 || Math.abs(p.x) > CAIXA.x ? 'fora' : 'caixa');
-export const chaoEm = (p: Ponto): number => (zona(p) === 'caixa' ? CAIXA.chao : p.z > RAMPA.z + 0.02 || p.z < CAIXA.z0 || Math.abs(p.x) > CAIXA.x ? 0.012 : 0.05);
+export const chaoEm = (p: Ponto): number => (zona(p) === 'caixa' ? CAIXA.chao : p.z > PATIO.z0 && p.z < PATIO.z1 && Math.abs(p.x) < PATIO.x ? 0.05 : 0.012);
 /** O caminho entre dois lugares, pelas ruas e sem passar por dentro da prefeitura. */
 export function caminho(de: Ponto, para: Ponto): Ponto[] {
   const a = zona(de), b = zona(para), faixa = (p: Ponto) => (p.x < 0 ? -FAIXA : FAIXA), la = faixa(de), lb = faixa(para);
-  if (a === 'fora' && b === 'fora') return [de, { x: (de.x + para.x) / 2, z: Math.min(de.z, para.z) + 0.06 }, para];
-  if (a === 'fora') return [de, { x: de.x, z: 3.42 }, { x: lb, z: 3.0 }, { x: lb, z: para.z }, para];
-  if (b === 'fora') return [de, { x: la, z: de.z }, { x: la, z: 3.0 }, { x: para.x, z: 3.42 }, para];
+  if (a === 'fora' && b === 'fora') return [de, { x: (de.x + para.x) / 2, z: (de.z + para.z) / 2 + 0.06 }, para];
+  // entra e sai pelo portão; quem vai ao pátio atravessa a rua na faixa
+  if (a === 'fora') return [de, ...(de.z > PATIO.z0 ? [{ x: limitar(de.x, -0.5, 0.5), z: 3.5 }] : []), { x: lb, z: RUA.z }, { x: lb, z: para.z }, para];
+  if (b === 'fora') return [de, { x: la, z: de.z }, { x: la, z: RUA.z }, ...(para.z > PATIO.z0 ? [{ x: limitar(para.x, -0.5, 0.5), z: 3.5 }] : []), para];
   if (la === lb) return [de, { x: la, z: de.z }, { x: lb, z: para.z }, para];
   const meio = (de.z + para.z) / 2, t = [...TRAVESSAS, 2.3].sort((p, q) => Math.abs(p - meio) - Math.abs(q - meio))[0];
   return [de, { x: la, z: de.z }, { x: la, z: t }, { x: lb, z: t }, { x: lb, z: para.z }, para];
@@ -77,14 +88,11 @@ export function caminho(de: Ponto, para: Ponto): Ponto[] {
 export const vista = (): Enquadro => ({ ...vistaDoBairro(), mapa: true });
 /** O mesmo lugar, com a câmera emprestada a uma cena. */
 export const vistaDoBairro = (): Enquadro => ({
-  x: 0, y: 0.1, z: 0.9, meiaLargura: 2.78, meiaAltura: 3.4, elevacao: 0.86, 
-  cabe: { fundo: { y: 1.1, z: CAIXA.z0 }, beira: { y: 0, z: 5.7 } },
+  x: 0, y: 0.1, z: 1.1, meiaLargura: 2.78, meiaAltura: 3.4, elevacao: 0.86, 
+  cabe: { fundo: { y: 1.1, z: CAIXA.z0 }, beira: { y: 0, z: 6.45 } },
 });
 /** De perto, para falar de um lote só. */
 export const vistaDoLote = (i: number): Enquadro => { const l = LOTES[i]; return { x: l.x, y: l.y + 0.36, z: l.z + 0.06, meiaLargura: 1.26, meiaAltura: 1.05, elevacao: 0.7, folga: 0.95 }; };
 export const vistaDaPraca = (): Enquadro => ({ x: PRACA.x, y: 0.62, z: PRACA.z, meiaLargura: 1.05, meiaAltura: 0.95, elevacao: 0.5, folga: 0.95 });
 /** Centro e meia largura do pedaço de quintal que ganha sombra: quanto menor, mais nítida. */
-export const SOMBRA: readonly [x: number, z: number, meio: number] = [0, 0.95, 4.9];
-/** Onde a grama não pode nascer: na caixa, na frente dela, embaixo do monte, na calçada e onde a sucata cai. */
-export const semGrama = (x: number, z: number): boolean =>
-  (Math.abs(x) < CAIXA.x + 0.5 && z > CAIXA.z0 - 0.75 && z < RAMPA.z + 0.1) || Math.hypot(x - MONTE_EM.x, z - MONTE_EM.z) < MONTE_EM.r + 0.05 || (x > -0.55 && x < 3 && z >= 3 && z < 4.66) || GRAMA.some((p) => Math.hypot(p.x - x, p.z - z) < 0.24);
+export const SOMBRA: readonly [x: number, z: number, meio: number] = [0, 1.2, 5.2];
