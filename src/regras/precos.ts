@@ -91,7 +91,11 @@ export const REFORMA = 60;
 
 /** Sucata miúda no quintal: uma peça chega a cada `peca`, e cada montinho junta algumas. Um toque leva o montinho inteiro.
  *  Quando o quintal esvazia, outra peça vem em `socorro`: sempre há o que catar, e o jogador nunca fica só esperando. */
-export const QUINTAL = { peca: 22 * SEGUNDO, socorro: 4 * SEGUNDO, montinhos: 6, porMontinho: 3, comeco: 10, lugares: 14 };
+export const QUINTAL = { peca: 22 * SEGUNDO, socorro: 4 * SEGUNDO, montinhos: 6, porMontinho: 3, comeco: 10, lugares: 14,
+  /** Passou de tantas casas, a cidade grande cata menos: cada caixa tem só dois cantos com sucata, e cada um vale `vezes` o que valia. Recolhido um, o próximo cai em `volta`. */
+  casas: 3, cantos: 2, vezes: 3, volta: 30 * SEGUNDO };
+/** O robozinho catador que vem com cada caixa: sucata por hora, com o jogo aberto ou fechado, e quantas horas ele aguenta sem ninguém olhar. */
+export const CATADOR = { porHora: 20, horas: 8 };
 
 /** Mineradora, torre e quartel cansam e quebram inteiros. Moradia, não: nela quebram os cômodos, um de cada vez.
  *  Construção cansa e quebra. De sucata, aguenta `dura`; as outras, `forte` vezes isso, e o conserto delas custa e demora o dobro. Quebrada, trabalha pela metade. */

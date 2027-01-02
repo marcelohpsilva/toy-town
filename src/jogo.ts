@@ -100,7 +100,7 @@ export class Jogo {
     this.partida.aoMudar = () => this.guarda.gravar(this.partida.salvo);
     this.partida.ouvir((a) => {
       if (a.que === 'recolheu') this.partida.marcar(a.veio.moeda === 'sucata' ? 'esvaziou' : 'recolheu'); else if (a.que === 'corda' || a.que === 'catou' || a.que === 'remendou') this.partida.marcar(a.que);
-      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length || a.passagem.cartas.length || a.passagem.resolvidas.length || a.passagem.missoes.length || a.passagem.chegaram.length || a.passagem.filhotes.length || a.passagem.grevistas.length || a.passagem.subiram.length) this.avisar();
+      if (a.que !== 'passou' || a.passagem.punhados || a.passagem.trouxeram || a.passagem.doCatador || a.passagem.enguicou || a.passagem.parou || a.passagem.quebraram.length || a.passagem.cartas.length || a.passagem.resolvidas.length || a.passagem.missoes.length || a.passagem.chegaram.length || a.passagem.filhotes.length || a.passagem.grevistas.length || a.passagem.subiram.length) this.avisar();
       if (a.que === 'passou') this.noticiar(a.passagem);
     });
     this.partida.ouvir((a) => this.naOficina(a));
@@ -335,7 +335,7 @@ export class Jogo {
   /** Terminar e pular dão no mesmo: ele não volta sozinho, e a cidade de verdade reaparece como estava. */
   fecharTutorial(): void { this.partida.marcar('tutorial'); this.fecharCortina(() => this.cidadeEmCena.mostrarFicha(null)); }
   /** Conta o que aconteceu enquanto o jogo estava fechado, se foi tempo que valha a pena contar. */
-  private contarAusencia(p: NonNullable<ReturnType<Partida['voltar']>>): void { if (p.tempo > 10 * MINUTO && (p.aluguel >= 1 || p.escavada >= 1 || p.punhados || p.enguicou || p.parou || p.quebraram.length || p.chegaram.length || p.filhotes.length || p.roubo || p.subiram.length)) this.abrirFicha({ tipo: 'volta', passagem: p }); }
+  private contarAusencia(p: NonNullable<ReturnType<Partida['voltar']>>): void { if (p.tempo > 10 * MINUTO && (p.aluguel >= 1 || p.escavada >= 1 || p.doCatador >= 1 || p.punhados || p.enguicou || p.parou || p.quebraram.length || p.chegaram.length || p.filhotes.length || p.roubo || p.subiram.length)) this.abrirFicha({ tipo: 'volta', passagem: p }); }
   private batida = 0; private segundos = 0;
   /** Quatro vezes por segundo a cidade anda. Uma vez por segundo a interface confere os relógios; a cada meio minuto, grava. */
   private bater(agora: number): void {

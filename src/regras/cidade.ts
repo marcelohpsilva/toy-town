@@ -107,7 +107,8 @@ export interface Servico { id: number; origem: 'monte' | 'morador' | 'maquina' |
 /** `corda` é o tempo de mola que falta; `rumo`, quanto do próximo punhado ele já juntou, de 0 a 1; `gasto`, a corda usada desde o último reparo. */
 export interface Maquina { quem: Boneco; pronta: boolean; corda: number; rumo: number; gasto: number }
 /** Sucata no chão do quintal, de um tipo só, que se vê antes do toque. Os ocultos só aparecem para quem tem torre. `lugar` é um ponto da planta. */
-export interface Montinho { id: number; lugar: number; vale: number; oculto: boolean; feito: Material }
+/** `area`: está num canto fixo daquela caixa. Sem ela, está na grama do pátio, como no começo. `avistado`: a torre achou coisa boa embaixo. */
+export interface Montinho { id: number; lugar: number; vale: number; oculto: boolean; feito: Material; area?: AreaId; avistado?: true }
 
 export interface Cidade {
   id: string; nome: string;
@@ -150,7 +151,8 @@ export interface Cidade {
   monte: { punhados: number; cavados: number; seco: number };
   maquina: Maquina | null;
   /** `peca` é o tempo até a próxima peça cair no quintal; `avista`, até a torre achar outro monte escondido. */
-  quintal: { montinhos: Montinho[]; peca: number; avista: number };
+  /** `cantos`: quanto falta para cair sucata nos cantos de cada caixa. `cata`: o pedaço de sucata que os catadores ainda estão juntando. */
+  quintal: { montinhos: Montinho[]; peca: number; avista: number; cantos: Partial<Record<AreaId, number>>; cata: number };
   /** Relógio dos soldados. Só anda com o jogo aberto. */
   ronda: number;
   /** Tempo que falta para outra construção poder quebrar. */

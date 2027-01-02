@@ -1,13 +1,13 @@
 // A Snow: quando vem, o que apronta de passagem, o que leva e quem reclama depois. Só ataca a caixa que está na tela.
 // Com escudo, os soldados atiram e ela foge sem nada. Sem ele, leva uma coisa por visita, em rodízio.
-import { HORA, SNOW } from './precos.ts';
+import { HORA, QUINTAL, SNOW } from './precos.ts';
 import type { ArmaId } from './conteudo/index.ts';
 import { casaDe, dado, moradias, moradorDe, nivelInteiro, rendaDoPredio, sucata, type Carta, type Cidade, type Endereco, type Erguido, type Montinho, type Morador, type Soldado } from './cidade.ts';
 import { reclamarDaSnow } from './correio.ts';
 import { adversarios, daCaixa, tem } from './humor.ts';
 import { avisaDaSnow } from './pets.ts';
 import { daGuarda, maisPerto, protegida } from './quartel.ts';
-import { novoMontinho } from './quintal.ts';
+import { cidadeGrande, novoCanto, novoMontinho } from './quintal.ts';
 import { fugiuNaFrente } from './relacoes.ts';
 
 export type QueRouba = 'sucata' | 'imposto' | 'morador';
@@ -89,7 +89,7 @@ export function roubarNaAusencia(c: Cidade): Roubo | null {
   return a && roubar(c, a);
 }
 /** O lixo revirado que ela deixa para catar. */
-export function revirar(c: Cidade): Montinho[] { return Array.from({ length: SNOW.lixo.montinhos }, () => novoMontinho(c, false, SNOW.lixo.vale)).filter((m): m is Montinho => !!m); }
+export function revirar(c: Cidade): Montinho[] { return Array.from({ length: SNOW.lixo.montinhos }, () => (cidadeGrande(c) ? novoCanto(c, c.aberta, SNOW.lixo.vale * QUINTAL.vezes) : novoMontinho(c, false, SNOW.lixo.vale))).filter((m): m is Montinho => !!m); }
 
 /** Ela foi embora. Marca a próxima visita e, às vezes, alguém escreve reclamando. Fugiu dos soldados, a caixa inteira assistiu junta. */
 export function irEmbora(c: Cidade, v: Pick<Visita, 'protegida'>, quem: number | null = null): Carta | null {

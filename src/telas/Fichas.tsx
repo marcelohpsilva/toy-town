@@ -7,7 +7,7 @@ import type { Ficha } from '../partida';
 import { moradias, type Cidade, type Servico } from '../regras/cidade';
 import { BRINQUEDOS, COMODOS, NOVIDADES, PREDIOS } from '../regras/conteudo';
 import type { Entrega } from '../regras/oficina';
-import { CORDA, DIA, HORA } from '../regras/precos';
+import { CATADOR, CORDA, DIA, HORA } from '../regras/precos';
 import type { Passagem } from '../regras/tempo';
 import { Motor } from '../som/motor';
 import { Mediacao } from './Briga';
@@ -48,6 +48,7 @@ function Volta({ jogo, p }: { jogo: Jogo; p: Passagem }) {
       <h2>Você sumiu por {duracao(p.tempo)}</h2>
       <ul className="fila">
         {p.escavada >= 1 && <Linha figura="sucata"><b>+{numero(p.escavada)} nas caçambas</b><small>As mineradoras cavam sozinhas, na metade do ritmo.</small></Linha>}
+        {p.doCatador >= 1 && <Linha figura="sucata"><b>+{numero(p.doCatador)} dos robozinhos catadores</b><small>Um por caixa. Param depois de {CATADOR.horas} horas sem ninguém olhando.</small></Linha>}
         {p.aluguel >= 1 && <Linha figura="gude"><b>+{numero(p.aluguel)} nas portas</b><small>O imposto chega igual com o jogo fechado, até encher a porta.</small></Linha>}
         {cartas > 0 && <Linha figura="envelope"><b>{cartas === 1 ? 'Chegou uma carta' : `Chegaram ${cartas} cartas`}</b><small>{cartas === 1 ? 'A culpa é do vizinho, diz ela.' : 'Todas dizem que a culpa é do vizinho.'}</small></Linha>}
         {greve.length > 0 && <Linha figura="greve"><b>{juntas(greve)} em greve</b><small>{greve.length > 1 ? 'Não pagam' : 'Não paga'} nada até você resolver a carta ou baixar o imposto.</small></Linha>}

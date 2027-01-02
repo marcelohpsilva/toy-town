@@ -57,6 +57,8 @@ export const VAGA = { x: 0.2, z: 4.9, giro: -1.35 }, LATA = { x: -0.24, z: 4.55,
 export const GRAMA: readonly Ponto[] = [...Array.from({ length: 7 }, (_, i) => ({ x: -2.16 + 0.72 * i, z: 5.72 + 0.05 * (i % 2) })), ...Array.from({ length: 7 }, (_, i) => ({ x: -1.84 + 0.64 * i, z: 6.24 - 0.05 * (i % 2) }))];
 /** Esconderijos que só a torre vê: nos cantos do pátio, atrás da oficina e do monte. */
 export const ESCONDERIJOS: readonly Ponto[] = [{ x: -2.4, z: 7.1 }, { x: 2.4, z: 7.1 }, { x: -0.8, z: 7.2 }, { x: 0.8, z: 7.2 }, { x: -2.4, z: 3.62 }, { x: 0.62, z: 3.6 }];
+/** Os dois cantos de cada caixa em que a sucata cai quando a cidade cresce: no começo da travessa do fundo, onde nenhuma casa tapa e nenhuma porta abre. */
+export const CANTOS: readonly Ponto[] = [{ x: -0.86, z: -1.36 }, { x: 0.86, z: -1.36 }];
 export const lugarDoMontinho = (m: { lugar: number; oculto: boolean }): Ponto & { y: number } => { const l = m.oculto ? ESCONDERIJOS : GRAMA, p = l[m.lugar % l.length]; return { ...p, y: chaoEm(p) }; };
 
 /** Onde cabe uma cena de rua: as travessas, os dois largos e a frente da caixa. */
