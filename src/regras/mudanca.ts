@@ -7,11 +7,13 @@ import { classeInicial } from './classes.ts';
 import { alvo } from './humor.ts';
 import { criarBoneco } from './oficina.ts';
 import { abrirDeGraca } from './prefeitura.ts';
-import { alistar, escudoInteiro, lugares } from './quartel.ts';
+import { alistar, escudoInteiro } from './quartel.ts';
 
 type Bruto = Record<string, unknown>;
 const ehObjeto = (x: unknown): x is Bruto => typeof x === 'object' && x !== null && !Array.isArray(x);
 const lista = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+/** Quantos soldados cabiam no quartel da versão 4. */
+const lugares = (nivel: number): number => (nivel ? nivel + 1 : 0);
 const ehSoldado = (x: unknown): boolean => ehObjeto(x) && x.tipo === 'soldado';
 
 /** Uma cidade da versão 3. A caixa vira a Encomenda, com cada um no mesmo lote; as abas viram Sapato e Cereal, na ordem; a varanda vira Pizza e Videogame. */

@@ -51,7 +51,8 @@ export interface Pet { tipo: PetId; nome: string; desde: number; aprontou: numbe
 /** `nobre`: o pai ou a mãe estava feliz quando ele cresceu. Null enquanto ainda apronta. */
 export interface Filhote { nome: string; nasceu: number; nobre: boolean | null }
 /** Mora no quartel. */
-export interface Soldado extends Boneco { arma: ArmaId; junta: number }
+/** `posto`: a caixa que ele guarda. Sem posto, fica no quartel. */
+export interface Soldado extends Boneco { arma: ArmaId; junta: number; posto?: AreaId }
 /** Uma dupla: de -100 a 100. As horas dizem quando foi o último presente, a última briga e a última fuga da Snow vista a dois. */
 export interface Relacao { valor: number; juntos: number; presente?: number; briga?: number; snow?: number; pirraca?: number; tarefa?: number;
   /** Os dois têm o aparelho da dupla: nada de pirraça entre eles. `agrado` é a última vez em que ele aproximou os dois. */
@@ -131,6 +132,8 @@ export interface Cidade {
   esperando: Morador[];
   /** Os soldados do quartel, e a hora, na idade da cidade, em que o escudo acaba. */
   tropa: Soldado[]; escudo: number;
+  /** Em que caixas há posto de guarda. */
+  postos: AreaId[];
   /** Utensílios que sobraram de casas vendidas. */
   estoque: Partial<Record<UtensilioId, number>>;
   /** As duplas que já se conhecem, pelos números dos dois, e as cenas que cada dupla de tipos já fez. */

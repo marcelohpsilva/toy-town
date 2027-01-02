@@ -17,23 +17,23 @@ import { ARREMESSO, DEFESA, defende, naBoca, type Defesa } from '../teatro/rua';
 import { formaDe } from '../teatro/coisas';
 import type { Ator, Elenco } from './moradores';
 import { CORES_DE_SUCATA, ENTULHO, pecinha } from './pecinhas';
-import { LOTES, MONTE_EM, chaoEm, indice, noLote, type Ponto } from './planta';
+import { LOTES, MONTE_EM, SENTINELAS, chaoEm, frente, indice, noLote, type Ponto } from './planta';
 
 const ESCALA = 0.72, VELOCIDADE = 2.3, LONGE = 4.1, Z = 2.9, PALMO = 0.375, FRENTE = -Math.PI / 2, ALTO = 0.5 * ESCALA;
-/** Onde os soldados fazem fila para atirar: na entrada da caixa, de frente para a calçada. */
-const FILEIRA: readonly Ponto[] = [{ x: -0.3, z: 2.3 }, { x: 0.12, z: 2.36 }, { x: 0.42, z: 2.22 }, { x: -0.1, z: 2.02 }, { x: 0.28, z: 2.0 }];
-/** Quantos tiros aparecem um a um. Com o quartel no máximo, saem todos juntos. */
-const TIROS = 3;
-interface Quadro { anim: 'correr' | 'latir' | 'roubo' | 'resgate' | null; tempo: number; rola: number; salta: number; treme?: number; olha?: number }
-const malhaDe = (n: 'missil' | 'bolaDeTenis'): THREE.BufferGeometry => formaDe(n).clone();
+/** Meio segundo para mirar, e o voo. Depois: quando ela vai buscar, quando os dois atiram juntos e quando acaba. Com a chegada e a saída, dá uns 7 segundos. */
+const SAI = 0.45, VOA = 0.4, BATE = SAI + VOA, BRINCA = { joga: 1.55, pega: 2.55, larga: 3.25, longe: 3.6, juntos: 4.0, fim: 5.25 };
+/** De onde cada um atira, medido para o lado de onde ela veio: ficam na faixa, de frente para ela, e a cena se vê de perfil. */
+const TRINCHEIRA = [{ x: 0.02, z: 2.72 }, { x: -0.72, z: 3.0 }] as const, ELA = 1.08;
+interface Quadro { anim: 'correr' | 'latir' | 'roubo' | 'resgate' | null; tempo: number; rola: number; salta: number; treme?: number; olha?: number; /** Peito no chão e rabo no ar: o convite dela para brincar. */ curva?: number }
+const malhaDe = (n: 'missil' | 'bolaDeTenis' | 'bexiga'): THREE.BufferGeometry => formaDe(n).clone();
 const P = new THREE.Vector3(), D = new THREE.Vector3(), sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
-type Passo = { que: 'corre'; por: Ponto[]; pressa: number } | { que: 'age'; arte: Arte; onde: Ponto; olha: number } | { que: 'rouba'; alvo: NonNullable<Visita['alvo']>; olha: number } | { que: 'tiro'; tiros: Tiro[]; ultimo: boolean } | { que: 'sai'; como: 'corre' | 're' | 'boia' };
+type Passo = { que: 'corre'; por: Ponto[]; pressa: number } | { que: 'age'; arte: Arte; onde: Ponto; olha: number } | { que: 'rouba'; alvo: NonNullable<Visita['alvo']>; olha: number } | { que: 'brinca'; tiros: Tiro[] } | { que: 'chama'; tiros: Tiro[] } | { que: 'sai'; como: 'corre' | 're' | 'boia' };
 export interface AoVivo {
   rouba: (a: NonNullable<Visita['alvo']>) => Roubo | null; vai: () => void; soldado: (id: number) => Soldado | undefined;
   /** A casa balança, a cerca deita e a sujeira voa. */
   sacode: (lote: number) => void; derruba: (lote: number) => void; lixo: (de: THREE.Vector3) => void; recado: (texto: string) => void;
 }
-interface Praca { b: Corpo; roupa: Roupa; em: Ponto; quem: number; t: number; arma: ArmaId; atira: number; sorte: 'normal' | 'boia' | 'molhou' | 'medalha'; mostra: boolean }
+interface Praca { b: Corpo; roupa: Roupa; em: Ponto; quem: number; t: number; arma: ArmaId; atira: number; sorte: 'normal' | 'boia' | 'molhou' | 'medalha' | 'vazio'; mostra: boolean; /** De onde veio, e em quanto tempo. */ de: Ponto; chega: number; /** Depois da brincadeira: um acena, o outro percebe que a bolinha era dele. */ fim: 'acena' | 'percebe' | null; u: number }
 
 export class VisitaDaSnow {
   passando = false;
@@ -43,12 +43,16 @@ export class VisitaDaSnow {
   private refem: Ator | null = null; private boca = new THREE.Vector3(); private medo: { a: Ator; como: Defesa; t: number }[] = [];
   /** O que ela tem na boca, e o que os tiros deixaram nela. */
   private carga: THREE.Mesh | null = null; private molhada = 0; private boia = 0; private zonza = 0; private latiu = 9;
-  private pracas: Praca[] = []; private mostrados: string[] = [];
+  private curva = 0; private pracas: Praca[] = [];
   private e: Ensaio; private voam: { que: 'bolaDePapel' | 'bolinha' | 'bolaDeTenis' | 'bolhaDeSabao' | 'bexiga' | 'missil'; de: THREE.Vector3; para: THREE.Vector3 | null; t: number; dura: number; casa?: number; em?: Ator }[] = [];
   constructor(private readonly m: Mundo, private readonly elenco: Elenco, private readonly vivo: AoVivo) {
     this.e = new Ensaio(m.reflexo, { som: (n, vol, tom) => { m.dizer(n, { vol: vol * 0.5, tom }); }, voz: (t, tom, vol) => { m.dizer(sorte(VOZES[t][tom]), { vol: vol * 0.5 }); }, sopro: (t, em, para, f, cor) => m.sopros.soltar(t, em, para, f, cor), tremer: () => {}, luz: () => {} }, PALMO);
     this.e.letreiro = 1.4; this.grupo.add(this.e.grupo);
   }
+  /** Os soldados da caixa estão na cena: o posto fica vazio enquanto isso. */
+  /** A brincadeira cabe numa vista mais de perto, na frente do portão. */
+  get dePerto(): boolean { const p = this.passos[0]?.que; return this.passando && this.pracas.some((q) => q.mostra && q.sorte !== 'vazio') && (p === 'brinca' || p === 'chama' || p === 'corre' || p === 'sai'); }
+  get comTropa(): boolean { return this.passando && this.pracas.some((p) => p.mostra); }
   get comRefem(): boolean { return !!this.refem; }
   /** O que ela vai fazer agora e depois, para os testes. */
   get roteiro(): string[] { return this.passos.map((p) => (p.que === 'age' ? p.arte.que : p.que)); }
@@ -57,33 +61,37 @@ export class VisitaDaSnow {
   comecar(v: Visita): boolean {
     const b = this.m.snow;
     if (this.passando || !b.pronta) return false;
-    this.passando = true; this.t = this.u = this.galopou = this.molhada = this.boia = this.zonza = 0; this.latiu = 9; this.lado = this.lado > 0 ? -1 : 1; this.x = -LONGE * this.lado; this.z = Z; this.y = 0; this.giro = this.lado > 0 ? 0 : Math.PI; this.fez = false; this.roteiro_ = v; this.voam = []; this.mostrados = [];
+    this.passando = true; this.t = this.u = this.galopou = this.molhada = this.boia = this.zonza = 0; this.latiu = 9; this.lado = this.lado > 0 ? -1 : 1; this.x = -LONGE * this.lado; this.z = Z; this.y = 0; this.giro = this.lado > 0 ? 0 : Math.PI; this.fez = false; this.roteiro_ = v; this.voam = [];
     b.raiz.rotation.order = 'YXZ'; b.raiz.scale.setScalar(ESCALA); b.raiz.visible = true;
     this.passos = []; let de: Ponto = { x: this.x, z: Z };
     const ate = (o: Ponto) => { this.passos.push({ que: 'corre', por: this.rota(de, o), pressa: 1 }); de = o; };
     for (const a of v.artes) { const o = this.lugar(a); ate(o); this.passos.push({ que: 'age', arte: a, onde: o, olha: o.olha }); }
     if (v.tiros.length) {
-      ate({ x: -0.5 * this.lado, z: Z }); const juntos = v.tiros.length > 6, l = juntos ? v.tiros.slice(0, FILEIRA.length) : v.tiros.slice(0, TIROS), certo = l.findIndex((t) => !t.errado);
-      // o último tiro da cena é sempre um que funciona: é ele que a põe para correr
-      if (certo >= 0) l.push(...l.splice(certo, 1));
-      this.convocar(l); if (juntos) this.passos.push({ que: 'tiro', tiros: l, ultimo: true }); else l.forEach((t, i) => this.passos.push({ que: 'tiro', tiros: [t], ultimo: i === l.length - 1 }));
+      const l = v.tiros.slice(0, 2);
+      if (!v.correndo) this.convocar(l, false);
+      ate({ x: -ELA * this.lado, z: Z }); if (v.correndo) this.passos.push({ que: 'chama', tiros: l }); this.passos.push({ que: 'brinca', tiros: l });
     } else if (v.alvo) { const o = v.alvo.que === 'sucata' ? this.lugar({ que: 'lixo' }) : this.lugar({ que: 'late', onde: v.alvo.onde! }); ate(o); this.passos.push({ que: 'rouba', alvo: v.alvo, olha: o.olha }); }
     this.passos.push({ que: 'sai', como: 'corre' });
+    // há guarda, mas acabou a munição: os dois mostram as mãos
+    if (v.maosVazias.length && !v.tiros.length) { this.convocar(v.maosVazias.slice(0, 2).map((soldado) => ({ soldado, arma: 'tenis', errado: false })), false); for (const q of this.pracas) if (q.mostra) q.sorte = 'vazio'; this.vivo.recado('Sem munição: recarregue o escudo no quartel.'); }
     this.e.comecar([{ tipo: 'robo', escala: NA_CIDADE.robo }]); this.elenco.recolherse(); if (!v.tiros.length) this.assustar();
     return true;
   }
-  /** Os soldados descem para a entrada, já em posição. */
-  private convocar(l: Tiro[]): void {
+  /** Apito, e os dois correm em direções opostas até a entrada. `deLonge`: vêm pela rua, de outra caixa. */
+  private convocar(l: readonly Tiro[], deLonge: boolean): void {
+    for (const p of this.pracas) { p.mostra = false; p.b.raiz.visible = false; }
     l.forEach((t, i) => {
-      const q = this.vivo.soldado(t.soldado); let p = this.pracas[i];
-      if (!p) { const b = fazerCorpo('soldado', this.m.reflexo, true); b.escala = NA_CIDADE.soldado * 0.86; this.grupo.add(b.raiz); p = { b, roupa: new Roupa(b, 'soldado'), em: FILEIRA[i], quem: 0, t: 0, arma: 'tenis', atira: -1, sorte: 'normal', mostra: false }; this.pracas.push(p); }
-      if (q) p.roupa.vestir(q); Object.assign(p, { quem: t.soldado, t: -0.4 - 0.18 * i, arma: t.arma, atira: -1, sorte: 'normal', mostra: true }); p.b.reiniciar(); p.b.raiz.visible = true;
+      const q = this.vivo.soldado(t.soldado); let p = this.pracas[i]; const s = (i ? 1 : -1) * this.lado, em = { x: -this.lado * TRINCHEIRA[i].x, z: TRINCHEIRA[i].z };
+      if (!p) { const b = fazerCorpo('soldado', this.m.reflexo, true); b.escala = NA_CIDADE.soldado * 0.86; this.grupo.add(b.raiz); p = { b, roupa: new Roupa(b, 'soldado'), em, quem: 0, t: 0, arma: 'tenis', atira: -1, sorte: 'normal', mostra: false, de: em, chega: 1, fim: null, u: 0 }; this.pracas.push(p); }
+      if (q) p.roupa.vestir(q);
+      Object.assign(p, { quem: t.soldado, t: -0.12 * i, arma: t.arma, atira: -1, sorte: 'normal', mostra: true, fim: null, u: 0, em, de: deLonge ? { x: (LONGE + 0.3) * this.lado, z: Z + (i ? 0.16 : -0.2) } : SENTINELAS[s > 0 ? 0 : 1], chega: deLonge ? 1.35 : 1.15 }); p.b.reiniciar(); p.b.raiz.visible = true;
     });
-    this.m.dizer('corneta', { vol: 0.7 }, 0.3);
+    this.m.dizer('apito', { vol: 0.7 }); this.m.dizer('apito', { vol: 0.5, tom: -3 }, 0.22);
   }
   /** De onde ela faz a arte: ao pé do monte, no meio da rua ou por fora da faixa. */
   private lugar(a: Arte): Ponto & { olha: number } {
-    if (a.que === 'lixo') return { x: MONTE_EM.x + 0.95, z: Z - 0.1, olha: Math.PI * 0.8 };
+    // longe do centro não há monte grande: ela cava a entrada da caixa
+    if (a.que === 'lixo') return frente.patio ? { x: MONTE_EM.x + 0.95, z: Z - 0.1, olha: Math.PI * 0.8 } : { x: 0.1, z: Z - 0.15, olha: Math.PI * 0.6 };
     // as casas da frente ela alcança da rua; as de trás, por cima do muro
     const l = LOTES[indice(a.onde)]; return l.z > 1 ? { x: l.x > 0 ? -0.12 : 0.12, z: l.z + 0.3, olha: l.x > 0 ? 0.25 : Math.PI - 0.25 } : { x: 3.2 * l.lado, z: l.z + 0.15, olha: l.lado > 0 ? Math.PI : 0 };
   }
@@ -121,22 +129,22 @@ export class VisitaDaSnow {
   avancar(dt: number): void {
     if (!this.passando) return;
     const { snow: b, palco } = this.m, passo = this.passos[0]; this.t += dt; this.e.abrirQuadro(dt);
-    let anim: 'correr' | 'resgate' | 'latir' | 'roubo' = 'correr', tempo = this.t, rola = 0, salta = 0, treme = 0;
+    let anim: 'correr' | 'resgate' | 'latir' | 'roubo' = 'correr', tempo = this.t, rola = 0, salta = 0, treme = 0, curva = 0;
     this.latiu += dt; const late = this.latiu < 0.7;
     if (passo && !late) {
       this.u += dt;
       if (passo.que === 'corre') { if (this.correr(dt, passo.por, passo.pressa)) this.proximo(); }
-      else if (passo.que === 'sai') { if (this.fora || this.boia > 3.4) { this.vivo.vai(); this.parar(); return; } if (passo.como === 'boia') { this.boia += dt * (0.5 + 0.5 * this.boia); this.x += this.lado * dt * 0.9; anim = 'resgate'; tempo = 1 + (this.u % 1.2); } else { this.correr(dt, this.saida, passo.como === 're' ? 0.9 : 1.35, passo.como === 're'); } }
+      else if (passo.que === 'sai') { if ((this.fora || this.boia > 3.4) && !this.pracas.some((q) => q.mostra && q.fim && q.u < 1.9)) { this.vivo.vai(); this.parar(); return; } if (passo.como === 'boia') { this.boia += dt * (0.5 + 0.5 * this.boia); this.x += this.lado * dt * 0.9; anim = 'resgate'; tempo = 1 + (this.u % 1.2); } else { this.correr(dt, this.saida, passo.como === 're' ? 0.9 : 1.35, passo.como === 're'); } }
       else {
-        const r = passo.que === 'age' ? this.agir(passo) : passo.que === 'rouba' ? this.levar(passo) : this.levarTiro(passo, dt); if (r.anim) { anim = r.anim; tempo = r.tempo; } rola = r.rola; salta = r.salta; treme = r.treme ?? 0;
-        const olha = passo.que === 'tiro' ? r.olha ?? Math.PI / 2 : passo.olha; this.giro += Math.atan2(Math.sin(olha - this.giro), Math.cos(olha - this.giro)) * (1 - Math.exp(-dt * 9));
+        const r = passo.que === 'age' ? this.agir(passo) : passo.que === 'rouba' ? this.levar(passo) : passo.que === 'chama' ? this.chamar(passo) : this.brincar(passo, dt); if (r.anim) { anim = r.anim; tempo = r.tempo; } rola = r.rola; salta = r.salta; treme = r.treme ?? 0; curva = r.curva ?? 0;
+        const olha = passo.que === 'brinca' || passo.que === 'chama' ? r.olha ?? Math.PI / 2 : passo.olha; this.giro += Math.atan2(Math.sin(olha - this.giro), Math.cos(olha - this.giro)) * (1 - Math.exp(-dt * 9));
       }
     } else if (late) { anim = 'latir'; tempo = this.latiu; }
     // o chão muda de altura, e o monte ela pula
-    const chao = chaoEm({ x: this.x, z: this.z }), monte = limitar(1 - Math.hypot(this.x - MONTE_EM.x, (this.z - MONTE_EM.z) * 1.35) / 1.15, 0, 1);
+    const chao = chaoEm({ x: this.x, z: this.z }), monte = !frente.patio ? 0 : limitar(1 - Math.hypot(this.x - MONTE_EM.x, (this.z - MONTE_EM.z) * 1.35) / 1.15, 0, 1);
     this.y += (chao - this.y) * (1 - Math.exp(-dt * 10));
     const pula = (passo?.que === 'age' ? 0.3 : 0.85) * suave(monte * 1.25) + salta + (this.boia ? 0.25 * this.boia + 0.22 * this.boia ** 2 : 0);
-    b.raiz.userData.giro = this.giro; b.raiz.position.set(this.x, this.y + pula, this.z); b.raiz.rotation.x = 0;
+    b.raiz.userData.giro = this.giro; b.raiz.position.set(this.x, this.y + pula, this.z); b.raiz.rotation.x = 0; this.curva += (curva - this.curva) * (1 - Math.exp(-dt * 12)); b.raiz.rotation.z = -0.3 * this.curva;
     b.atualizar(dt, { anim, t: tempo, camera: palco.camera.position });
     if (rola) { const c = Math.cos(rola), s = Math.sin(rola), h = misturar(ALTO, 0.24, 0.5 - 0.5 * c); b.raiz.rotation.x = rola; b.raiz.position.set(this.x - Math.sin(this.giro) * ALTO * s, this.y + h - ALTO * c, this.z - Math.cos(this.giro) * ALTO * s); }
     if (treme) b.raiz.rotation.x = 0.3 * treme * Math.sin(this.t * 46);
@@ -175,7 +183,7 @@ export class VisitaDaSnow {
     return r;
   }
   /** Cava com vontade: sai sucata para todo lado. */
-  private cavar(u: number, r: Quadro, faz: () => void): void { r.anim = 'latir'; r.tempo = 0.1 + (u % 0.3) * 0.2; r.salta = 0.06 * Math.abs(Math.sin(u * 15)); if (Math.floor(u / 0.16) !== Math.floor((u - 0.017) / 0.16) && u < 2.3) { this.vivo.lixo(P.set(MONTE_EM.x + 0.3, 0.45, MONTE_EM.z + 0.1)); if (Math.random() < 0.5) this.m.dizer('cavar', { vol: 0.5, tom: Math.round(4 * Math.random()) }); } faz(); }
+  private cavar(u: number, r: Quadro, faz: () => void): void { r.anim = 'latir'; r.tempo = 0.1 + (u % 0.3) * 0.2; r.salta = 0.06 * Math.abs(Math.sin(u * 15)); if (Math.floor(u / 0.16) !== Math.floor((u - 0.017) / 0.16) && u < 2.3) { this.vivo.lixo(frente.patio ? P.set(MONTE_EM.x + 0.3, 0.45, MONTE_EM.z + 0.1) : P.set(this.x, 0.2, this.z - 0.3)); if (Math.random() < 0.5) this.m.dizer('cavar', { vol: 0.5, tom: Math.round(4 * Math.random()) }); } faz(); }
   /** O roubo: sucata do monte, o imposto da porta ou alguém pela roupa. Vale quando a boca fecha. */
   private levar(p: Extract<Passo, { que: 'rouba' }>): Quadro {
     const { u, m } = this, { alvo } = p, r: Quadro = { anim: null, tempo: 0, rola: 0, salta: 0 };
@@ -192,29 +200,68 @@ export class VisitaDaSnow {
   private morder(g: THREE.BufferGeometry, tam: number): void { this.largarCarga(); this.carga = malha(g, verniz(this.m.reflexo)); this.carga.position.set(0.06, -0.04, 0); this.carga.rotation.set(0.3, Math.PI / 2, 0); this.carga.scale.setScalar(tam); this.m.snow.mordida.add(this.carga); }
   private largarCarga(): void { if (this.carga) { this.m.snow.mordida.remove(this.carga); this.carga = null; } }
 
-  // ---------- os quatro tiros ----------
-  /** Prepara, atira, acerta ou erra. Com `ultimo`, o que acertou decide como ela vai embora. */
-  private levarTiro(p: Extract<Passo, { que: 'tiro' }>, dt: number): Quadro {
-    const { u, m } = this, r: Quadro = { anim: null, tempo: 0, rola: 0, salta: 0, treme: 0 }, SAI = 0.85, VOA = 0.5, BATE = SAI + VOA, passou = (q: number) => u >= q && u - dt < q, focinho = () => new THREE.Vector3(this.x, this.y + 0.62, this.z - 0.35);
-    r.anim = 'latir'; r.tempo = 0.1 + 0.05 * Math.sin(u * 5);
-    if (!this.fez) { this.fez = true; for (const t of p.tiros) { const q = this.pracas.find((k) => k.quem === t.soldado && k.mostra); if (q) q.atira = 0; } const t = p.tiros[p.tiros.length - 1]; if (!this.mostrados.includes(t.arma + t.errado)) { this.mostrados.push(t.arma + t.errado); this.vivo.recado(t.errado ? ARMAS[t.arma].errado : ARMAS[t.arma].faz); } }
-    for (const t of p.tiros) {
-      const q = this.pracas.find((k) => k.quem === t.soldado && k.mostra), de = new THREE.Vector3(q?.em.x ?? 0, 0.75, (q?.em.z ?? 3) + 0.2); if (!q) continue;
-      if (passou(SAI)) {
-        if (t.arma === 'bexiga' && t.errado) { m.dizer('bexigada', { vol: 0.8 }); q.sorte = 'molhou'; for (let i = 0; i < 9; i++) m.sopros.soltar('gota', de, D.set(Math.cos(i * 0.7), 1, Math.sin(i * 0.7)), 1.3); }
-        else if (t.arma === 'bolha') { m.dizer('plop', { vol: 0.6 }); if (t.errado) q.sorte = 'boia'; else this.voam.push({ que: 'bolhaDeSabao', de, para: focinho(), t: 0, dura: VOA + 0.3 }); }
-        else if (t.arma === 'missil') { m.dizer('foguete', { vol: 0.8 }); if (t.errado) { const o = this.pracas.find((k) => k !== q && k.mostra) ?? q; this.voam.push({ que: 'missil', de, para: new THREE.Vector3(o.em.x, 0.8, o.em.z + 0.2), t: 0, dura: VOA }); o.sorte = 'medalha'; } else this.voam.push({ que: 'missil', de, para: focinho(), t: 0, dura: VOA }); }
-        else if (t.arma === 'bexiga') { m.dizer('fup', { vol: 0.6 }); this.voam.push({ que: 'bexiga', de, para: focinho(), t: 0, dura: VOA }); }
-        else { m.dizer('fup', { vol: 0.6, tom: 4 }); if (t.errado) this.quicar(de); else this.voam.push({ que: 'bolaDeTenis', de, para: new THREE.Vector3(this.x + this.lado * 1.7, 0.1, Z + 0.1), t: 0, dura: VOA + 0.2 }); }
-      }
-      if (t.errado || u < BATE) continue; const v = u - BATE;
-      if (t.arma === 'bexiga') { if (passou(BATE)) { this.molhada = 1; m.dizer('bexigada', { vol: 0.9 }); m.palco.tremer(0.4); for (let i = 0; i < 12; i++) m.sopros.soltar('gota', focinho(), D.set(Math.cos(i * 0.53), 0.9, Math.sin(i * 0.53)), 1.5); } r.anim = v < 0.8 ? 'resgate' : 'latir'; r.tempo = v; if (v > 0.9 && v < 2) { r.treme = 1; if (Math.random() < dt * 60) m.sopros.soltar('gota', P.set(this.x, this.y + 0.6, this.z), D.set(Math.random() - 0.5, 0.8, Math.random() - 0.5), 1.8); if (passou(BATE + 0.92)) { m.dizer('chocalho', { vol: 0.6 }); for (const a of this.elenco.gente) if (Math.hypot(a.x - this.x, a.z - this.z) < 3) this.elenco.assustar(a, 0.3 * Math.random()); } } if (v > 2) this.molhada = Math.max(0.55, this.molhada - dt); }
-      else if (t.arma === 'missil') { if (passou(BATE)) { this.morder(malhaDe('missil'), 0.75); this.carga!.position.set(0.24, 0.05, 0); this.carga!.rotation.set(0, 0, Math.PI); this.zonza = 3.4; m.dizer('tapinha', { vol: 0.9 }); m.dizer('ganido', { vol: 0.7 }, 0.3); } r.anim = 'resgate'; r.tempo = v; }
-      else if (t.arma === 'bolha') { r.anim = 'latir'; r.tempo = 0.1; r.olha = Math.PI / 2 + 0.5 * Math.sin(v * 3); r.salta = 0.18 * Math.abs(Math.sin(v * 5)); if (passou(BATE + 1.1)) m.dizer('nhac', { vol: 0.6 }); if (!p.ultimo && passou(BATE + 1.3)) m.dizer('bolhaEstoura', { vol: 0.7 }); }
-      else { if (passou(BATE + 0.1)) m.dizer('latido', { vol: 0.8, tom: 4 }); r.anim = 'correr'; r.tempo = this.t; r.olha = this.lado > 0 === v < 0.9 ? 0 : Math.PI; const x0 = -0.5 * this.lado, k = v < 0.9 ? suave(v / 0.9) : 1 - suave((v - 1.1) / 0.8); if (!p.ultimo) this.x = misturar(x0, x0 + 1.9 * this.lado, k); else { this.x = misturar(x0, x0 + 1.9 * this.lado, suave(v / 0.9)); } if (passou(BATE + 0.9)) { this.morder(malhaDe('bolaDeTenis'), 0.7); m.dizer('nhac', { vol: 0.5 }); } }
+  // ---------- sete segundos com a Snow ----------
+  /** Vieram de longe: ela escuta o apito, para tudo e espera abanando o rabo. */
+  private chamar(p: Extract<Passo, { que: 'chama' }>): Quadro {
+    if (!this.fez) { this.fez = true; this.convocar(p.tiros, true); this.m.dizer('latido', { vol: 0.7, tom: 3 }, 0.5); }
+    if (this.u > 1.25) this.proximo(); return { olha: this.lado > 0 ? 0 : Math.PI, anim: 'latir', tempo: 0.1 + 0.05 * Math.sin(this.u * 9), rola: 0, salta: 0, curva: 0.6 };
+  }
+  /** O focinho, quando ela está de perfil, virada para os soldados. */
+  private focinho(): THREE.Vector3 { return new THREE.Vector3(this.x + 0.42 * this.lado, this.y + 0.62, this.z); }
+  private gotas(de: THREE.Vector3, n: number, f: number): void { for (let i = 0; i < n; i++) this.m.sopros.soltar('gota', de, D.set(Math.cos((i * TAU) / n), 0.95, Math.sin((i * TAU) / n)), f); }
+  /** Um tiro sai. O que dá errado dá errado para quem atirou. */
+  private disparar(q: Praca, t: Tiro, para: THREE.Vector3): void {
+    const { m } = this, de = new THREE.Vector3(q.em.x - 0.2 * this.lado, 0.62, q.em.z), voa = (que: 'bolaDeTenis' | 'bolhaDeSabao' | 'bexiga' | 'missil', ate = para, dura = VOA) => this.voam.push({ que, de, para: ate, t: 0, dura });
+    if (t.errado) this.vivo.recado(ARMAS[t.arma].errado);
+    if (t.arma === 'bexiga') { if (t.errado) { m.dizer('bexigada', { vol: 0.8 }); q.sorte = 'molhou'; this.gotas(de, 9, 1.3); } else { m.dizer('fup', { vol: 0.6 }); voa('bexiga'); } }
+    else if (t.arma === 'bolha') { m.dizer('plop', { vol: 0.6 }); if (t.errado) q.sorte = 'boia'; else voa('bolhaDeSabao', para, VOA + 0.15); }
+    else if (t.arma === 'missil') { m.dizer('foguete', { vol: 0.8 }); if (t.errado) { const o = this.pracas.find((k) => k !== q && k.mostra) ?? q; voa('missil', new THREE.Vector3(o.em.x, 0.8, o.em.z + 0.2)); o.sorte = 'medalha'; } else voa('missil'); }
+    else { m.dizer('fup', { vol: 0.6, tom: 4 }); if (t.errado) this.quicar(de); else voa('bolaDeTenis'); }
+  }
+  /** O que acontece com ela quando o tiro chega. Nada dói: ela acha que ganhou um presente. */
+  private acertar(a: ArmaId): void {
+    const { m } = this;
+    if (a === 'bexiga') { this.molhada = 1; m.dizer('bexigada', { vol: 0.9 }); m.palco.tremer(0.35); this.gotas(this.focinho(), 12, 1.5); }
+    else if (a === 'missil') { this.morder(malhaDe('missil'), 0.75); this.carga!.position.set(0.24, 0.05, 0); this.carga!.rotation.set(0, 0, Math.PI); this.zonza = 1.6; m.dizer('tapinha', { vol: 0.9 }); }
+    else if (a === 'bolha') m.dizer('bolhaEstoura', { vol: 0.6 }); else m.dizer('latido', { vol: 0.8, tom: 4 });
+  }
+  /** Primeiro tiro; ela pede mais, busca, devolve no pé do soldado e recua; os dois atiram juntos; ela perde tudo e sai feliz. */
+  private brincar(p: Extract<Passo, { que: 'brinca' }>, dt: number): Quadro {
+    const { u, m, lado } = this, r: Quadro = { anim: 'latir', tempo: 0.1 + 0.05 * Math.sin(u * 9), rola: 0, salta: 0, treme: 0 }, B = BRINCA, passou = (q: number) => u >= q && u - dt < q, na = (x: number) => x * -lado, q = (t: Tiro | undefined) => this.pracas.find((k) => k.quem === t?.soldado && k.mostra), [ta, tb] = p.tiros, a = q(ta), b = q(tb), arma = ta.arma;
+    const frente = lado > 0 ? 0 : Math.PI, costas = Math.PI - frente; r.olha = frente;
+    if (!this.fez) { this.fez = true; if (a) a.atira = 0; }
+    const vai = (de: number, ate: number, x0: number, x1: number) => misturar(na(x0), na(x1), suave(limitar((u - de) / (ate - de), 0, 1)));
+    // 1: o primeiro tiro. Ela para, abana o rabo e se abaixa, pedindo mais
+    if (passou(SAI) && a) this.disparar(a, ta, arma === 'tenis' ? new THREE.Vector3(na(0.5), 0.09, Z + 0.1) : this.focinho());
+    if (passou(BATE)) this.acertar(arma);
+    if (u < B.joga) {
+      if (u > BATE && arma === 'bexiga') { if (u < BATE + 0.3) { r.anim = 'resgate'; r.tempo = u - BATE; } else { r.treme = 0.8; if (Math.random() < dt * 60) m.sopros.soltar('gota', P.set(this.x, this.y + 0.6, this.z), D.set(Math.random() - 0.5, 0.8, Math.random() - 0.5), 1.8); } }
+      else if (u > BATE && arma === 'missil' && u < BATE + 0.4) { r.anim = 'resgate'; r.tempo = u - BATE; } else { r.curva = 1; r.olha = frente + (arma === 'bolha' ? 0.4 * Math.sin(u * 4) : 0); }
+      if (passou(B.joga - 0.3)) m.dizer('latido', { vol: 0.7, tom: 3 });
+      return r;
     }
-    const certo = p.tiros.filter((t) => !t.errado).pop(), dura = certo ? BATE + { tenis: p.ultimo ? 1 : 2, bolha: 1.5, bexiga: 2.3, missil: 1.3 }[certo.arma] : 2.6;
-    if (u > dura) { if (p.ultimo) { if (certo?.arma === 'bolha') { m.dizer('plop', { vol: 0.8 }); this.boia = 0.01; } for (const q of this.pracas) if (q.mostra && q.sorte === 'normal') { q.atira = 99; } m.dizer('soFeliz', { vol: 0.6 }); this.comemorar(); this.proximo(certo?.arma === 'bolha' ? 'boia' : certo?.arma === 'missil' ? 're' : 'corre'); } else { if (this.carga && certo?.arma !== 'missil') this.largarCarga(); this.proximo(); } }
+    // 2: alguém joga, ela busca, traz de volta e larga no pé do soldado
+    const bola = arma === 'bexiga' ? 'bexiga' : arma === 'missil' ? 'missil' : 'bolaDeTenis', c = b ?? a;
+    if (passou(B.joga) && c) { if (this.carga) this.largarCarga(); this.voam.push({ que: arma === 'bolha' ? 'bolhaDeSabao' : bola, de: new THREE.Vector3(c.em.x, 0.7, c.em.z), para: new THREE.Vector3(na(2.75), arma === 'bolha' ? 0.8 : 0.1, Z - 0.05), t: 0, dura: 0.5 }); m.dizer('fup', { vol: 0.5, tom: 3 }); }
+    if (u < B.pega) { this.x = vai(B.joga + 0.1, B.pega, ELA, 2.35); r.anim = 'correr'; r.tempo = this.t; r.olha = costas; if (arma === 'bolha') r.salta = 0.25 * pulso(u, B.pega - 0.2, 0.2); return r; }
+    if (passou(B.pega)) { m.dizer('nhac', { vol: 0.7 }); if (arma === 'bolha') { this.gotas(this.focinho(), 5, 0.8); m.dizer('bolhaEstoura', { vol: 0.6 }); } else this.morder(malhaDe(bola), 0.7); }
+    if (u < B.larga) { this.x = vai(B.pega + 0.05, B.larga, 2.35, 0.82); r.anim = 'correr'; r.tempo = this.t; return r; }
+    if (passou(B.larga)) { this.largarCarga(); m.dizer(arma === 'bexiga' ? 'bexigada' : 'toco', { vol: 0.5 }); if (arma === 'bexiga' && a) { this.gotas(new THREE.Vector3(a.em.x - 0.3 * lado, 0.2, a.em.z + 0.1), 8, 1); } else m.dizer('soFeliz', { vol: 0.4 }); }
+    // 3: ele joga mais longe, e ela recua
+    if (a && u < B.longe && (arma === 'tenis' || arma === 'missil')) this.e.poe(bola, (a.em.x - 0.26 * lado) / PALMO, 0.06 / PALMO, (a.em.z + 0.14) / PALMO, { tam: 0.95 });
+    if (passou(B.longe) && a) { this.voam.push({ que: arma === 'bolha' ? 'bolhaDeSabao' : bola, de: new THREE.Vector3(a.em.x, 0.7, a.em.z), para: new THREE.Vector3(na(3.5), 0.1, Z), t: 0, dura: 0.6 }); m.dizer('fup', { vol: 0.5, tom: 5 }); }
+    if (u < B.juntos) { this.x = vai(B.longe - 0.1, B.juntos, 0.82, 1.5); r.curva = u < B.longe ? 1 : 0.2; if (u > B.longe - 0.1) { r.anim = 'correr'; r.tempo = -this.t; } return r; }
+    // 4: os dois atiram juntos. Ela pula, tenta pegar tudo e perde tudo
+    if (passou(B.juntos)) { if (a) a.atira = 0; if (b) b.atira = 0; }
+    if (passou(B.juntos + SAI)) { if (a) this.disparar(a, ta, this.focinho()); if (b) this.disparar(b, tb, this.focinho().setY(this.y + 0.9)); }
+    if (passou(B.juntos + BATE)) { this.acertar(arma); if (b && !tb.errado && tb.arma !== arma) this.acertar(tb.arma); m.dizer('nhac', { vol: 0.5 }, 0.12); for (const dx of [-0.5, 0.45, 0.1]) this.voam.push({ que: arma === 'bolha' ? 'bolinha' : 'bolaDeTenis', de: this.focinho(), para: new THREE.Vector3(this.x + dx, 0.08, Z + 0.25 * dx), t: -0.1 * Math.abs(dx), dura: 0.5 }); }
+    r.salta = 0.34 * Math.abs(Math.sin((u - B.juntos - 0.2) * 5.2)) * limitar((u - B.juntos - 0.2) * 4, 0, 1); r.olha = frente + 0.6 * Math.sin(u * 7); r.tempo = (u * 1.3) % 0.7;
+    if (u > B.fim) {
+      // 5: sai feliz, com uma bolinha na boca. Um acena; o outro percebe que a bolinha era dele
+      if (arma === 'bolha') { m.dizer('plop', { vol: 0.8 }); this.boia = 0.01; } else if (arma !== 'missil') this.morder(malhaDe('bolaDeTenis'), 0.7);
+      if (a) { a.fim = b ? 'acena' : 'percebe'; a.u = 0; } if (b) { b.fim = 'percebe'; b.u = 0; }
+      m.dizer('soFeliz', { vol: 0.6 }); this.comemorar(); this.proximo(arma === 'bolha' ? 'boia' : arma === 'missil' ? 're' : 'corre');
+    }
     return r;
   }
   /** A bola errada quica pelos telhados. Quem dormia não dorme mais. */
@@ -223,19 +270,29 @@ export class VisitaDaSnow {
     const u = this.elenco.gente.find((x) => x.tipo === 'urso' && this.elenco.livre(x)) ?? this.elenco.gente.find((x) => this.elenco.livre(x)); if (u) this.voam.push({ que: 'bolaDeTenis', de: a, para: new THREE.Vector3(u.x, chaoEm(u) + 0.7, u.z), t: -1.35, dura: 0.45, em: u });
   }
   private comemorar(): void { const l = this.elenco.gente.filter((a) => this.elenco.livre(a)); l.forEach((a, i) => this.elenco.comemorar(a, 0.2 + 0.12 * i)); }
-  /** A fila de soldados, quadro a quadro. */
+  /** Os soldados, quadro a quadro. O pé deles é preso na base: correr é pular depressa. */
   private formar(dt: number): void {
     const { e } = this; for (const p of this.pracas) {
-      if (!p.mostra) continue; p.t += dt; if (p.atira >= 0) p.atira += dt; const chega = suave(limitar(p.t / 0.35, 0, 1)), boia = p.sorte === 'boia' && p.atira > 0.85 ? p.atira - 0.85 : 0, y = 0.05 + 1.4 * (1 - chega) + (boia ? Math.min(2.6, 0.5 * boia) + 0.05 * Math.sin(this.t * 3) : 0); p.b.casa.x = p.em.x + (boia ? 0.12 * Math.sin(boia) : 0); p.b.casa.z = p.em.z; p.b.casa.giro = FRENTE;
-      const a = p.atira, venceu = a >= 90; p.b.raiz.visible = p.t > 0;
+      if (!p.mostra) continue; p.t += dt; if (p.atira >= 0) p.atira += dt; if (p.fim) p.u += dt; const k = suave(limitar(p.t / p.chega, 0, 1)), corre = k > 0 && k < 1, boia = p.sorte === 'boia' && p.atira > SAI ? p.atira - SAI : 0, vira = p.de.x < p.em.x ? 0 : Math.PI;
+      const y = 0.05 + (corre ? 0.13 * Math.abs(Math.sin(p.t * 15)) : 0) + (boia ? Math.min(2.6, 0.5 * boia) + 0.05 * Math.sin(this.t * 3) : 0);
+      p.b.casa.x = misturar(p.de.x, p.em.x, k) + (boia ? 0.12 * Math.sin(boia) : 0); p.b.casa.z = misturar(p.de.z, p.em.z, k); p.b.casa.giro = corre ? vira : p.sorte === 'vazio' ? FRENTE : p.fim === 'percebe' && p.u > 0.7 ? FRENTE : this.lado > 0 ? Math.PI : 0; p.b.raiz.visible = p.t > -0.1;
+      const a = p.atira, mira = a >= 0 && a < SAI;
       mover(p.b, dt, { t: this.t, camera: this.m.palco.camera.position, pose: (g) => {
-        const arma = a >= 0 && a < 0.85 ? suave(a / 0.3) : 0, joga = a >= 0.85 && a < 1.4 ? 1 : 0; G.cara(g, venceu ? 'feliz' : boia || p.sorte === 'molhou' ? 'susto' : 'esforco'); if (venceu) { g.p.y = 0.2 * Math.abs(Math.sin(this.t * 7)); G.maos(g, 0, 0.9, 0.3); return; }
-        if (boia) { G.maos(g, 0, 0.3, 0.9); g.p.p1x = 0.3 * Math.sin(this.t * 8); g.p.p2x = -0.3 * Math.sin(this.t * 8); return; } if (p.sorte === 'medalha' && a > 1.4) { G.cara(g, 'orgulho'); G.mao(g, 0, 0.35, 0.75, 0.05); return; }
-        if (a < 0) { G.maos(g, 0.05, -0.95, 0.1); g.p.cabP = 0.1; return; } if (p.arma === 'bolha') { G.mao(g, 0, 0.75, 0.35, -0.05, 1); g.p.boca = 0.5 * arma; } else { G.mao(g, 0, -0.45, 0.8, 0.15, arma); G.mao(g, 0, 0.95, 0.2, 0, joga); g.p.frente = -0.2 * arma + 0.3 * joga; }
+        if (corre) { G.cara(g, 'susto'); G.maos(g, 0.5, 0.2 + 0.25 * Math.sin(p.t * 15), 0.2); g.p.frente = 0.22; return; }
+        if (p.sorte === 'vazio') { const s = 0.5 + 0.5 * Math.sin(this.t * 2.2 + p.quem); G.cara(g, 'triste'); G.maos(g, 0.45, -0.1 + 0.12 * s, 0.6); g.p.cabT = 0.22 * Math.sin(this.t * 1.6 + p.quem); g.p.amassa = 1 - 0.05 * s; return; }
+        if (boia) { G.cara(g, 'susto'); G.maos(g, 0, 0.3, 0.9); g.p.p1x = 0.3 * Math.sin(this.t * 8); g.p.p2x = -0.3 * Math.sin(this.t * 8); return; }
+        if (p.fim === 'acena' || (p.fim === 'percebe' && p.u < 0.7)) { G.cara(g, 'feliz'); G.mao(g, 0, 0.1, 0.95, 0.25 + 0.3 * Math.sin(this.t * 11)); g.p.y = 0.06 * Math.abs(Math.sin(this.t * 6)); return; }
+        if (p.fim === 'percebe') { const v = p.u - 0.7; G.cara(g, v < 0.5 ? 'desconfiado' : 'susto'); G.mao(g, 0, 0.5, 0.1, 0.1); g.p.cabP = v < 0.55 ? -0.35 : 0.1; if (v > 0.55) G.mao(g, 1, 0.95, 0.35, 0.1); return; }
+        if (p.sorte === 'molhou') { G.cara(g, 'susto'); G.maos(g, 0.1, -0.5, 0.5); return; } if (p.sorte === 'medalha' && a > 1) { G.cara(g, 'orgulho'); G.mao(g, 0, 0.35, 0.75, 0.05); return; }
+        const arma = mira ? suave(a / 0.2) : 0, joga = a >= SAI && a < SAI + 0.45 ? 1 : 0; G.cara(g, 'esforco');
+        if (a < 0) { G.maos(g, 0.05, -0.95, 0.1); g.p.cabP = 0.1; return; }
+        if (p.arma === 'bolha') { G.mao(g, 0, 0.75, 0.35, -0.05, 1); g.p.boca = 0.5 * arma; } else { G.mao(g, 0, -0.45, 0.8, 0.15, arma); G.mao(g, 0, 0.95, 0.2, 0, joga); g.p.frente = -0.2 * arma + 0.3 * joga; }
       } });
-      p.b.raiz.position.y += y; const E = p.b.escala / PALMO, X = p.b.casa.x / PALMO, Y = y / PALMO, W = p.em.z / PALMO;
-      if (a >= 0 && a < 0.85) e.poe(p.arma === 'tenis' ? 'bolaDeTenis' : p.arma === 'bolha' ? 'bolhaDeSabao' : p.arma === 'bexiga' ? 'bexiga' : 'missil', X + (p.arma === 'bolha' ? 0 : -0.45 * E), Y + (p.arma === 'bolha' ? 1.4 : 1.7) * E, W + (p.arma === 'bolha' ? 0.75 : -0.2) * E, { tam: p.arma === 'bolha' ? 0.3 + 1.5 * (a / 0.85) : 1.1, giro: p.arma === 'missil' ? -Math.PI / 2 : 0 });
-      if (boia) e.poe('bolhaDeSabao', X, Y + 1.05 * E, W, { tam: 6.4 * E }); if (p.sorte === 'medalha' && this.t > 0 && !this.voam.some((v) => v.que === 'missil')) e.poe('missil', X, Y + 1.72 * E, W + 0.62 * E, { tam: 0.7, giro: Math.PI / 2 });
+      p.b.raiz.position.y += y; const E = p.b.escala / PALMO, X = p.b.casa.x / PALMO, Y = y / PALMO, W = p.b.casa.z / PALMO;
+      if (corre && Math.floor(p.t * 4.8) !== Math.floor((p.t - dt) * 4.8)) this.m.dizer('toco', { vol: 0.25, tom: 5 });
+      if (p.sorte === 'vazio' && Math.floor(this.t / 2.4) !== Math.floor((this.t - dt) / 2.4)) this.m.dizer('servo', { vol: 0.25, tom: -4 });
+      if (mira) e.poe(p.arma === 'tenis' ? 'bolaDeTenis' : p.arma === 'bolha' ? 'bolhaDeSabao' : p.arma === 'bexiga' ? 'bexiga' : 'missil', X - this.lado * (p.arma === 'bolha' ? 0.75 : -0.2) * E, Y + (p.arma === 'bolha' ? 1.4 : 1.7) * E, W + (p.arma === 'bolha' ? 0 : 0.45) * E, { tam: p.arma === 'bolha' ? 0.3 + 1.5 * (a / SAI) : 1.1, giro: p.arma === 'missil' ? (this.lado > 0 ? Math.PI : 0) : 0 });
+      if (boia) e.poe('bolhaDeSabao', X, Y + 1.05 * E, W, { tam: 6.4 * E }); if (p.sorte === 'medalha' && !this.voam.some((v) => v.que === 'missil')) e.poe('missil', X, Y + 1.72 * E, W + 0.62 * E, { tam: 0.7, giro: Math.PI / 2 });
     }
   }
   /** Os objetos na mão de alguém acompanham quem os segura: o palco anda junto com ele. */

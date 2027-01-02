@@ -13,7 +13,7 @@ import { criarBoneco } from '../src/regras/oficina';
 import { adotar, aprontar, arrumar, escolhendoPet } from '../src/regras/pets';
 import { CHEGADA, DIA, FESTA, HORA, MINUTO, PET, PREFEITURA, QUARTEL, SEGUNDO, SNOW } from '../src/regras/precos';
 import { candidatos, eleger, fala, subida, subirPrefeitura, traz } from '../src/regras/prefeitura';
-import { alistar, ensina, escudoResta, lugares, precoDaRecarga, protegida, recarregar, treinar } from '../src/regras/quartel';
+import { alistar, ensina, escudoResta, precoDaRecarga, protegida, recarregar, treinar } from '../src/regras/quartel';
 import { acabarBriga, conviver, inicio, mexer, nivel, peso, presentear, proximaCena, valor, dupla } from '../src/regras/relacoes';
 import { irEmbora, planejar, roubar, roubarNaAusencia } from '../src/regras/snow';
 import { pausar } from '../src/regras/tempo';
@@ -106,7 +106,7 @@ describe('pets', () => {
 describe('quartel e escudo', () => {
   const quartel = (n = 1, soldados = 1) => { const c = rica(); erguer(c, 'quartel').nivel = n; c.escudo = 0; for (let i = 0; i < soldados; i++) alistar(c, criarBoneco(c, 'soldado')); return c; };
   it('o primeiro soldado já chega com o escudo cheio; a recarga cobra só o que falta e nunca soma', () => { const c = quartel(); expect(escudoResta(c)).toBe(15 * MINUTO); expect(precoDaRecarga(c)).toBeNull(); anda(c, 7.5 * MINUTO); expect(precoDaRecarga(c)).toMatchObject({ quanto: 5 }); expect(recarregar(c)).toBe(true); expect(escudoResta(c)).toBe(15 * MINUTO); anda(c, HORA, false); expect(protegida(c)).toBe(false); expect(precoDaRecarga(c)!.quanto).toBe(10); });
-  it('o tempo vem do nível, e não da tropa', () => { QUARTEL.niveis.forEach((q, i) => { for (const s of [1, 3]) expect(escudoResta(quartel(i + 1, s))).toBe(q.escudo); expect(lugares(i + 1)).toBe(2 + i); }); });
+  it('o tempo vem do nível, e não da tropa', () => { QUARTEL.niveis.forEach((q, i) => { for (const s of [1, 3]) expect(escudoResta(quartel(i + 1, s))).toBe(q.escudo); }); });
   it('treinar troca o tiro, só até o que o quartel ensina', () => { const c = quartel(2); expect(ensina(c, 'bolha')).toBe(true); const n = sucata(c); expect(treinar(c, c.tropa[0].id, 'bolha')).toBe(true); expect(sucata(c)).toBe(n - 5); expect(treinar(c, c.tropa[0].id, 'missil')).toBe(false); });
 });
 

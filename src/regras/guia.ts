@@ -130,7 +130,7 @@ export function naoTroca(c: Cidade, x: Erguido, modelo: ModeloDeCasa, m: Morador
   return faltaPagar(c, precoDoModelo(x.area, x.predio, modelo));
 }
 /** Fabricar um trabalhador ou um soldado. */
-export function naoFabrica(c: Cidade, t: Tipo): string | null { const i = impedimento(c, t); return i === 'quartel' ? (achar(c, 'quartel') ? 'O quartel está cheio' : 'Precisa do quartel') : i === 'banco' ? 'O banco está cheio: dê uma casa a quem espera' : null; }
+export function naoFabrica(c: Cidade, t: Tipo): string | null { const i = impedimento(c, t); return i === 'quartel' ? (achar(c, 'quartel') ? 'Dois por caixa: abra outra caixa para mais soldados' : 'Precisa do quartel') : i === 'banco' ? 'O banco está cheio: dê uma casa a quem espera' : null; }
 /** Quantas pessoas ainda faltam para as casas vazias, e em quantas alguém pode aparecer sozinho. */
 export const casasEsperando = (c: Cidade): number => abertasAGente(c).length;
 export const bairroAberto = (c: Cidade, a: AreaId): boolean => caixasAbertas(c).some((x) => AREAS[x].bairro === AREAS[a].bairro);

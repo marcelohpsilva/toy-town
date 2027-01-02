@@ -16,7 +16,7 @@ import type { Rumo } from './regras/cidade';
 import { Partida, type Acontecimento, type Ficha } from './partida';
 import { moradias, type Morador as Habitante, lotesLivres, saldo, type Carta, type Cidade, type Endereco } from './regras/cidade';
 import { VOZES } from './cena/gente';
-import { ARMAS, BRINQUEDOS, LISTA_DE_COMODOS, MISSOES, NOVIDADES, PETS, QUEIXAS, type ArmaId, type ComodoId, type FerramentaId, type Material, type ModeloDeCasa, type Ocasiao, type PetId, type TarefaId, type Tipo } from './regras/conteudo';
+import { NOME_DA_AREA, ARMAS, BRINQUEDOS, LISTA_DE_COMODOS, MISSOES, NOVIDADES, PETS, QUEIXAS, type ArmaId, type ComodoId, type FerramentaId, type Material, type ModeloDeCasa, type Ocasiao, type PetId, type TarefaId, type Tipo } from './regras/conteudo';
 import { achar, casaDe, semComeco } from './regras/cidade';
 import { fala } from './regras/prefeitura';
 import { escudoResta } from './regras/quartel';
@@ -565,7 +565,16 @@ export class Jogo {
   /** A tarefa acontece na rua: o papel fecha, e a câmera vai ver. */
   fazerJuntos(de: number, em: number, que: TarefaId): void { if (!this.partida.tarefaJuntos(de, em, que)) { this.motor.tocar('semBolinhas'); return; } this.naRua(() => { const c = this.partida.cidade, x = c && casaDe(c, de); this.abrirFicha(null); if (x) this.cidadeEmCena.irPara(x.area); this.contarDupla(de, em, 'coracao'); }); }
   recarregar(): void { if (this.partida.recarregar()) this.recado('Munição completa. A Snow que venha.', 'escudo'); }
-  treinar(id: number, a: ArmaId): void { if (this.partida.treinar(id, a)) this.recado(`Treinado: ${ARMAS[a].nome}.`, a); }
+/** Um toque na arma escolhe e paga. Carimbo, continência, e a tela volta sozinha ao quartel com ele já treinado. */
+  treinar(id: number, a: ArmaId): void {
+    if (!this.partida.treinar(id, a)) { this.motor.tocar('semBolinhas'); return; }
+    const s = this.partida.cidade?.tropa.find((q) => q.id === id); this.motor.tocar('carimbada'); this.voltarAoQuartel(); this.recado(`${s?.nome ?? 'O soldado'} agora usa ${ARMAS[a].nome.toLowerCase()}.`, a);
+  }
+  voltarAoQuartel(): void { const q = this.partida.cidade && achar(this.partida.cidade, 'quartel'); this.abrirFicha(q ? { tipo: 'predio', onde: { area: q.area, lote: q.lote } } : null); }
+  erguerPosto(a: AreaId): void { if (!this.partida.erguerPosto(a)) { this.motor.tocar('semBolinhas'); return; } const n = this.partida.cidade?.tropa.find((s) => s.posto === a); this.recado(n ? `Posto erguido. ${n.nome} já foi para lá.` : 'Posto erguido. Falta mandar alguém.', 'posto'); }
+  mandar(id: number, a: AreaId): void { if (!this.partida.mandar(id, a)) { this.motor.tocar('semBolinhas'); return; } this.motor.tocar('carimbada'); this.voltarAoQuartel(); this.recado(`${this.partida.achar(id)?.nome ?? 'O soldado'} foi para o posto: ${NOME_DA_AREA[a]}.`, 'posto'); }
+  /** Leva a câmera até o posto de uma caixa. */
+  verPosto(a: AreaId): void { this.naRua(() => { this.abrirFicha(null); this.cidadeEmCena.irPara(a); }); }
   virarAlavanca(onde: Endereco): void { this.partida.virarAlavanca(onde); }
   apartar(): void { this.motor.tocar('clique'); this.cidadeEmCena.apartar(); }
   get briga(): boolean { return this.estado.lugar === 'cidade' && this.mundo.tela === 'cidade' && this.cidadeEmCena.briga; }

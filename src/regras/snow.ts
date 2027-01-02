@@ -6,7 +6,7 @@ import { casaDe, dado, moradias, moradorDe, nivelInteiro, rendaDoPredio, sucata,
 import { reclamarDaSnow } from './correio.ts';
 import { adversarios, daCaixa, tem } from './humor.ts';
 import { avisaDaSnow } from './pets.ts';
-import { protegida } from './quartel.ts';
+import { daGuarda, maisPerto, protegida } from './quartel.ts';
 import { novoMontinho } from './quintal.ts';
 import { fugiuNaFrente } from './relacoes.ts';
 
@@ -17,7 +17,7 @@ export type Arte = { que: 'lixo' } | { que: 'cerca' | 'rola' | 'late'; onde: End
 /** Um tiro do quartel. `errado`: desta vez, deu errado para quem atirou. */
 export interface Tiro { soldado: number; arma: ArmaId; errado: boolean }
 /** O roteiro de uma visita, decidido antes de ela entrar. */
-export interface Visita { primeira: boolean; protegida: boolean; artes: Arte[]; alvo: { que: QueRouba; onde: Endereco | null; quem: number | null; portao: boolean } | null; tiros: Tiro[]; /** Quem ouviu primeiro: o cachorro de alguém ou o alarme de galinha. */ aviso: { que: 'cachorro' | 'alarme'; onde: Endereco } | null }
+export interface Visita { primeira: boolean; protegida: boolean; artes: Arte[]; alvo: { que: QueRouba; onde: Endereco | null; quem: number | null; portao: boolean } | null; tiros: Tiro[]; /** Os soldados vêm de outra caixa. */ correndo: boolean; /** Há guarda, mas o escudo caiu: mostram as mãos vazias. */ maosVazias: number[]; /** Quem ouviu primeiro: o cachorro de alguém ou o alarme de galinha. */ aviso: { que: 'cachorro' | 'alarme'; onde: Endereco } | null }
 export interface Roubo { que: QueRouba; quanto: number; onde: Endereco | null; quem: number | null; /** A massinha grudou no caminho, e metade ficou. */ metade: boolean }
 
 export const snowPronta = (c: Cidade): boolean => c.snow.espera <= 0;
@@ -47,19 +47,23 @@ function escolherRoubo(c: Cidade, casas: readonly Erguido[], quais: readonly Que
 const casasDaqui = (c: Cidade): Erguido[] => daCaixa(c, c.aberta).filter(({ m }) => m.levado === null).map(({ x }) => x);
 /** Escolhe o que ela vai fazer. Nunca repete as artes da última visita se houver outra coisa para aprontar. */
 export function planejar(c: Cidade): Visita {
-  const casas = casasDaqui(c), quer = 1 + (sorte(c, 'duas') < SNOW.duas ? 1 : 0), artes: Arte[] = [], primeira = c.snow.visitas === 0, guarda = protegida(c);
+  const casas = casasDaqui(c), primeira = c.snow.visitas === 0, guarda = protegida(c), posto = daGuarda(c, c.aberta), artes: Arte[] = [];
+  // com guarda na caixa, a brincadeira começa na hora. Sem guarda, ela apronta uma enquanto os soldados mais próximos vêm correndo
+  const quer = guarda ? (posto.length ? 0 : 1) : 1 + (sorte(c, 'duas') < SNOW.duas ? 1 : 0);
+  // quem espera socorro não atravessa a caixa: a arte é numa casa da frente, e dura uns 5 segundos
+  const daFrente = guarda ? casas.filter((x) => x.lote < 2) : [];
   const nomes: Arte['que'][] = casas.length ? ['lixo', 'cerca', 'rola', 'late'] : ['lixo'], novas = nomes.filter((n) => !c.snow.ultimas.includes(n));
-  for (const que of (novas.length ? novas : nomes).sort((a, b) => sorte(c, a) - sorte(c, b)).slice(0, quer)) artes.push(que === 'lixo' ? { que } : { que, onde: endereco(um(casas, sorte(c, que, 'onde'))) });
-  c.snow.ultimas = artes.map((a) => a.que);
+  for (const que of (novas.length ? novas : nomes).sort((a, b) => sorte(c, a) - sorte(c, b)).slice(0, quer)) artes.push(que === 'lixo' ? { que } : { que, onde: endereco(um(daFrente.length ? daFrente : casas, sorte(c, que, 'onde'))) });
+  if (quer) c.snow.ultimas = artes.map((a) => a.que);
   const cachorro = avisaDaSnow(c), galinha = casas.find((x) => tem(x.predio, 'alarme')), casa = cachorro ? casaDe(c, cachorro.id) : undefined;
   return {
     primeira, protegida: guarda, artes, aviso: casa ? { que: 'cachorro', onde: endereco(casa) } : galinha ? { que: 'alarme', onde: endereco(galinha) } : null,
     alvo: primeira || guarda || c.partida.roubos >= SNOW.roubos ? null : escolherRoubo(c, casas),
-    tiros: guarda ? tiros(c) : [],
+    tiros: guarda ? tiros(c, posto.length ? posto : maisPerto(c, c.aberta)) : [], correndo: guarda && !posto.length, maosVazias: guarda ? [] : posto.map((s) => s.id),
   };
 }
-/** Todos os soldados atiram, em ordem sorteada; no nível 6, juntos. Um em cada quatro tiros dá errado, para a graça de quem olha. */
-const tiros = (c: Cidade): Tiro[] => [...c.tropa].sort((a, b) => sorte(c, 'ordem', a.id) - sorte(c, 'ordem', b.id)).map((s: Soldado) => ({ soldado: s.id, arma: s.arma, errado: sorte(c, 'errado', s.id) < 0.25 }));
+/** Os dois da guarda atiram. O primeiro acerta sempre; com o segundo, um em cada três tiros dá errado, para a graça de quem olha. */
+const tiros = (c: Cidade, l: readonly Soldado[]): Tiro[] => [...l].sort((a, b) => sorte(c, 'ordem', a.id) - sorte(c, 'ordem', b.id)).map((s, i) => ({ soldado: s.id, arma: s.arma, errado: i > 0 && sorte(c, 'errado', s.id) < 0.34 }));
 
 /** Ela leva mesmo. Quem chama já mostrou a cena. */
 export function roubar(c: Cidade, a: NonNullable<Visita['alvo']>): Roubo | null {

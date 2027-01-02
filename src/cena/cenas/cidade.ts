@@ -41,11 +41,12 @@ import { Oficio } from '../cidade/oficio';
 import { Monte } from '../cidade/monte';
 import { OficinaDaAba } from '../cidade/oficina';
 import { CORES_DE_SUCATA } from '../cidade/pecinhas';
-import { CAIXA, CASA_GRANDE, ESQUINA, LATA, LOTES, MONTE_EM, OFICINA_EM, PRACA, SOMBRA, VAGA, chaoEm, frente, indice, lugarDoMontinho as noPatio, naRua, noLote, vista, vistaDaPraca, vistaDoBairro, vistaDoLote, type Ponto } from '../cidade/planta';
+import { CAIXA, CASA_GRANDE, ESQUINA, LATA, LOTES, MONTE_EM, OFICINA_EM, POSTO_EM, PRACA, SOMBRA, VAGA, chaoEm, frente, indice, lugarDoMontinho as noPatio, naRua, noLote, vista, vistaDaPraca, vistaDoBairro, vistaDoLote, type Ponto } from '../cidade/planta';
 import { Quartel } from '../cidade/quartel';
 import { Rua } from '../cidade/rua';
 import { Torre } from '../cidade/torre';
 import { Tropa } from '../cidade/tropa';
+import { Postos } from '../cidade/posto';
 import { VisitaDaSnow } from '../cidade/visita-da-snow';
 import { folha } from '../teatro/coisas';
 import { grevista, pedinte } from '../teatro/rua';
@@ -84,7 +85,7 @@ export class CenaCidade extends Cena {
   readonly bairros: Bairros;
   /** Tudo o que é do centro da cidade: prefeitura, oficina e monte. Quando a caixa da tela é outra, fica parado no lugar dele, e não some. */
   private doCentro = new THREE.Group();
-  private terrenos: Terrenos; readonly prefeitura: PredioDaPrefeitura; readonly bichos: Bichos; readonly eventos: Eventos; private monte: Monte; private tropa: Tropa;
+  private terrenos: Terrenos; readonly prefeitura: PredioDaPrefeitura; readonly bichos: Bichos; readonly eventos: Eventos; private monte: Monte; private tropa: Tropa; private postos: Postos;
   readonly elenco: Elenco;
   private bancada: OficinaDaAba;
   private visita: VisitaDaSnow;
@@ -131,7 +132,7 @@ export class CenaCidade extends Cena {
   constructor(m: Mundo) {
     super(m);
     const env = m.reflexo;
-    this.bairros = new Bairros(env); this.terrenos = new Terrenos(env); this.prefeitura = new PredioDaPrefeitura(m); this.monte = new Monte(env); this.elenco = new Elenco(m); this.tropa = new Tropa(env); this.bancada = new OficinaDaAba(env); this.rua = new Rua(m, this.elenco); this.bichos = new Bichos(m, this.elenco);
+    this.bairros = new Bairros(env); this.terrenos = new Terrenos(env); this.prefeitura = new PredioDaPrefeitura(m); this.monte = new Monte(env); this.elenco = new Elenco(m); this.tropa = new Tropa(env); this.postos = new Postos(m); this.bancada = new OficinaDaAba(env); this.rua = new Rua(m, this.elenco); this.bichos = new Bichos(m, this.elenco);
     this.eventos = new Eventos(m, this.elenco, { sacode: (i) => this.obras[i]?.balancar(), discursa: (t) => { this.prefeitura.discursar(t, 'orgulho'); this.aoEvento('passeata'); } });
     this.visita = new VisitaDaSnow(m, this.elenco, {
       rouba: (a) => m.partida?.snowRouba(a) ?? null, vai: () => { const v = this.vindo?.v; this.vindo = null; if (v) m.partida?.snowVai(v); }, soldado: (id) => this.cidade?.tropa.find((q) => q.id === id), sacode: (i) => this.obras[i]?.balancar(), derruba: (i) => this.terrenos.derrubar(i), recado: (t) => m.recado(t, 'aviso'),
@@ -140,7 +141,8 @@ export class CenaCidade extends Cena {
     this.placas = LOTES.map((l, i) => { const p = new Plaquinha(env, 1.25), o = noLote(i, 'placa'); p.raiz.position.set(o.x, l.y, o.z); p.raiz.rotation.y = -l.lado * 0.1; p.raiz.userData.lote = i; p.raiz.visible = false; return p; });
     this.cupula = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.cupula.visible = false; this.cupula.raycast = () => {}; this.cupula.scale.set(3.5, 2.4, 4.1); this.cupula.position.set(0, 0, -0.5);
     this.doCentro.add(this.prefeitura.raiz, this.monte.raiz, this.monte.voadoras, this.bancada.raiz, this.bancada.banco);
-    this.raiz.add(this.bairros.grupo, this.doCentro, this.terrenos.grupo, this.elenco.grupo, this.tropa.grupo, this.rua.grupo, this.eventos.grupo, this.bichos.grupo, this.oficio.grupo, this.visita.grupo, this.cupula, this.seta.sprite, ...this.placas.map((p) => p.raiz));
+    this.bairros.grupo.add(this.postos.longe);
+    this.raiz.add(this.bairros.grupo, this.postos.perto, this.doCentro, this.terrenos.grupo, this.elenco.grupo, this.tropa.grupo, this.rua.grupo, this.eventos.grupo, this.bichos.grupo, this.oficio.grupo, this.visita.grupo, this.cupula, this.seta.sprite, ...this.placas.map((p) => p.raiz));
     this.museu = new Ensaio(env, { som: () => {}, voz: () => {}, sopro: () => {}, tremer: () => {}, luz: () => {} }, 0.34); this.museu.letreiro = 1.3; this.museu.comecar([]); this.raiz.add(this.museu.grupo);
     this.rua.aoAcabarBriga = (de, em, apartou) => { m.partida?.acabarBriga(de, em, apartou); };
     this.raiz.visible = false; m.quintal.cena.add(this.raiz);
@@ -213,13 +215,13 @@ export class CenaCidade extends Cena {
     if (mudou) this.enquadrar(false);
   }
   /** A casa cuja porta está em foco: quem entra se aproxima dela, e quem sai começa de lá. */
-  private porta: Endereco | null = null;
+  private porta: Endereco | null = null; private pertinho = false;
   irAPorta(onde: Endereco | null, ja = false): void { this.porta = onde; if (this.emCena) { this.enquadrar(false); if (ja) this.m.palco.moverCamera(0); } if (onde) this.obras[indice(onde)]?.balancar(); }
   private enquadrar(voltar = true): void {
     const f = this.ficha, praca = this.cidade?.aberta === PRACA.area, aqui = (o: Endereco) => o.area === this.cidade?.aberta, perto = (x: number, y: number, z: number, l: number, a: number, elevacao: number): Enquadro => ({ x, y, z, meiaLargura: l, meiaAltura: a, elevacao, folga: 0.95 });
     let e = vista();
     // ela é grande e late por cima do muro: com a Snow aqui, a câmera recua um pouco para caber
-    if (!f && this.visita.passando) e = { ...vistaDoBairro(), meiaLargura: 3.12 };
+    if (!f && this.visita.passando) e = this.visita.dePerto ? perto(0, 0.42, 2.75, 1.95, 1.3, 0.46) : { ...vistaDoBairro(), meiaLargura: 3.5 };
     if (this.porta) { const i = indice(this.porta), o = noLote(i, 'casa'); e = perto(o.x, LOTES[i].y + 0.3, o.z + 0.12, 0.5, 0.5, 0.42); }
     else if (this.foco && !f) e = perto(this.foco.x, chaoEm(this.foco) + 0.38, this.foco.z, this.foco.largo ? 1.75 : 1.15, this.foco.largo ? 1.25 : 0.85, 0.5);
     else if (f?.tipo === 'construir' && f.onde && aqui(f.onde)) e = vistaDoLote(indice(f.onde));
@@ -334,7 +336,7 @@ export class CenaCidade extends Cena {
     this.vizinhanca(de); this.bancada.ajustar(!!c?.temOficina); this.erguer(); this.sede(true); this.alojar(); this.tinhaEscudo = !!c && protegida(c);
     this.monte.encher(c ? c.monte.punhados / MONTE.cabe : 0, ja);
     this.elenco.trambolho.estacionar();
-    if (c) { this.elenco.sincronizar(c, ja); this.bichos.sincronizar(c); this.ronda = c.ronda; }
+    this.postos.ajustar(c, tela); if (c) { this.elenco.sincronizar(c, ja); this.bichos.sincronizar(c); this.ronda = c.ronda; }
     this.vistos = new Set(c?.quintal.montinhos.map((x) => x.id)); this.pilhas(); this.pensa = 0;
     // cidade que ainda não começou abre com o tutorial, assim que o giz termina
     if (c && !this.ensaio && !this.vaiEnsinar && (semComeco(c) || !c.prefeito)) { this.vaiEnsinar = true; this.agendar(dura + 0.7, () => { this.vaiEnsinar = false; this.convocar(c); }); }
@@ -422,7 +424,9 @@ export class CenaCidade extends Cena {
     else if (a.que === 'presente') { const x = elenco.ator(a.de), y = elenco.ator(a.em); m.dizer('achado', { vol: 0.8 }); if (x && y) this.rua.pedir({ que: 'cena', qual: 'prato', de: a.de, em: a.em }); }
     else if (a.que === 'briga') { const x = elenco.ator(a.de); if (a.sucata) m.estourar('sucata', P.set((x?.x ?? 0) + (x?.dx ?? 0), 0.5, (x?.z ?? 1.7) + (x?.dz ?? 0)).clone(), a.sucata); if (a.apartou) m.recado(a.sucata === null ? 'Apartados. Eles já brigaram hoje, e esta não contou.' : 'Apartados. A relação dos dois sobe 3.', 'coracao'); else if (a.sucata) m.recado(`Brigaram até o fim: ${a.sucata} de sucata no chão, e a relação cai 5.`, 'briga'); this.aoEvento('briga'); }
     else if (a.que === 'escudo') { if (a.custou.quanto) this.cobrar(a.custou, P.set(0, 0.6, 2.6).clone()); this.brilho = 0; this.tinhaEscudo = true; m.dizer('escudoLiga'); this.tropa.pular(); }
-    else if (a.que === 'treinou') { this.tropa.pular(); m.dizer('corneta', { vol: 0.6 }); }
+    else if (a.que === 'treinou') { this.tropa.pular(); this.postos.continencia(); m.dizer('corneta', { vol: 0.6 }); }
+    else if (a.que === 'posto') { this.cobrar(a.custou, P.set(POSTO_EM.x, 0.5, POSTO_EM.z).clone()); this.postos.ajustar(c, c.aberta); this.postos.cair(a.area); this.alojar(); }
+    else if (a.que === 'mandou') { this.postos.ajustar(c, c.aberta); this.postos.continencia(); this.alojar(); }
     else if (a.que === 'alavanca') { this.obras[indice(a.onde)]?.balancar(); m.dizer('alavanca'); this.pilhas(); }
     else if (a.que === 'roubou') { this.pilhas(); this.aoRoubo(a.roubo, c); }
     else if (a.que === 'arrumou') { this.bichos.sincronizar(c); elenco.sincronizar(c); m.dizer('consertou', { vol: 0.6 }); this.brilhar(indice(a.onde)); }
@@ -432,7 +436,7 @@ export class CenaCidade extends Cena {
     else if (a.que === 'mudouDeCasa') { elenco.sincronizar(c); this.bichos.sincronizar(c); this.pilhas(); const x = elenco.ator(a.id); if (x) elenco.comemorar(x, 0.05); m.dizer('mudanca', { vol: 0.5 }); }
     else if (a.que === 'imposto') { const x = elenco.ator(a.id); if (x) elenco.pular(x, 0, 0.6); }
     else if (a.que === 'corda') elenco.trambolho.estacionar();
-    else if (a.que === 'mudou' || a.que === 'entregou') { this.bairros.batizar(c.nome); elenco.sincronizar(c); this.bichos.sincronizar(c); for (const x of elenco.gente) x.roupa.vestir(x.quem, x.estragos.includes('desbotado') ? 'tudo' : []); }
+    else if (a.que === 'mudou' || a.que === 'entregou') { this.bairros.batizar(c.nome); elenco.sincronizar(c); this.bichos.sincronizar(c); this.postos.ajustar(c, c.aberta); for (const x of elenco.gente) x.roupa.vestir(x.quem, x.estragos.includes('desbotado') ? 'tudo' : []); }
   }
   /** O tempo andou: o que chegou, o que caiu, quem enguiçou e o que quebrou. */
   private passou(p: Extract<Acontecimento, { que: 'passou' }>['passagem'], c: Cidade): void {
@@ -531,6 +535,7 @@ export class CenaCidade extends Cena {
     else if (alvo.parte === 'monte') { m.abrirFicha(null); p.cavar(); }
     else if (alvo.parte === 'montinho') { m.abrirFicha(null); p.catar(alvo.dado!); }
     else if (alvo.parte === 'soldado') this.continencia();
+    else if (alvo.parte === 'sentinela' || alvo.parte === 'posto') { this.postos.continencia(); m.dizer('corneta', { vol: 0.6 }); }
     else if (alvo.parte === 'oficina') { this.bancada.balancar(); m.dizer('toco', { vol: 0.8, tom: -3 }); m.abrirFicha({ tipo: 'oficina' }); }
     else if (alvo.parte === 'casinha' && lote !== undefined && this.ficha?.tipo === 'morar') this.escolherCasa(lote, this.ficha.id);
     else if (alvo.parte === 'casinha' && lote !== undefined) this.tocarConstrucao(lote);
@@ -991,7 +996,8 @@ export class CenaCidade extends Cena {
     const passeio = elenco.trambolho.fase;
     if (livre && c && !this.ensaio && !this.ficha && !this.visita.passando && !this.vindo && snowPronta(c) && c.catada > 0 && !this.rua.ocupada && !this.eventos.ocupado && (passeio === 'fora' || passeio === 'parado') && m.snow.pronta) { const v = m.partida!.snowChega(); if (v) this.anunciar(v, c); }
     if (this.vindo && !this.visita.passando && (this.vindo.t -= dt) <= 0) { if (this.visita.comecar(this.vindo.v)) { m.dizer('latido', { vol: 0.5 }); this.olhar(null); this.enquadrar(false); this.ocioso = 0; } else this.vindo = null; }
-    if (this.visita.passando) { this.visita.avancar(dt); if (!this.visita.passando && !this.foco) this.enquadrar(false); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
+    this.postos.perto.visible = !this.ensaio; this.postos.avancar(dt, this.visita.comTropa, livre && !this.ensaio);
+    if (this.visita.passando) { this.visita.avancar(dt); if (this.visita.dePerto !== this.pertinho && !this.foco) { this.pertinho = this.visita.dePerto; if (this.visita.passando) this.enquadrar(false); } if (!this.visita.passando && !this.foco) this.enquadrar(false); elenco.chamarAtencao(P.copy(m.snow.raiz.position).setY(0.8), 9); }
     this.apontar(dt); this.avisar(dt);
     palco.passo.x = palco.passo.z = 0;
     m.quintal.animar(dt, t, false);

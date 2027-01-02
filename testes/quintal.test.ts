@@ -45,7 +45,7 @@ describe('quartel', () => {
     const { c } = quartel(1); expect(rondas(c)).toHaveLength(2); expect(anda(c, QUARTEL.volta * 4).trouxeram).toBe(4 * 2 * QUARTEL.traz); expect(anda(c, 5 * HORA, false).trouxeram).toBe(0);
   });
   it('chegam um de cada vez', () => { const { c } = quartel(1); let vezes = 0; for (let i = 0; i < 100; i++) { const t = anda(c, QUARTEL.volta / 100).trouxeram; expect(t).toBeLessThanOrEqual(QUARTEL.traz); if (t) vezes++; } expect(vezes).toBe(2); });
-  it('quebrado, andam na metade da pressa', () => { const { c, p } = quartel(3); expect(rondas(c)).toHaveLength(4); p.quebrado = true; expect(anda(c, QUARTEL.volta * 2).trouxeram).toBe(4 * QUARTEL.traz); for (const r of rondas(c)) { expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThan(1); } });
+  it('quebrado, andam na metade da pressa', () => { const { c, p } = quartel(3); expect(c.tropa).toHaveLength(4); expect(rondas(c)).toHaveLength(QUARTEL.rondam); p.quebrado = true; expect(anda(c, QUARTEL.volta * 2).trouxeram).toBe(QUARTEL.rondam * QUARTEL.traz); for (const r of rondas(c)) { expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThan(1); } });
 });
 
 it('sucata e bolinhas nunca se trocam: o que é de um não mexe no outro', () => {

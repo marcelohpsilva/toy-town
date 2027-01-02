@@ -25,6 +25,11 @@ function rosto(): Cola {
   for (const s of [1, -1]) c.por(new THREE.BoxGeometry(0.014, 1, 0.014), '#ecd3a0', entre([s * 0.1, y - 0.005, 0], [s * 0.128, y - 0.075, 0.03]), MADEIRA).por(new THREE.SphereGeometry(0.017, 8, 6), '#fff8e7', [s * 0.129, y - 0.08, 0.032], TINTA);
   return c;
 }
+/** Um soldado parado, de qualquer cor: o retrato de quem guarda um posto longe da tela. */
+export const sentinela = (cor: string): THREE.BufferGeometry => {
+  const c = corpoDaTampa(cor).por(rosto().geometria(), 0xffffff, undefined, [0.05, 0.45]).por(bigode().geometria(), 0xffffff, undefined, [0.05, 0.45]);
+  for (const s of [1, -1]) c.por(new THREE.BoxGeometry(0.018, QUADRIL, 0.018), '#ecd3a0', [s * 0.036, QUADRIL / 2, -0.015], MADEIRA); return c.geometria();
+};
 /** O vigia da torre: o mesmo soldado, com uma luneta de tampa de caneta. */
 export const vigia = (): THREE.BufferGeometry => {
   const c = corpoDaTampa(FARDAS[0]).por(rosto().geometria(), 0xffffff, undefined, [0.05, 0.45]).por(bigode().geometria(), 0xffffff, undefined, [0.05, 0.45]);

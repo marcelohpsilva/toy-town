@@ -106,7 +106,7 @@ const talvez = (x: unknown): number | null => (typeof x === 'number' && Number.i
 const lerEndereco = (x: unknown): Endereco | null => (ehObjeto(x) && typeof x.area === 'string' && Object.hasOwn(AREAS, x.area) ? { area: x.area as AreaId, lote: inteiro(x.lote, 0, 0, LOTES_POR_CAIXA - 1) } : null);
 const lerPet = (x: unknown): Pet | null => (ehObjeto(x) && typeof x.tipo === 'string' && Object.hasOwn(PETS, x.tipo) ? { tipo: x.tipo as PetId, nome: texto(x.nome, PETS[x.tipo as PetId].nomes[0], 20), desde: numero(x.desde, 0), aprontou: talvez(x.aprontou), junta: numero(x.junta, 0, 0, 99), ...(x.portao === true ? { portao: true as const } : {}) } : null);
 const lerFilhote = (x: unknown): Filhote | null => (ehObjeto(x) ? { nome: texto(x.nome, 'Pequeno', 20), nasceu: numero(x.nasceu, 0), nobre: typeof x.nobre === 'boolean' ? x.nobre : null } : null);
-function lerSoldado(x: unknown): Soldado | null { const b = lerBoneco(x); return b && ehObjeto(x) ? { ...b, arma: um<ArmaId>(x.arma, ARMAS, 'tenis'), junta: numero(x.junta, 0, 0, 99) } : null; }
+function lerSoldado(x: unknown): Soldado | null { const b = lerBoneco(x); return b && ehObjeto(x) ? { ...b, arma: um<ArmaId>(x.arma, ARMAS, 'tenis'), junta: numero(x.junta, 0, 0, 99), ...(typeof x.posto === 'string' && Object.hasOwn(AREAS, x.posto) ? { posto: x.posto as AreaId } : {}) } : null; }
 function lerMorador(x: unknown): Morador | null {
   const b = lerBoneco(x);
   if (!b || !ehObjeto(x)) return null;
@@ -154,7 +154,7 @@ export function lerCidade(x: unknown): Cidade | null {
   c.areas.encomenda ??= Array.from({ length: LOTES_POR_CAIXA }, () => null);
   c.pausada = x.pausada === true; c.aberta = um<AreaId>(x.aberta, Object.keys(c.areas) as AreaId[], 'encomenda');
   if (ehObjeto(x.vista) && (['x', 'z', 'd', 'az'] as const).every((k) => typeof (x.vista as Record<string, unknown>)[k] === 'number')) c.vista = { x: numero(x.vista.x, 0, -60, 60), z: numero(x.vista.z, 0, -60, 60), d: numero(x.vista.d, 20, 1, 300), az: numero(x.vista.az, 0, -7, 7) };
-  c.tropa = v(x.tropa, lerSoldado); c.escudo = numero(x.escudo, 0, 0, c.relogio + QUARTEL.niveis.at(-1)!.escudo);
+  c.tropa = v(x.tropa, lerSoldado); c.postos = [...new Set(lista(x.postos))].filter((a): a is AreaId => typeof a === 'string' && Object.hasOwn(AREAS, a)); for (const s of c.tropa) if (s.posto && !c.postos.includes(s.posto)) delete s.posto; c.escudo = numero(x.escudo, 0, 0, c.relogio + QUARTEL.niveis.at(-1)!.escudo);
   if (ehObjeto(x.estoque)) for (const u of Object.keys(UTENSILIOS) as UtensilioId[]) { const n = inteiro(x.estoque[u], 0, 0, 999); if (n) c.estoque[u] = n; }
   if (ehObjeto(x.relacoes)) for (const [k, y] of Object.entries(x.relacoes)) { const r = /^\d+-\d+$/.test(k) ? lerRelacao(y) : null; if (r) c.relacoes[k] = r; }
   if (ehObjeto(x.cenas)) for (const [k, y] of Object.entries(x.cenas)) c.cenas[k.slice(0, 60)] = textos(y).slice(-20);

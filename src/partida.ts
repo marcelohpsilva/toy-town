@@ -12,7 +12,7 @@ import { andamento, conferirMissoes } from './regras/missoes';
 import { abrirCaixa, construir, melhorar, precoDaCaixa, precoDaMelhoria, precoDoModelo, recolher, reformar, remendar, virarAlavanca } from './regras/obras';
 import { adotar, aprontar, arrumar } from './regras/pets';
 import { eleger, subirPrefeitura } from './regras/prefeitura';
-import { precoDaRecarga, recarregar, treinar } from './regras/quartel';
+import { erguerPosto, mandar, precoDaRecarga, recarregar, treinar } from './regras/quartel';
 import { acabarBriga, mexer } from './regras/relacoes';
 import { aparelhar, desligar, julgarBriga, limparCasa, presentearVizinho, resolver, tarefaJuntos, type Resolvido, type SaidaId } from './regras/saidas';
 import { irEmbora, planejar, revirar, roubar, type Roubo, type Visita } from './regras/snow';
@@ -37,7 +37,7 @@ export type Acontecimento =
   /** Cartas que acabaram agora, por uma saída ou porque o motivo sumiu. */
   | { que: 'resolveu'; cartas: Carta[]; como: Resolvido | null } | { que: 'mediou'; certo: number; outro: number } | { que: 'aparelho'; de: number; em: number } | { que: 'juntos'; exposto: Exposto } | { que: 'limpou'; onde: Endereco }
   | { que: 'presente'; de: number; em: number } | { que: 'briga'; de: number; em: number; apartou: boolean; /** Null: a dupla já brigou hoje, e esta não contou. */ sucata: number | null }
-  | { que: 'escudo'; custou: Preco } | { que: 'treinou'; id: number; arma: ArmaId } | { que: 'alavanca'; onde: Endereco; forno: boolean } | { que: 'comprou'; ferramenta: FerramentaId; custou: number }
+  | { que: 'escudo'; custou: Preco } | { que: 'treinou'; id: number; arma: ArmaId } | { que: 'posto'; area: AreaId; custou: Preco } | { que: 'mandou'; id: number; area: AreaId } | { que: 'alavanca'; onde: Endereco; forno: boolean } | { que: 'comprou'; ferramenta: FerramentaId; custou: number }
   | { que: 'consertou'; servico: number; estrago: Estrago } | { que: 'entregou'; servico: Servico; entrega: Entrega }
   | { que: 'oficina'; custou: Preco } | { que: 'fabricou'; servico: Servico } | { que: 'mudouDeCasa'; id: number; onde: Endereco; de: Endereco | null; trocou: number | null }
   | { que: 'imposto'; id: number; quanto: number } | { que: 'comodo'; onde: Endereco; comodo: ComodoId; fez: 'reformou' | 'consertou'; custou: PrecoDaReforma } | { que: 'utensilio'; onde: Endereco; utensilio: UtensilioId | null; vaga: number }
@@ -45,7 +45,7 @@ export type Acontecimento =
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
-  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'mediacao'; de: number; em: number } | { tipo: 'vizinho'; id: number; com: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null } | { tipo: 'rumo'; id: number }
+  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'mediacao'; de: number; em: number } | { tipo: 'vizinho'; id: number; com: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null } | { tipo: 'rumo'; id: number } | { tipo: 'mandar'; area: AreaId }
   | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
   | { tipo: 'cidades' } | { tipo: 'backup' } | { tipo: 'ausencia' } | { tipo: 'som' };
 
@@ -184,6 +184,8 @@ export class Partida {
   ligar(onde: Endereco, u: UtensilioId, sim: boolean): boolean { return !!this.agir((c) => { const p = c.areas[onde.area]?.[onde.lote]; if (!p?.utensilios.includes(u)) return false; desligar(p, u, !sim); reagir(c); return true; }, () => ({ que: 'mudou' })); }
   /** A briga da rua terminou: o jogador apartou ou deixou rolar. */
   acabarBriga(de: number, em: number, apartou: boolean): number | null { let n: number | null = null; this.agir((c) => { const a = c.moradores.find((m) => m.id === de), b = c.moradores.find((m) => m.id === em); if (a && b) n = acabarBriga(c, a, b, apartou); return true; }, () => ({ que: 'briga', de, em, apartou, sucata: n })); return n; }
+  erguerPosto(area: AreaId): boolean { return !!this.agir((c) => erguerPosto(c, area), () => ({ que: 'posto', area, custou: { quanto: QUARTEL.posto, moeda: 'sucata' } })); }
+  mandar(id: number, area: AreaId): boolean { return !!this.agir((c) => mandar(c, id, area), () => ({ que: 'mandou', id, area })); }
   recarregar(): boolean { let custou: Preco | null = null; return !!this.agir((c) => { custou = precoDaRecarga(c); return recarregar(c); }, () => ({ que: 'escudo', custou: custou! })); }
   treinar(id: number, arma: ArmaId): boolean { return !!this.agir((c) => treinar(c, id, arma), () => ({ que: 'treinou', id, arma })); }
   ler(id: number): Carta | null { const c = this.cidade, carta = c && ler(c, id); if (carta) this.avisar({ que: 'leu', carta }); return carta; }

@@ -31,6 +31,9 @@ export const indice = (o: Endereco): number => o.lote;
 export const noLote = (i: number, onde: Canto): Ponto => { const l = LOTES[i], o = NO_LOTE[onde]; return { x: l.x + l.lado * o.x, z: l.z + o.z }; };
 /** Travessas entre as fileiras de lotes, e por onde se anda dos dois lados da pracinha. */
 export const TRAVESSAS = [0.62, -1.33] as const, FAIXA = 0.38;
+/** O posto de guarda, encostado no portão, e as duas sentinelas, uma de cada lado dele. */
+export const POSTO_EM = { x: -0.8, z: 2.47 } as const;
+export const SENTINELAS: readonly Ponto[] = [{ x: -0.53, z: 2.5 }, { x: 0.58, z: 2.5 }];
 /** A prefeitura: uma pracinha no meio da primeira caixa, fora dos lotes. */
 export const PRACA = { x: 0, z: -0.42, area: 'encomenda' as AreaId } as const;
 

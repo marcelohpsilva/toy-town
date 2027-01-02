@@ -73,7 +73,8 @@ export const FORNO = { desde: 3, limite: 0.05 };
 export const TORRE = { acada: [100 * SEGUNDO, 90 * SEGUNDO, 80 * SEGUNDO], vale: [8, 12, 16], cabem: 2, lugares: 6 };
 /** O quartel. Cada soldado sai em ronda, cata e volta em `volta`, só com o jogo aberto. */
 export const QUARTEL = {
-  volta: 50 * SEGUNDO, traz: 2, treino: 5, /** Lugares no nível 1; cada nível traz mais um. */ lugares: 2,
+  volta: 50 * SEGUNDO, traz: 2, treino: 5, /** Quantos saem em ronda atrás de sucata, por maior que seja a tropa. */ rondam: 3,
+  /** O posto de guarda de cada caixa: quanto custa erguer e quantos cabem. */ posto: 20, porPosto: 2,
   /** O que cada nível pede e dá. `escudo` é quanto dura a proteção; `recarga`, a munição de um escudo inteiro, em sucata. */
   niveis: [
     { prefeitura: 1, preco: 30, moeda: 'sucata', escudo: 15 * MINUTO, recarga: 10 },

@@ -330,6 +330,8 @@ export const RECEITAS = {
   alarmada: efeito('Quartel', 'Alarme de latinhas', -17, 5, X.alarmada),
   ordem: efeito('Prefeitura', 'Martelo da prefeitura', -18, 5, X.ordem),
   fanfarra: efeito('Prefeitura', 'Fanfarra de posse', -16.5, 5, X.fanfarra),
+  apito: efeito('Prefeitura', 'Apito dos soldados', -20, 5, X.apitinho),
+  quac: efeito('Prefeitura', 'Patinho de borracha', -23, 6, X.quac),
   apitaco: efeito('Prefeitura', 'Passeata', -18, 5, X.apitaco),
   tocToc: efeito(V, 'Alguém na porta', -19, 5, X.tocToc),
   portaBate: efeito(V, 'Porta batida', -15.5, 5, X.portaBate),

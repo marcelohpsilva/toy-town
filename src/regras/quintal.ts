@@ -37,8 +37,10 @@ export function catar(c: Cidade, id: number): Montinho | null {
   return m;
 }
 
+/** Só alguns saem em ronda: com 26 soldados catando, a sucata não teria mais graça. */
+const rondam = (c: Cidade): number => Math.min(QUARTEL.rondam, c.tropa.length);
 /** Onde cada soldado está na ronda, de 0 (saindo) a 1 (chegando com a sucata). */
-export function rondas(c: Cidade, relogio = c.ronda): number[] { const n = achar(c, 'quartel') ? c.tropa.length : 0; return Array.from({ length: n }, (_, i) => (relogio / QUARTEL.volta + i / n) % 1); }
+export function rondas(c: Cidade, relogio = c.ronda): number[] { const n = achar(c, 'quartel') ? rondam(c) : 0; return Array.from({ length: n }, (_, i) => (relogio / QUARTEL.volta + i / n) % 1); }
 
 /** Passa o tempo no quintal. Devolve a sucata que os soldados trouxeram, que já entrou no bolso. */
 export function passarQuintal(c: Cidade, tempo: number, aberto: boolean): number {
@@ -53,7 +55,7 @@ export function passarQuintal(c: Cidade, tempo: number, aberto: boolean): number
   const quartel = achar(c, 'quartel')?.predio;
   if (!quartel || !aberto || !c.tropa.length) return 0;
   // espalhados na ronda, os soldados chegam um de cada vez
-  const vezes = () => Math.floor((c.ronda / QUARTEL.volta) * c.tropa.length), antes = vezes();
+  const vezes = () => Math.floor((c.ronda / QUARTEL.volta) * rondam(c)), antes = vezes();
   c.ronda += tempo * forca(quartel);
   return receber(c, 'sucata', (vezes() - antes) * QUARTEL.traz);
 }

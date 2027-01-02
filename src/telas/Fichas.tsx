@@ -18,7 +18,7 @@ import { juntas } from './Comum';
 import { CaraDe, duracao, Figura, numero, Valor } from './Figura';
 import { Oficina } from './Fabrica';
 import { DoFilhote, DoPet, DoVizinho, Embora, Morar, Rumo, OsPets, Quarteto, Relacoes } from './Gente';
-import { Cofre, Construir, DaCaixa, DoPredio, DoSoldado, Recursos, Vender } from './Obras';
+import { Cofre, Construir, DaCaixa, DoPredio, DoSoldado, Mandar, Recursos, Vender } from './Obras';
 import { CidadeInteira, DaPrefeitura, Eleicao } from './Prefeitura';
 import { Chave, Volumes } from './Paineis';
 import { Tutorial } from './Tutorial';
@@ -152,6 +152,7 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'caixa') return <DaCaixa jogo={jogo} c={c} area={f.area} />;
   if (f.tipo === 'vender') return <Vender jogo={jogo} c={c} onde={f.onde} />;
   if (f.tipo === 'recursos') return <Recursos jogo={jogo} c={c} />;
+  if (f.tipo === 'mandar') return <Mandar jogo={jogo} c={c} area={f.area} />;
   if (f.tipo === 'soldado') return <DoSoldado jogo={jogo} c={c} id={f.id} />;
   if (f.tipo === 'cidadeInteira') return <CidadeInteira jogo={jogo} c={c} />;
   if (f.tipo === 'prefeitura') return <DaPrefeitura jogo={jogo} c={c} />;
@@ -192,7 +193,7 @@ export function PapelAberto({ jogo }: { jogo: Jogo }) {
   return (
     <div ref={ref} className={`papel de-${tipo}`} role="dialog" aria-modal={presa}>
       <Conteudo jogo={jogo} f={f} c={jogo.partida.cidade} />
-      {!semFechar && <button className="tecla redonda fecha" aria-label="Fechar" onClick={() => { jogo.motor.tocar('clique'); jogo.abrirFicha(null); }}><Figura nome="fechar" tam={20} /></button>}
+      {!semFechar && <button className="tecla redonda fecha" aria-label="Fechar" onClick={() => { jogo.motor.tocar('clique'); if (tipo === 'soldado' || tipo === 'mandar') jogo.voltarAoQuartel(); else jogo.abrirFicha(null); }}><Figura nome="fechar" tam={20} /></button>}
     </div>
   );
 }

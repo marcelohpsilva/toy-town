@@ -9,7 +9,7 @@ import { passar } from '../src/regras/tempo';
 import { alvo } from '../src/regras/humor';
 import { moradias, moradorDe, predios } from '../src/regras/cidade';
 import { AREAS, CAIXAS } from '../src/regras/precos';
-import { escudoResta, lugares } from '../src/regras/quartel';
+import { escudoResta } from '../src/regras/quartel';
 import v3 from './cidades/v3.json';
 import { caixaPronta, poe } from './ajuda';
 import { HERANCA, VERSAO, abrirCopia, comecar, copiar, desfazerTroca, escreverBackup, juntarBackup, lerBackup, lerSalvo, mudou, novoSalvo, renomear, todas, unir, type Salvo } from '../src/regras/salvo';
@@ -75,7 +75,7 @@ describe('da versão 2 para a 3: tipos de sucata, humor e cópias', () => {
   it('sem cidade na mesa, as três viram cópias', () => { const s = ler({ ...velho, emJogo: null }); expect(s.cidade).toBeNull(); expect(s.copias.map((k) => k?.cidade.nome)).toEqual(['Vila a', 'Vila b', 'Vila c']); });
   it('sucata em três partes iguais, oficina pronta, humor 65 e tudo no nível 1', () => {
     const c = ler(velho).cidade!; expect(sucata(c)).toBe(1001); expect(Math.max(...['metal', 'pano', 'plastico'].map((m) => c.recursos[m as 'metal'])) - Math.min(c.recursos.metal, c.recursos.pano, c.recursos.plastico)).toBeLessThanOrEqual(1);
-    expect(c.temOficina).toBe(true); expect(c.moradores[0]).toMatchObject({ nome: 'Paçoca', cores: { touca: '#ffc629' }, enfeite: 'flor', humor: 65, greve: false, imposto: 1 }); expect(c.areas.encomenda![0]).toMatchObject({ tipo: 'barraco', nivel: 2, morador: 3, guardado: 3 }); for (const k of LISTA_DE_COMODOS) expect(c.areas.encomenda![0]!.comodos[k]).toEqual({ nivel: 1, quebrou: null, remendo: 0 });
+    expect(c.temOficina).toBe(true); expect(c.moradores[0]).toMatchObject({ nome: 'Paçoca', cores: { touca: '#ffc629' }, enfeite: 'oculos', humor: 65, greve: false, imposto: 1 }); expect(c.areas.encomenda![0]).toMatchObject({ tipo: 'barraco', nivel: 2, morador: 3, guardado: 3 }); for (const k of LISTA_DE_COMODOS) expect(c.areas.encomenda![0]!.comodos[k]).toEqual({ nivel: 1, quebrou: null, remendo: 0 });
     expect(c.esperando.map((b) => b.nome)).toEqual(['Bento']); expect(c.oficina[0].feitos).toEqual(['sujo']); expect(c.areas.encomenda![3]).toMatchObject({ tipo: 'casa', nivel: 5 });
   });
   it('moradia que estava quebrada passa a ter um cômodo quebrado; mineradora continua para martelar', () => { const l = ler(velho).cidade!.areas.encomenda!; expect(l[1]!.quebrado).toBe(false); expect(LISTA_DE_COMODOS.filter((k) => l[1]!.comodos[k].quebrou !== null)).toHaveLength(1); expect(l[2]).toMatchObject({ quebrado: true, guardado: 80 }); });
@@ -100,7 +100,7 @@ describe('da versão 3 para a 4: a caixa com abas virou quarteirões', () => {
   });
   it('quem morava na caixa continua no mesmo lote, e as caixas abrem na ordem', () => { const [, a, c] = pares[0]; a.areas.caixa.forEach((p, i) => expect(c.areas.encomenda![i]?.tipo ?? null).toBe(p?.tipo ?? null)); const abertas = CAIXAS.filter((k) => c.areas[k]); expect(abertas.slice(0, 4)).toEqual(['encomenda', 'sapato', 'cereal', 'pizza']); expect(AREAS[abertas.at(-1)!].bairro).toBe('varanda'); });
   it('ninguém em greve nem bravo por causa da mudança, e a felicidade já é a das regras novas', () => { for (const [, , c] of pares) for (const x of moradias(c)) { const m = moradorDe(c, x.predio); if (!m) continue; expect(m.greve).toBe(false); expect(m.humor).toBe(alvo(c, x, m)); expect(m.imposto === 1 || m.humor >= 40).toBe(true); } });
-  it('uma mineradora ligada, a outra espera a venda pelo valor inteiro; o quartel tem tropa e escudo cheio', () => { const [, , c] = pares[0], minas = predios(c).filter((x) => x.predio.tipo === 'mineradora'); expect(minas).toHaveLength(2); expect(minas.filter((x) => !x.predio.desligada)).toHaveLength(1); expect(c.tropa.length).toBeGreaterThanOrEqual(lugares(1)); expect(escudoResta(c)).toBeGreaterThan(0); expect(c.notas.length).toBeGreaterThan(1); });
+  it('uma mineradora ligada, a outra espera a venda pelo valor inteiro; o quartel tem tropa e escudo cheio', () => { const [, , c] = pares[0], minas = predios(c).filter((x) => x.predio.tipo === 'mineradora'); expect(minas).toHaveLength(2); expect(minas.filter((x) => !x.predio.desligada)).toHaveLength(1); expect(c.tropa.length).toBeGreaterThanOrEqual(2); expect(escudoResta(c)).toBeGreaterThan(0); expect(c.notas.length).toBeGreaterThan(1); });
   it('a mudança acontece uma vez só: gravada, a cidade volta igual', () => { const s = JSON.parse(JSON.stringify(novo)); expect(ler(s)).toEqual(s); });
   it('a Snow não rouba na primeira visita depois da mudança, e a cidade vive dez dias sem se perder', () => { const c = ler(JSON.stringify(v3)).cidade!; expect(c.snow.visitas).toBe(0); const n = predios(c).length, g = c.moradores.length; passar(c, c.visto + 10 * DIA, false); expect(predios(c)).toHaveLength(n); expect(c.moradores).toHaveLength(g); });
 });

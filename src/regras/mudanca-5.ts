@@ -2,7 +2,7 @@
 // `comPrazo` mexe no texto gravado, antes da conferência; `assentar` termina o serviço com as regras de verdade na mão.
 import { CARTAS_NUMEROS, RELACAO } from './precos.ts';
 import { NOVIDADES, relacao } from './conteudo/index.ts';
-import { casaDe, receber, type Carta, type Cidade } from './cidade.ts';
+import { casaDe, caixasAbertas, receber, type Carta, type Cidade } from './cidade.ts';
 import { incomodos } from './correio.ts';
 import { rua } from './humor.ts';
 
@@ -23,6 +23,8 @@ export function assentar(c: Cidade): void {
   for (const [k, r] of Object.entries(c.relacoes)) { const [a, b] = k.split('-').map((n) => quem.get(Number(n))?.tipo), rixa = !a || !b || relacao(a, b) > 0 || relacao(b, a) > 0; r.valor = Math.max(r.valor, rixa ? RELACAO.desafeto : 0); }
   // oficina: quem saiu do monte ia embora depois do conserto. Agora espera a vez na vaga, como todo mundo, e fica
   for (const s of c.oficina) if (s.origem === 'monte') s.origem = 'chegada';
+  // soldados: um para cada caixa aberta, com o treino que já tinham. Os primeiros postos são de graça, e quem sobra fica no quartel
+  if (!c.postos.length) { const l = caixasAbertas(c); c.tropa.forEach((s, i) => { if (!l[i]) return; c.postos.push(l[i]); s.posto = l[i]; }); }
   // cartas: ficam as duas mais urgentes, com dez minutos novos. As outras somem, e presente fechado entra no estoque.
   const r = rua(c), velhas = c.cartas; c.cartas = [];
   for (const k of velhas) if (k.presente) receber(c, 'sucata', k.presente);
