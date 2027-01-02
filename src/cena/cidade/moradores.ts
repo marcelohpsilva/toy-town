@@ -75,6 +75,8 @@ export interface Ator {
   boca?: THREE.Vector3 | null;
   /** Está numa cena que não pode ser interrompida por mudança nenhuma: a despedida, a posse, a festa. */
   preso?: boolean;
+  /** No meio de uma cena do próprio quintal: ninguém o chama para outra coisa. */
+  ocupado?: boolean;
   /** Passeando: quanto tempo ainda fica parado olhando a vista. */
   fora?: number | null;
   /** O que o balão dele pede, além do conserto e da casa. */
@@ -218,7 +220,7 @@ export class Elenco {
     if (i < 0) return;
     this.gente.splice(i, 1);
     if (a.papo) this.encerrar(a);
-    a.atua = a.posto = a.naPose = a.boca = null; a.preso = false;
+    a.atua = a.posto = a.naPose = a.boca = null; a.preso = a.ocupado = false;
     if (this.parado === a) this.parado = null;
     this.largarMala(a); this.grupo.remove(a.balao.sprite);
     a.b.raiz.visible = false; if ('solta' in a.b) a.b.solta.cabeca = null;
@@ -239,9 +241,9 @@ export class Elenco {
     a.anda = null; a.atua = null; a.voo = { de: new THREE.Vector3(a.x, Math.max(chaoEm(a), this.noAlto(a) ? a.b.raiz.position.y : 0), a.z), t: 0, dura: 1.05, alto: para.y === undefined ? 2.1 : 1.1, para };
     this.dizer(a, 'boing', 0.8); this.m.sopros.soltar('poeira', P.set(a.x, chaoEm(a) + 0.02, a.z), D.set(0, 0.5, 1), 0.9);
   }
-  private noLar(a: Ator): boolean { return a.papel === 'mora' && !a.anda && !a.papo && !a.voo && !a.atua && !a.posto && a.fora == null && a !== this.parado; }
+  private noLar(a: Ator): boolean { return a.papel === 'mora' && !a.anda && !a.papo && !a.voo && !a.atua && !a.posto && a.fora == null && !a.ocupado && a !== this.parado; }
   /** Pode largar o que está fazendo para entrar numa cena? Quem espera, está quebrado ou debaixo da lupa, não. */
-  livre(a: Ator | undefined): boolean { return !!a && a.papel === 'mora' && !a.preso && !a.voo && !a.atua && !a.posto && !a.mala && !a.estragos.length && a !== this.parado; }
+  livre(a: Ator | undefined): boolean { return !!a && a.papel === 'mora' && !a.preso && !a.voo && !a.atua && !a.posto && !a.mala && !a.ocupado && !a.estragos.length && a !== this.parado; }
   /** O lugar dele agora: o posto, se tiver um, ou a porta de casa. */
   private lugarDe(a: Ator): Posto { return a.posto ?? this.lugar(a.papel, a.vaga); }
   /** Leva alguém a um ponto, no jeito de andar que a situação pede. */
@@ -249,6 +251,8 @@ export class Elenco {
     this.irPara(a, para, pressa, () => { a.atua = null; aoChegar(); });
     if (a.anda && humor !== 'normal') a.atua = (g) => { const q = a.anda?.passo; if (q) andaAssim(g, a.tipo, (q.n + q.u) * 0.58, humor); };
   }
+  /** Anda por dentro do próprio lote, sem dar a volta pela rua. */
+  andarPor(a: Ator, l: readonly Ponto[], aoChegar: () => void, pressa = 1.05): void { if (a.papo) this.encerrar(a); a.atua = null; a.espera = 0; a.fora = null; a.dx = a.dz = 0; a.aoChegar = aoChegar; a.anda = new Caminhada(new Rota([{ x: a.x, z: a.z }, ...l], 0.1), a.tipo, a.b.escala, pressa); }
   /** De volta para onde devia estar, de braços cruzados ou contente. */
   paraCasa(a: Ator, humor: 'bravo' | 'feliz' | 'normal' = 'normal'): void { const l = this.lugarDe(a); this.levar(a, l, humor, () => { a.gira = l.giro; }); }
   /** Dá um posto fora de casa, com a pose de quem está nele. Null manda voltar. */

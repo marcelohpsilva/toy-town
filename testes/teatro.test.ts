@@ -10,6 +10,8 @@ import { ATUACOES, type CenaDeCasa } from '../src/cena/teatro/index';
 import { AMIGOS, BATE_BOCA, BOING, CARETA, PIRRACAS, nuvem } from '../src/cena/teatro/rua';
 import { CENAS_JUNTOS } from '../src/cena/teatro/juntos';
 import { FURIA, calma } from '../src/cena/teatro/furia';
+import { atuar, cenaDeQuintal } from '../src/cena/teatro/quintal';
+import { FUNCOES } from '../src/regras/conteudo/pessoas';
 import { PERSONAGENS, TIPOS, type Tipo } from '../src/regras/conteudo';
 import { RECEITAS } from '../src/som/receitas';
 
@@ -55,5 +57,11 @@ describe('na rua', () => {
     expect(passar(BOING, ['palhaco', 'urso'])).toBeNull();
     for (const [a, b, c] of Object.values(AMIGOS)) for (const l of [1, -1] as const) expect(passar(c, [a, b], l), `${a} e ${b}`).toBeNull();
     for (const t of TIPOS) { const em = PERSONAGENS[t].desafeto; for (const c of [CARETA, BATE_BOCA, { dura: 11, faz: (e, g, i) => nuvem(e, g, i, e.t - 8) } as CenaDeCasa]) expect(passar(c, [t, em], 1, 1 / 10), `${t} e ${em}`).toBeNull(); }
+  });
+});
+describe('no quintal, sem ninguém pedir', () => {
+  const MORADORES = TIPOS.filter((t) => t !== 'soldado');
+  it.each(MORADORES)('%s: planta, rega, canta, a mania dele e o expediente, nos três humores', (t) => {
+    for (const q of ['planta', 'rega', 'canta', 'propria', 'servico'] as const) { const c = cenaDeQuintal(t, q); if (!c) { expect(q === 'servico' && !FUNCOES[t], `${t} sem ${q}`).toBe(true); continue; } expect(c.dura).toBeLessThan(25); for (const h of ['bravo', 'feliz', 'normal'] as const) expect(passar({ dura: c.dura, faz: (e, g) => atuar(e, g, c, h) }, [t], 1, 1 / 12), `${t} ${q} ${h}`).toBeNull(); }
   });
 });

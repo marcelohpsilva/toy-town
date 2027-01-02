@@ -36,6 +36,7 @@ import { assentar, modelo } from '../cidade/erguer';
 import { Terrenos } from '../cidade/terreno';
 import type { Maquete } from '../cidade/maquete';
 import { Robozinhos } from '../cidade/robozinhos';
+import { Quintais } from '../cidade/quintais';
 import { Mineradora } from '../cidade/mineradora';
 import { Elenco, type Ator } from '../cidade/moradores';
 import { Oficio } from '../cidade/oficio';
@@ -86,7 +87,7 @@ export class CenaCidade extends Cena {
   readonly bairros: Bairros;
   /** Tudo o que é do centro da cidade: prefeitura, oficina e monte. Quando a caixa da tela é outra, fica parado no lugar dele, e não some. */
   private doCentro = new THREE.Group();
-  private terrenos: Terrenos; readonly prefeitura: PredioDaPrefeitura; readonly bichos: Bichos; readonly eventos: Eventos; private monte: Monte; private tropa: Tropa; private postos: Postos; readonly robozinhos: Robozinhos;
+  private terrenos: Terrenos; readonly prefeitura: PredioDaPrefeitura; readonly bichos: Bichos; readonly eventos: Eventos; private monte: Monte; private tropa: Tropa; private postos: Postos; readonly robozinhos: Robozinhos; readonly quintais: Quintais;
   readonly elenco: Elenco;
   private bancada: OficinaDaAba;
   private visita: VisitaDaSnow;
@@ -133,7 +134,7 @@ export class CenaCidade extends Cena {
   constructor(m: Mundo) {
     super(m);
     const env = m.reflexo;
-    this.bairros = new Bairros(env); this.terrenos = new Terrenos(env); this.prefeitura = new PredioDaPrefeitura(m); this.monte = new Monte(env); this.elenco = new Elenco(m); this.tropa = new Tropa(env); this.postos = new Postos(m); this.robozinhos = new Robozinhos(m); this.bancada = new OficinaDaAba(env); this.rua = new Rua(m, this.elenco); this.bichos = new Bichos(m, this.elenco);
+    this.bairros = new Bairros(env); this.terrenos = new Terrenos(env); this.prefeitura = new PredioDaPrefeitura(m); this.monte = new Monte(env); this.elenco = new Elenco(m); this.tropa = new Tropa(env); this.postos = new Postos(m); this.robozinhos = new Robozinhos(m); this.bancada = new OficinaDaAba(env); this.rua = new Rua(m, this.elenco); this.quintais = new Quintais(m, this.elenco); this.bichos = new Bichos(m, this.elenco);
     this.eventos = new Eventos(m, this.elenco, { sacode: (i) => this.obras[i]?.balancar(), discursa: (t) => { this.prefeitura.discursar(t, 'orgulho'); this.aoEvento('passeata'); } });
     this.visita = new VisitaDaSnow(m, this.elenco, {
       rouba: (a) => m.partida?.snowRouba(a) ?? null, vai: () => { const v = this.vindo?.v; this.vindo = null; if (v) m.partida?.snowVai(v); }, soldado: (id) => this.cidade?.tropa.find((q) => q.id === id), sacode: (i) => this.obras[i]?.balancar(), derruba: (i) => this.terrenos.derrubar(i), recado: (t) => m.recado(t, 'aviso'),
@@ -143,7 +144,7 @@ export class CenaCidade extends Cena {
     this.cupula = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.cupula.visible = false; this.cupula.raycast = () => {}; this.cupula.scale.set(3.5, 2.4, 4.1); this.cupula.position.set(0, 0, -0.5);
     this.doCentro.add(this.prefeitura.raiz, this.monte.raiz, this.monte.voadoras, this.bancada.raiz, this.bancada.banco);
     this.bairros.grupo.add(this.postos.longe, this.robozinhos.grupo);
-    this.raiz.add(this.bairros.grupo, this.postos.perto, this.doCentro, this.terrenos.grupo, this.elenco.grupo, this.tropa.grupo, this.rua.grupo, this.eventos.grupo, this.bichos.grupo, this.oficio.grupo, this.visita.grupo, this.cupula, this.seta.sprite, ...this.placas.map((p) => p.raiz));
+    this.raiz.add(this.bairros.grupo, this.postos.perto, this.doCentro, this.terrenos.grupo, this.elenco.grupo, this.tropa.grupo, this.rua.grupo, this.quintais.grupo, this.eventos.grupo, this.bichos.grupo, this.oficio.grupo, this.visita.grupo, this.cupula, this.seta.sprite, ...this.placas.map((p) => p.raiz));
     this.museu = new Ensaio(env, { som: () => {}, voz: () => {}, sopro: () => {}, tremer: () => {}, luz: () => {} }, 0.34); this.museu.letreiro = 1.3; this.museu.comecar([]); this.raiz.add(this.museu.grupo);
     this.rua.aoAcabarBriga = (de, em, apartou) => { m.partida?.acabarBriga(de, em, apartou); };
     this.raiz.visible = false; m.quintal.cena.add(this.raiz);
@@ -190,7 +191,7 @@ export class CenaCidade extends Cena {
     const { quintal: q } = this.m;
     this.raiz.visible = this.emCena = this.m.palco.sombraAlternada = this.m.palco.sombraParada = this.m.palco.naCidade = false; this.agenda = []; this.emObra.clear(); this.ficha = null;
     this.ensaio = this.mira = this.lar = this.muda = null; this.armado = -1; this.vaiEnsinar = false;
-    this.visita.parar(); this.vindo = null; this.elenco.trambolho.estacionar(); this.rua.parar(); this.eventos.parar(); this.bichos.parar(); this.oficio.parar(); this.foco = null;
+    this.visita.parar(); this.vindo = null; this.elenco.trambolho.estacionar(); this.rua.parar(); this.quintais.parar(); this.eventos.parar(); this.bichos.parar(); this.oficio.parar(); this.foco = null;
     q.esconderCidade(false); q.emprestar(false); lente.k = 0;
   }
   duracao(anim: Anim): number { return anim === 'coro' ? CORO.fim : anim === 'tonto' ? 5 : 1e9; }
@@ -333,7 +334,7 @@ export class CenaCidade extends Cena {
     if (c && this.aEscrever) { dura = this.maquete.escrever(c.nome); for (let q = 0; q < dura; q += 0.62) m.dizer('giz', { vol: 0.9 }, q); m.dizer('achado', { tom: 2 }, dura + 0.1); this.ocioso = 0; } else this.bairros.batizar(c?.nome ?? '');
     this.aEscrever = false;
     // o que estava no ar já é do jogador: os contadores mostram tudo
-    if (ja) { m.recolherTudo(); this.agenda = []; this.emObra.clear(); this.vaiEnsinar = false; this.visita.parar(); this.vindo = null; this.eventos.parar(); this.rua.parar(); this.oficio.parar(); this.bichos.parar(); this.foco = null; }
+    if (ja) { m.recolherTudo(); this.agenda = []; this.emObra.clear(); this.vaiEnsinar = false; this.visita.parar(); this.vindo = null; this.eventos.parar(); this.rua.parar(); this.quintais.parar(); this.oficio.parar(); this.bichos.parar(); this.foco = null; }
     this.vizinhanca(de); this.bancada.ajustar(!!c?.temOficina); this.erguer(); this.sede(true); this.alojar(); this.tinhaEscudo = !!c && protegida(c);
     this.monte.encher(c ? c.monte.punhados / MONTE.cabe : 0, ja);
     this.elenco.trambolho.estacionar();
@@ -575,7 +576,7 @@ export class CenaCidade extends Cena {
     // quem já está olhando a briga aparta com um toque; quem não está vai ver
     const cena = this.rua.ondeEsta(a); if (cena) { if (this.foco && this.rua.briga) { this.rua.apartar(); return; } if (!this.foco) { this.rua.olhou(); this.assistir(cena); } return; }
     if (this.eventos.em(a)) { const o = this.eventos.cena; if (o && !this.foco) { this.eventos.olhou(); this.assistir(o.onde, o.nome !== 'despedida'); } return; }
-    elenco.cutucar(a); this.ondeMora(a);
+    if (!this.quintais.tocar(a)) elenco.cutucar(a); this.ondeMora(a);
     const diz = this.oficio.fala(a, c); if (diz) { m.recado(diz, 'martelo'); return; }
     if (a.servico !== null) { m.pedirOficina(a.servico); return; }
     if (a.papel === 'maquina') { if (!this.elenco.trambolho.trabalhando) m.pedirOficina('corda'); else m.abrirFicha({ tipo: 'maquina' }); }
@@ -941,7 +942,7 @@ export class CenaCidade extends Cena {
   }
   private chove = 0;
   /** Quem tem cachorro ou galinha de alarme sabe cinco segundos antes. */
-  private anunciar(v: Visita, c: Cidade): void {
+  private anunciar(v: Visita, c: Cidade): void { this.quintais.parar();
     const { m } = this; this.vindo = { v, t: v.aviso ? 5 : 0 }; if (!v.aviso) return;
     const x = v.aviso.onde ? c.areas[v.aviso.onde.area]?.[v.aviso.onde.lote] : null;
     if (v.aviso.que === 'cachorro' && x?.morador != null) { this.bichos.avisar(x.morador, -1); m.recado('O cachorro ouviu a Snow chegando. Cinco segundos!', 'aviso'); } else { m.dizer('alarmada'); if (v.aviso.onde) this.obras[indice(v.aviso.onde)]?.balancar(); m.recado('A galinha de alarme disparou: a Snow vem aí!', 'alarme'); }
@@ -997,7 +998,8 @@ export class CenaCidade extends Cena {
     if (c) { this.oficio.avancar(dt, livre && !this.ensaio, c); this.aRua(dt, c, livre); }
     const rua = livre && !this.ensaio && !this.visita.passando && !this.vindo;
     this.eventos.avancar(dt, rua && !this.rua.ocupada && !this.ficha); this.rua.avancar(dt, rua && !this.eventos.ocupado && !this.eventos.pendente, c); this.bichos.avancar(dt, rua && !this.rua.ocupada && !this.eventos.ocupado, c);
-    elenco.caseiros = !!this.ensaio; elenco.avancar(dt, t, anim); this.rua.fechar(); this.eventos.fechar(); this.bichos.fechar(); this.oficio.fechar(); this.expor(dt, c); if (c) this.seguirARua(dt);
+    this.quintais.avancar(dt, c, rua && this.recuo < LONGE.meio);
+    elenco.caseiros = !!this.ensaio; elenco.avancar(dt, t, anim); this.rua.fechar(); this.quintais.fechar(); this.eventos.fechar(); this.bichos.fechar(); this.oficio.fechar(); this.expor(dt, c); if (c) this.seguirARua(dt);
     if (c) {
       const q = achar(c, 'quartel')?.predio, falta = c.ronda - (this.ronda += q && !this.ensaio ? dt * 1000 * forca(q) : 0);
       this.ronda += Math.abs(falta) > 1500 ? falta : falta * (1 - Math.exp(-2 * dt));
