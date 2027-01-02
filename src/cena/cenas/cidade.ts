@@ -1,4 +1,7 @@
 // A cidade: a caixa da tela de verdade, com as construções e quem mora nelas, e os outros bairros em volta, em versão leve. Cada toque vira uma ação da partida, e cada acontecimento da partida vira movimento e som.
+import type { TarefaId } from '../../regras/conteudo/pazes';
+import { Ensaio } from '../teatro/ensaio';
+import { exposta } from '../teatro/juntos';
 import * as THREE from 'three';
 import { sorteio } from '../../nucleo/matematica';
 import type { NomeDaFigura } from '../../nucleo/figuras';
@@ -117,6 +120,14 @@ export class CenaCidade extends Cena {
   /** O tutorial está para subir. Até lá a cena não aceita toques. */
   private vaiEnsinar = false;
 
+  /** As obras feitas a dois, expostas no quintal de um deles até o dia seguinte. */
+  private museu: Ensaio;
+  private expor(dt: number, c: Cidade | null): void {
+    const e = this.museu; e.abrirQuadro(dt); this.museu.grupo.visible = !this.ensaio;
+    for (const x of c?.expostos ?? []) { if (x.area !== c!.aberta) continue; const i = x.quem.map((id) => c!.areas[x.area]?.findIndex((p) => p?.morador === id) ?? -1).find((n) => n >= 0); if (i === undefined) continue; if (this.rua.encenando.some((a) => a.qual === x.que)) continue; const o = noLote(i, 'obra'); this.expoe(x.que, o.x / 0.34, o.z / 0.34, LOTES[i].y / 0.34); }
+    e.fecharQuadro();
+  }
+  private expoe(que: TarefaId, x: number, z: number, y: number): void { this.museu.grupo.position.y = y * 0.34; exposta(this.museu, que, x, z, this.museu.t); }
   constructor(m: Mundo) {
     super(m);
     const env = m.reflexo;
@@ -130,6 +141,7 @@ export class CenaCidade extends Cena {
     this.cupula = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.cupula.visible = false; this.cupula.raycast = () => {}; this.cupula.scale.set(3.5, 2.4, 4.1); this.cupula.position.set(0, 0, -0.5);
     this.doCentro.add(this.prefeitura.raiz, this.monte.raiz, this.monte.voadoras, this.bancada.raiz, this.bancada.banco);
     this.raiz.add(this.bairros.grupo, this.doCentro, this.terrenos.grupo, this.elenco.grupo, this.tropa.grupo, this.rua.grupo, this.eventos.grupo, this.bichos.grupo, this.oficio.grupo, this.visita.grupo, this.cupula, this.seta.sprite, ...this.placas.map((p) => p.raiz));
+    this.museu = new Ensaio(env, { som: () => {}, voz: () => {}, sopro: () => {}, tremer: () => {}, luz: () => {} }, 0.34); this.museu.letreiro = 1.3; this.museu.comecar([]); this.raiz.add(this.museu.grupo);
     this.rua.aoAcabarBriga = (de, em, apartou) => { m.partida?.acabarBriga(de, em, apartou); };
     this.raiz.visible = false; m.quintal.cena.add(this.raiz);
     this.elenco.aoChegar = (a) => this.chegou(a);
@@ -258,7 +270,7 @@ export class CenaCidade extends Cena {
     if (ev && !ev.visto) { const k = `zoom|${ev.nome}`, nova = !c.cenas[k] || ev.nome === 'despedida'; if (nova && this.ocioso > (ev.nome === 'despedida' ? 0 : 1.5)) { c.cenas[k] = ['1']; this.eventos.olhou(); this.olhar({ ...ev.onde, largo: ev.nome !== 'despedida', fica: ev.nome === 'despedida' }); } return; }
     // bagunça de pet é uma por dia, então vale sempre a visita; os números com o preferido, só na estreia
     if (pet && !pet.visto && this.ocioso > 0.6) { pet.visto = true; if (!pet.chave || !c.cenas[pet.chave]) { if (pet.chave) c.cenas[pet.chave] = ['1']; this.olhar({ ...pet.onde, largo: pet.largo, fica: true }); return; } }
-    if (o && !pet && this.ocioso > (this.rua.encenando.some((x) => x.que === 'boing') ? 0.6 : 2.2)) { this.rua.olhou(); this.olhar({ ...o }); }
+    if (o && !pet && this.ocioso > (this.rua.encenando.some((x) => x.que === 'boing') ? 0.6 : 2.2)) { this.rua.olhou(); this.olhar({ ...o, fica: this.rua.encenando.some((x) => x.ver) }); }
   }
   /** A cena que está esperando plateia, e a casa de onde sai o convite. */
   private get convite(): { x: number; y: number; z: number } | null {
@@ -405,6 +417,7 @@ export class CenaCidade extends Cena {
     else if (a.que === 'resolveu') { for (const k of a.cartas) { const x = elenco.ator(k.de); if (x) { if (x.posto && x.pede) { x.pede = null; elenco.postar(x, null, null, 'feliz'); } elenco.comemorar(x, 0.15); this.brilhar(x.vaga); } } elenco.sincronizar(c); }
     else if (a.que === 'limpou') { if (a.onde.area === c.aberta) { const i = indice(a.onde), o = noLote(i, 'casa'); m.dizer('esfrega'); this.brilhar(i); for (let q = 0; q < 5; q++) m.sopros.soltar('poeira', P.set(o.x, LOTES[i].y + 0.1, o.z + 0.3), D.set(Math.cos(q * 1.3), 0.6, Math.sin(q * 1.3)), 0.9); } }
     else if (a.que === 'aparelho') { const x = elenco.ator(a.de), y = elenco.ator(a.em); m.dizer('consertou', { vol: 0.8 }); for (const z of [x, y]) if (z) elenco.comemorar(z, 0.2); }
+    else if (a.que === 'juntos') { const [de, em] = a.exposto.quem; this.eventos.parar(); this.rua.parar(); this.rua.pedir({ que: 'cena', ver: true, qual: a.exposto.que, de, em, texto: `Eles ${a.exposto.frase}` }); }
     else if (a.que === 'mediou') { const x = elenco.ator(a.certo), y = elenco.ator(a.outro); if (x) elenco.comemorar(x, 0.2); if (y) elenco.assustar(y, 0.3); }
     else if (a.que === 'presente') { const x = elenco.ator(a.de), y = elenco.ator(a.em); m.dizer('achado', { vol: 0.8 }); if (x && y) this.rua.pedir({ que: 'cena', qual: 'prato', de: a.de, em: a.em }); }
     else if (a.que === 'briga') { const x = elenco.ator(a.de); if (a.sucata) m.estourar('sucata', P.set((x?.x ?? 0) + (x?.dx ?? 0), 0.5, (x?.z ?? 1.7) + (x?.dz ?? 0)).clone(), a.sucata); if (a.apartou) m.recado(a.sucata === null ? 'Apartados. Eles já brigaram hoje, e esta não contou.' : 'Apartados. A relação dos dois sobe 3.', 'coracao'); else if (a.sucata) m.recado(`Brigaram até o fim: ${a.sucata} de sucata no chão, e a relação cai 5.`, 'briga'); this.aoEvento('briga'); }
@@ -966,7 +979,7 @@ export class CenaCidade extends Cena {
     if (c) { this.oficio.avancar(dt, livre && !this.ensaio, c); this.aRua(dt, c, livre); }
     const rua = livre && !this.ensaio && !this.visita.passando && !this.vindo;
     this.eventos.avancar(dt, rua && !this.rua.ocupada && !this.ficha); this.rua.avancar(dt, rua && !this.eventos.ocupado && !this.eventos.pendente, c); this.bichos.avancar(dt, rua && !this.rua.ocupada && !this.eventos.ocupado, c);
-    elenco.caseiros = !!this.ensaio; elenco.avancar(dt, t, anim); this.rua.fechar(); this.eventos.fechar(); this.bichos.fechar(); this.oficio.fechar(); if (c) this.seguirARua(dt);
+    elenco.caseiros = !!this.ensaio; elenco.avancar(dt, t, anim); this.rua.fechar(); this.eventos.fechar(); this.bichos.fechar(); this.oficio.fechar(); this.expor(dt, c); if (c) this.seguirARua(dt);
     if (c) {
       const q = achar(c, 'quartel')?.predio, falta = c.ronda - (this.ronda += q && !this.ensaio ? dt * 1000 * forca(q) : 0);
       this.ronda += Math.abs(falta) > 1500 ? falta : falta * (1 - Math.exp(-2 * dt));

@@ -17,6 +17,8 @@ const NO_LOTE = {
   casa: { x: 0.36, z: -0.26 }, frente: { x: -0.36, z: 0.44 }, porta: { x: 0.3, z: 0.5 }, placa: { x: 0, z: -0.05 },
   /** O bicho, a churrasqueira e a malinha dos pets. */
   pet: { x: -0.6, z: 0.02 }, cria: { x: 0.02, z: 0.64 }, grelha: { x: -0.56, z: -0.5 }, cerca: { x: 0, z: 0 },
+  /** A obra que dois vizinhos fizeram juntos, exposta por um dia. */
+  obra: { x: -0.62, z: 0.34 },
 } as const;
 export type Canto = keyof typeof NO_LOTE;
 /** `lado` diz para onde a rua não está: 1 direita, -1 esquerda. */

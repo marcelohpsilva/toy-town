@@ -6,22 +6,24 @@ import { clima } from '../../regras/cidade';
 import { provoca, relacao, type Tipo } from '../../regras/conteudo';
 import { DUPLAS } from '../../regras/conteudo/duplas';
 import { moradias, moradorDe } from '../../regras/cidade';
-import { nivel, proximaCena, temAparelho } from '../../regras/relacoes';
+import { melhores, nivel, proximaCena, temAparelho } from '../../regras/relacoes';
 import type { Pirraca } from '../../regras/vida';
 import { NA_CIDADE, VOZES } from '../gente';
 import type { Mundo } from '../mundo';
 import { Ensaio, type Bastidor } from '../teatro/ensaio';
-import { CENAS_DA_DUPLA } from '../teatro/duplas';
+import { CENAS_DA_DUPLA as DO_TRIO } from '../teatro/duplas';
+import { CENAS_JUNTOS } from '../teatro/juntos';
 import type { CenaDeCasa } from '../teatro/index';
 import { AMIGOS, BATE_BOCA, BOING, CARETA, MARCA, NUVEM, nuvem, pirracaDe } from '../teatro/rua';
 import type { Ator, Elenco } from './moradores';
 import { PALCOS, chaoEm, type Ponto } from './planta';
 
+const CENAS_DA_DUPLA = { ...DO_TRIO, ...CENAS_JUNTOS };
 /** Um palmo do palco da rua: do tamanho dos bonecos da cidade. */
 const PALMO = 0.375, FRENTE = -Math.PI / 2, D = new THREE.Vector3();
 const sorte = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
 export type Que = 'boing' | 'pirraca' | 'careta' | 'boca' | 'nuvem' | 'amigos' | 'cena';
-export interface Ato { que: Que; de: number; em: number; /** Qual cena da dupla, o texto dela, e se é briga de verdade. */ qual?: string; texto?: string; briga?: boolean; aoFim?: (apartou: boolean) => void }
+export interface Ato { que: Que; de: number; em: number; /** Qual cena da dupla, o texto dela, e se é briga de verdade. */ qual?: string; texto?: string; briga?: boolean; /** O jogador acabou de pedir esta cena: a câmera vai ver, mesmo que não seja a primeira vez. */ ver?: boolean; aoFim?: (apartou: boolean) => void }
 interface Cartaz extends Ato { a: Ator; b: Ator; cena: CenaDeCasa; onde: Ponto; fase: 'convida' | 'chama' | 'vira' | 'corre'; estreia: boolean; t: number; chegaram: number; solta: number; visto: boolean; apartou?: boolean }
 interface Palco { e: Ensaio; x: Cartaz | null }
 /** De quanto em quanto tempo a rua inventa alguma coisa por conta própria. */
@@ -67,7 +69,7 @@ export class Rua {
     // só encena quem mora na caixa que está na tela
     if (!this.elenco.ator(x.de) || !this.elenco.ator(x.em)) return;
     if ([...this.fila, ...this.palcos.flatMap((p) => p.x ?? [])].some((y) => y.que === x.que && y.de === x.de && y.em === x.em)) return;
-    if (x.que === 'boing') this.fila.unshift(x); else this.fila.push(x);
+    if (x.que === 'boing' || x.ver) this.fila.unshift(x); else this.fila.push(x);
     while (this.fila.length > 4) this.fila.splice(this.fila.findIndex((y) => y.que !== 'boing'), 1);
   }
   /** As regras avisaram de uma pirraça. As duplas do trio têm histórias próprias; as outras, a pirraça de sempre. */
@@ -89,7 +91,7 @@ export class Rua {
     const am = l.find((a) => nivel(c, eu.quem, a.quem) === 'amigo'); if (am) this.deAmigos(c, eu, am);
   }
   /** Dois amigos: a cena antiga da dupla deles, ou uma das que servem para qualquer um. */
-  private deAmigos(c: Cidade, a: Ator, b: Ator): void { const q = Object.values(AMIGOS).find(([x, y]) => (x === a.tipo && y === b.tipo) || (x === b.tipo && y === a.tipo)); if (q && Math.random() < 0.4) { const vira = q[0] !== a.tipo; this.pedir({ que: 'amigos', de: vira ? b.quem.id : a.quem.id, em: vira ? a.quem.id : b.quem.id }); } else this.daDupla(c, a, b); }
+  private deAmigos(c: Cidade, a: Ator, b: Ator): void { if (melhores(c, a.quem, b.quem) && Math.random() < 0.55) { this.pedir({ que: 'cena', qual: 'aperto', de: a.quem.id, em: b.quem.id, texto: 'O aperto de mão secreto dos melhores amigos. São onze passos, e eles erram no décimo.' }); return; } const q = Object.values(AMIGOS).find(([x, y]) => (x === a.tipo && y === b.tipo) || (x === b.tipo && y === a.tipo)); if (q && Math.random() < 0.4) { const vira = q[0] !== a.tipo; this.pedir({ que: 'amigos', de: vira ? b.quem.id : a.quem.id, em: vira ? a.quem.id : b.quem.id }); } else this.daDupla(c, a, b); }
   /** Sem nada marcado, a rua se vira: quem está de mal briga, quem fez as pazes se encontra, e a implicância de sempre volta de vez em quando. */
   private inventar(c: Cidade): void {
     const l = this.daqui(c), opcoes: (() => void)[] = [], bravo = (m: Morador) => clima(m) === 'quebra';
@@ -113,9 +115,9 @@ export class Rua {
     const a = this.elenco.ator(x.de), b = this.elenco.ator(x.em);
     if (!a || !b || !this.elenco.livre(a) || !this.elenco.livre(b)) return false;
     const cena = this.cenaDo(x, a.tipo, b.tipo), longe = (o: Ponto) => Math.hypot(o.x - b.x, o.z - b.z) + 0.4 * Math.hypot(o.x - a.x, o.z - a.z);
-    const postos = this.elenco.gente.filter((q) => q !== a && q !== b && !q.anda), onde = PALCOS.filter((o) => !this.palcos.some((q) => q.x && Math.hypot(q.x.onde.x - o.x, q.x.onde.z - o.z) < 1)).sort((o, q) => longe(o) + this.aperto(o, postos) - longe(q) - this.aperto(q, postos))[0];
+    const postos = this.elenco.gente.filter((q) => q !== a && q !== b && !q.anda) /* o que o jogador pediu acontece no meio da rua, onde nenhum telhado tapa */ , onde = x.ver ? PALCOS[0] : PALCOS.filter((o) => !this.palcos.some((q) => q.x && Math.hypot(q.x.onde.x - o.x, q.x.onde.z - o.z) < 1)).sort((o, q) => longe(o) + this.aperto(o, postos) - longe(q) - this.aperto(q, postos))[0];
     if (!cena || !onde) return true;
-    const base = { ...x, briga: x.briga ?? (x.que === 'boca' || x.que === 'nuvem'), a, b }, estreia = !this.caderno[this.nome(base)];
+    const base = { ...x, briga: x.briga ?? (x.que === 'boca' || x.que === 'nuvem'), a, b }, estreia = !!x.ver || !this.caderno[this.nome(base)];
     const ato: Cartaz = (p.x = { ...base, cena, onde, fase: 'convida', t: 0, estreia, chegaram: 0, solta: -1, visto: false });
     // da primeira vez a cena vem até o jogador; depois, o balão espera um pouco antes de ela acontecer sem ele
     if (estreia || x.que === 'careta') this.chamar(p, ato);

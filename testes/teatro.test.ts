@@ -8,6 +8,7 @@ import { NA_CIDADE } from '../src/cena/gente';
 import { Ensaio } from '../src/cena/teatro/ensaio';
 import { ATUACOES, type CenaDeCasa } from '../src/cena/teatro/index';
 import { AMIGOS, BATE_BOCA, BOING, CARETA, PIRRACAS, nuvem } from '../src/cena/teatro/rua';
+import { CENAS_JUNTOS } from '../src/cena/teatro/juntos';
 import { FURIA, calma } from '../src/cena/teatro/furia';
 import { PERSONAGENS, TIPOS, type Tipo } from '../src/regras/conteudo';
 import { RECEITAS } from '../src/som/receitas';
@@ -41,6 +42,9 @@ describe('dentro de casa', () => {
 });
 describe('com carta aberta', () => {
   it.each(TIPOS)('%s perde a cabeça, e se acalma quando resolvem', (t) => { expect(passar(FURIA[t], [t])).toBeNull(); expect(passar(calma(t), [t])).toBeNull(); });
+});
+describe('a dois', () => {
+  it.each(TIPOS)('%s faz tarefa e aperto de mão com qualquer um', (t) => { for (const [nome, c] of Object.entries(CENAS_JUNTOS)) for (const l of [1, -1] as const) expect(passar(c, [t, PERSONAGENS[t].desafeto], l, 1 / 10), `${t}: ${nome}`).toBeNull(); });
 });
 describe('na rua', () => {
   it('cada morador tem duas pirraças próprias: a do desafeto e a de quem ele só provoca', () => {
