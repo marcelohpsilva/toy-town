@@ -1,7 +1,8 @@
 // A partida: relógio, ações do jogador e o que cada uma provoca. Não desenha nem grava. Avisa quem faz isso.
 import { caixasAbertas, casaDe, marcar, moradias, precoDaPrefeitura, precoDeConstruir, precoDoRemendo, type Boneco, type Carta, type Cidade, type Endereco, type Exposto, type Montinho, type Morador, type Predio, type Preco, type Servico } from './regras/cidade';
 import { cobrar, consertarComodo, instalar, mandarEmbora, mudarDeCasa, porUtensilio, reagir, reformarComodo, tirarUtensilio, type Despejo, type PrecoDaReforma } from './regras/casa';
-import { recusar } from './regras/chegadas';
+import type { Rumo } from './regras/cidade';
+import { escolherRumo } from './regras/trabalho';
 import { promover } from './regras/classes';
 import { LISTA_DE_COMODOS, LISTA_DE_PETS, type ArmaId, type ComodoId, type Estrago, type FerramentaId, type ModeloDeCasa, type PetId, type TarefaId, type Tipo, type UtensilioId } from './regras/conteudo';
 import { conferir, jogarFora, ler } from './regras/correio';
@@ -30,7 +31,7 @@ export type Acontecimento =
   | { que: 'passou'; passagem: Passagem } | { que: 'cavou'; achado: Achado | null } | { que: 'catou'; montinho: Montinho } | { que: 'recolheu'; onde: Endereco; veio: Preco }
   | { que: 'construiu'; onde: Endereco; tipo: PredioId; modelo: ModeloDeCasa; custou: Preco } | { que: 'melhorou' | 'reformou' | 'remendou'; onde: Endereco; custou: Preco }
   | { que: 'caixa'; area: AreaId; /** Null: abriu de graça. */ custou: Preco | null } | { que: 'olhou'; area: AreaId; de: AreaId } | { que: 'prefeitura'; nivel: number; custou: Preco } | { que: 'elegeu'; quem: Tipo; saiu: Tipo | null }
-  | { que: 'vendeu'; onde: Endereco; predio: Predio; venda: Venda } | { que: 'despejou'; onde: Endereco; despejo: Despejo } | { que: 'recusou'; quem: Morador; sucata: number }
+  | { que: 'vendeu'; onde: Endereco; predio: Predio; venda: Venda } | { que: 'despejou'; onde: Endereco; despejo: Despejo } | { que: 'rumo'; id: number; rumo: Rumo }
   | { que: 'greve'; pararam: number[]; voltaram: number[] } | { que: 'pausou'; sim: boolean }
   | { que: 'adotou'; id: number; pet: PetId; nome: string } | { que: 'arrumou'; onde: Endereco; sofa: boolean } | { que: 'cresceu'; pais: number; novo: Morador; onde: Endereco | null }
   /** Cartas que acabaram agora, por uma saída ou porque o motivo sumiu. */
@@ -44,7 +45,7 @@ export type Acontecimento =
 
 /** Papéis que a interface abre por cima da cidade. A cena pede; o jogo mostra. */
 export type Ficha =
-  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'mediacao'; de: number; em: number } | { tipo: 'vizinho'; id: number; com: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null }
+  | { tipo: 'batizar' } | { tipo: 'tutorial'; passo: number } | { tipo: 'construir'; onde: Endereco | null } | { tipo: 'predio'; onde: Endereco } | { tipo: 'caixa'; area: AreaId } | { tipo: 'cidadeInteira' } | { tipo: 'prefeitura'; ver?: 'lista' } | { tipo: 'eleicao' } | { tipo: 'embora'; id: number } | { tipo: 'vender'; onde: Endereco } | { tipo: 'pet'; id: number } | { tipo: 'filhote'; id: number } | { tipo: 'relacoes'; id: number } | { tipo: 'pets'; area: AreaId } | { tipo: 'soldado'; id: number } | { tipo: 'recursos' } | { tipo: 'notas' } | { tipo: 'quarteto'; area: AreaId } | { tipo: 'cofre' } | { tipo: 'fabrica'; brinquedo?: Tipo } | { tipo: 'cartas' } | { tipo: 'carta'; id: number } | { tipo: 'mediacao'; de: number; em: number } | { tipo: 'vizinho'; id: number; com: number } | { tipo: 'missoes' } | { tipo: 'utensilios'; onde: Endereco; vaga: number } | { tipo: 'morar'; id: number; onde: Endereco | null } | { tipo: 'rumo'; id: number }
   | { tipo: 'oficina' } | { tipo: 'maquina' } | { tipo: 'volta'; passagem: Passagem } | { tipo: 'pronto'; servico: Servico; entrega: Entrega }
   | { tipo: 'cidades' } | { tipo: 'backup' } | { tipo: 'ausencia' } | { tipo: 'som' };
 
@@ -157,7 +158,8 @@ export class Partida {
     }, () => ({ que: 'mudouDeCasa', id, onde, de, trocou }));
   }
   mandarEmbora(id: number): Despejo | null { let onde!: Endereco; return this.agir((c) => { const x = casaDe(c, id); if (!x) return null; onde = { area: x.area, lote: x.lote }; return mandarEmbora(c, id); }, (despejo) => ({ que: 'despejou', onde, despejo })); }
-  recusar(id: number): number | null { let quem!: Morador, n: number | null = null; this.agir((c) => { quem = c.esperando.find((m) => m.id === id)!; n = recusar(c, id); return n !== null; }, () => ({ que: 'recusou', quem, sucata: n! })); return n; }
+  /** Morador ou trabalhador: a escolha de quem chegou pela porta. */
+  escolherRumo(id: number, rumo: Rumo): boolean { return this.agir((c) => escolherRumo(c, id, rumo), () => ({ que: 'rumo', id, rumo })) === true; }
   /** O imposto muda na hora, e a conta até aqui fecha com o valor antigo: ninguém ganha nada baixando e subindo. */
   cobrar(id: number, quanto: number): number | null { let n: number | null = null; this.agir((c) => { n = cobrar(c, id, quanto); return n !== null; }, () => ({ que: 'imposto', id, quanto: n! })); return n; }
   reformarComodo(onde: Endereco, comodo: ComodoId): boolean { return !!this.agir((c) => reformarComodo(c, onde, comodo), (custou) => ({ que: 'comodo', onde, comodo, fez: 'reformou', custou })); }

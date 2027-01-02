@@ -42,7 +42,7 @@ export async function provar(palco: HTMLElement, provas: HTMLElement, total: HTM
   const jogo = new Jogo(palco), m = jogo.mundo, g = jogo.partida, resultado: { tipo: Tipo; tela: string; faltas: string[] }[] = []; let hora = Date.now();
   Object.assign(window, { jogo, resultado }); jogo.parar(); m.acordado = true; m.quieto = true; jogo.estado.fase = 'jogo'; g.agora = () => hora;
   const desenho = m.desenhar.bind(m), anda = (s: number, passa = false) => { for (let i = 0; i < Math.round(s * 60); i++) { hora += 1000 / 60; if (passa && i % 15 === 0) g.passar(); m.avancar(1 / 60); } };
-  const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: BRINQUEDOS[tipo].nomes[0], mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
+  const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: BRINQUEDOS[tipo].nomes[0], mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira', menina: false, crianca: false });
   const cidade = (tipo: Tipo) => {
     jogo.comecarCidade('Prova'); g.eleger('robo'); g.marcar('tutorial'); const c = g.cidade!, feito = (id: number): Predio => ({ ...predioNovo('barraco'), morador: id }); c.temOficina = true; c.vista = undefined; c.snow.espera = 1e12; for (const x of ['palhaco', 'visita']) c.cenas[`zoom|${x}`] = ['1'];
     c.moradores = [nasceMorador(c, quem(90, tipo), 70), nasceMorador(c, quem(91, tipo === 'urso' ? 'massinha' : 'urso'), 70), nasceMorador(c, quem(92, tipo), 70), nasceMorador(c, quem(93, tipo === 'boneca' ? 'robo' : 'boneca'), 70)]; c.areas.encomenda = [feito(90), feito(91), feito(92), feito(93), null, null]; c.proximo = 200; return c;

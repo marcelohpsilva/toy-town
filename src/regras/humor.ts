@@ -1,4 +1,5 @@
 // O humor: cinco indicadores somam o alvo. O que é ruim derruba na hora; o que é bom sobe aos poucos. Aqui só se faz conta; quem passa o tempo é vida.ts.
+import { trabalha } from './trabalho.ts';
 import { AREAS, CASA, COMODO, DESEJO, DE_UTENSILIO, EXIGENTE, FUNCAO, HUMOR, IMPOSTO, MODELOS, PET, VIZINHOS, type AreaId } from './precos.ts';
 import { CASAS, COMODOS, PERSONAGENS, PETS, PREFERIDO, UTENSILIOS, comArtigo, type UtensilioId } from './conteudo/index.ts';
 import { incomoda, melhorias, moradias, moradorDe, nivelInteiro, quebradosDaCasa, rendimento, temUtensilio, type Boneco, type Cidade, type Erguido, type IndicadorId, type Morador, type Predio } from './cidade.ts';
@@ -74,7 +75,7 @@ function doConforto(c: Cidade, p: Predio, m: Morador, pet: boolean): Indicador {
 function daRua(c: Cidade, p: Predio, m: Morador, viz: Viz): Indicador {
   const l: [number, string][] = [], poe = (n: number, frase: string) => { if (n) l.push([n, `${frase} (${comSinal(n)}).`]); };
   if (m.festa && m.festa.ate > c.relogio) poe(m.festa.pontos, 'Ainda está falando da festa');
-  if (m.tipo !== 'palhaco') { const n = Math.max(0, ...viz.filter((v) => v.quem.tipo === 'palhaco' && peso(c, m, v.quem) <= 0).map((v) => rendimento(v.quem))); poe(FUNCAO.palhaco.humor * n, 'Tem palhaço na caixa, e ele acha graça'); }
+  if (m.tipo !== 'palhaco') { const n = Math.max(0, ...viz.filter((v) => v.quem.tipo === 'palhaco' && !trabalha(v.quem) && peso(c, m, v.quem) <= 0).map((v) => rendimento(v.quem))); poe(FUNCAO.palhaco.humor * n, 'Tem palhaço na caixa, e ele acha graça'); }
   p.utensilios.forEach((u, i) => { if (u && p.caido !== i && !p.desligados?.includes(u)) poe(DE_UTENSILIO[u].dono, `Adora ${COM_ARTIGO[u] ?? UTENSILIOS[u].pedido}`); });
   // barulho não passa pelo tapa-ouvidos
   for (const { casa } of viz) casa.utensilios.forEach((u, i) => { if (u && casa.caido !== i && !casa.desligados?.includes(u) && !(u === 'karaoke' && tem(p, 'tapaOuvidos'))) poe(DE_UTENSILIO[u].vizinho, PORQUE[u] ?? 'O vizinho incomoda'); });
@@ -126,5 +127,5 @@ export function carinha(c: Cidade, m: Boneco, onde: Erguido, menos: number | nul
   return briga ? { cara: 'brava', porque: `Vai dar briga com ${briga.nome}, ${comArtigo(briga.tipo)}.` } : amigo ? { cara: 'feliz', porque: `Amigo de ${amigo.nome}, ${comArtigo(amigo.tipo)}.` } : { cara: 'neutra', porque: viz.length ? `${maiuscula(viz[0].nome)} mora na mesma caixa. Tudo em paz.` : 'Ninguém na caixa, por enquanto.' };
 }
 export const artigoDoPet = (m: Morador): string => (m.pet ? PETS[m.pet.tipo].artigo : 'o');
-export const pronome = (m: Boneco): 'ele' | 'ela' => (PERSONAGENS[m.tipo].artigo === 'a' ? 'ela' : 'ele');
+export const pronome = (m: Boneco): 'ele' | 'ela' => (m.menina || PERSONAGENS[m.tipo].artigo === 'a' ? 'ela' : 'ele');
 export const bairroDe = (a: AreaId) => AREAS[a].bairro;

@@ -12,6 +12,8 @@ import { escolhendoPet } from '../regras/pets';
 import { CASA, DE_UTENSILIO, HUMOR, IMPOSTO } from '../regras/precos';
 import { AgoraEDepois, Fazer } from './Comum';
 import { Contador, Simbolo } from './Cidade';
+import { FUNCOES } from '../regras/conteudo/pessoas';
+import { podeEscolher, trabalha } from '../regras/trabalho';
 import { emRelogio, pressa, queixaDe } from '../regras/correio';
 import { CaraDe, duracao, Figura, ritmo, Valor } from './Figura';
 
@@ -127,6 +129,7 @@ export function BaseDaCasa({ jogo }: { jogo: Jogo }) {
         ); })}</div>
         {foco ? <DoComodo jogo={jogo} a={a} k={foco} /> : abriga(x.predio) && (
           <div className="mudancas">
+            {podeEscolher(m.tipo) && <button className="tecla" onClick={() => { clique(); jogo.abrirFicha({ tipo: 'rumo', id: m.id }); }}><b><Figura nome={trabalha(m) ? 'chave' : 'casa'} tam={22} />{trabalha(m) ? FUNCOES[m.tipo]!.nome : 'Morador'}</b><small>{trabalha(m) ? 'Paga metade e ajuda a caixa. Toque para trocar' : 'Paga inteiro. Toque para virar trabalhador'}</small></button>}
             <button className="tecla" onClick={() => { clique(); jogo.abrirNaRua({ tipo: 'morar', id: m.id, onde: null }); }}><b><Figura nome="mala" tam={22} />Mudar de casa</b><small>Grátis. Vai para outra casa ou troca com alguém</small></button>
             <button className={`tecla${preso ? ' travado' : ''}`} onClick={() => { clique(); if (preso) jogo.recado(preso, 'cadeado'); else jogo.abrirNaRua({ tipo: 'embora', id: m.id }); }}><b><Figura nome={preso ? 'cadeado' : 'tchau'} tam={22} />Mandar embora</b><small>{preso ? 'Agora não. Toque para ver o motivo' : 'Sai da casa. Veja antes o que acontece'}</small></button>
           </div>

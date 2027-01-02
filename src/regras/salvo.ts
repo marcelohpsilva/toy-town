@@ -1,5 +1,7 @@
 // O progresso salvo: formato com número de versão, a cidade aberta, até três cópias guardadas, álbum único e arquivo de segurança.
 // Regra de ouro: uma atualização nunca apaga uma cidade. O que não der para ler fica guardado como estava.
+import type { Rumo } from './cidade.ts';
+import { acertar, pessoaDe } from './conteudo/pessoas.ts';
 import { AREAS, CARTAS_NUMEROS, CONSERTO, CORDA, DE_SUCATA, FERRAMENTAS, HORA, HUMOR, IMPOSTO, LOTES_POR_CAIXA, MINUTO, MONTE, QUARTEL, QUEBRA, QUINTAL, SNOW, TORRE, VAGAS_DE_UTENSILIO, type AreaId, type PredioId } from './precos.ts';
 import { ARMAS, BRINQUEDOS, CASAS, COMODOS, ENFEITES, ESTRAGOS, LISTA_DE_COMODOS, LISTA_DE_PROBLEMAS, MATERIAIS, MISSOES, PETS, PREFEITOS, RARIDADES, TAREFAS, UTENSILIOS, type ArmaId, type Classe, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type PetId, type Problema, type Quer, type Raridade, type TarefaId, type Tipo, type UtensilioId } from './conteudo/index.ts';
 import type { Boneco, Carta, Cidade, Comodo, Comodos, Endereco, Filhote, Exposto, Montinho, Morador, Pet, Predio, Relacao, Servico, Soldado } from './cidade.ts';
@@ -83,7 +85,9 @@ function lerBoneco(x: unknown): Boneco | null {
   if (!ehObjeto(x) || typeof x.tipo !== 'string' || !Object.hasOwn(BRINQUEDOS, x.tipo)) return null;
   const tipo = x.tipo as Tipo, B = BRINQUEDOS[tipo], cores: Boneco['cores'] = {};
   if (ehObjeto(x.cores)) for (const p of B.pedacos) { const c = x.cores[p]; if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) cores[p] = c; }
-  return { id: inteiro(x.id, 0), tipo, nome: texto(x.nome, B.nomes[0], 20), mania: inteiro(x.mania, 0) % B.manias.length, tom: numero(x.tom, 0, -12, 12), cores, enfeite: um<Enfeite>(x.enfeite, ENFEITES, 'nenhum'), raridade: um<Raridade>(x.raridade, RARIDADES, 'feira') };
+  const nome = texto(x.nome, B.nomes[0], 20), id = inteiro(x.id, 0), pelo = pessoaDe(tipo, nome), quem = { menina: typeof x.menina === 'boolean' ? x.menina : pelo.menina, crianca: typeof x.crianca === 'boolean' ? x.crianca : pelo.crianca };
+  // acessório que não combina troca por outro, esteja onde estiver
+  return { id, tipo, nome, ...quem, mania: inteiro(x.mania, 0) % B.manias.length, tom: numero(x.tom, 0, -12, 12), cores, enfeite: acertar(um<Enfeite>(x.enfeite, ENFEITES, 'nenhum'), { ...quem, nome }, id), raridade: um<Raridade>(x.raridade, RARIDADES, 'feira') };
 }
 function lerServico(x: unknown): Servico | null {
   if (!ehObjeto(x)) return null;
@@ -113,7 +117,7 @@ function lerMorador(x: unknown): Morador | null {
     contente: numero(x.contente, 0), sofreu: ehObjeto(s) && typeof s.de === 'string' && Object.hasOwn(BRINQUEDOS, s.de) ? { de: s.de as Tipo, quando: numero(s.quando, 0) } : null, junta: numero(x.junta, 0, 0, 1e6),
     obra: ehObjeto(o) && typeof o.area === 'string' && Object.hasOwn(AREAS, o.area) ? { area: o.area as AreaId, lote: inteiro(o.lote, 0), comodo: um<ComodoId>(o.comodo, COMODOS, 'sala'), feito: numero(o.feito, 0, 0, 1) } : null,
     pet: lerPet(x.pet), filhote: lerFilhote(x.filhote), berco: numero(x.berco, 0), crias: inteiro(x.crias, 0),
-    festa: ehObjeto(x.festa) ? { pontos: numero(x.festa.pontos, 0, 0, 30), ate: numero(x.festa.ate, 0) } : null, festejou: talvez(x.festejou), grelha: talvez(x.grelha), levado: talvez(x.levado), ...(x.porCarta === true && x.greve === true ? { porCarta: true as const } : {}), ...(typeof x.tregua === 'number' ? { tregua: numero(x.tregua, 0) } : {}), ...(ehObjeto(x.queixou) ? { queixou: horas<Problema>(x.queixou, PROBLEMAS) } : {}), ...(x.guardado === true ? { guardado: true as const } : {}),
+    festa: ehObjeto(x.festa) ? { pontos: numero(x.festa.pontos, 0, 0, 30), ate: numero(x.festa.ate, 0) } : null, festejou: talvez(x.festejou), grelha: talvez(x.grelha), levado: talvez(x.levado), ...(x.rumo === 'morador' || x.rumo === 'trabalhador' ? { rumo: x.rumo as Rumo } : {}), ...(typeof x.trocou === 'number' ? { trocou: numero(x.trocou, 0) } : {}), ...(x.porCarta === true && x.greve === true ? { porCarta: true as const } : {}), ...(typeof x.tregua === 'number' ? { tregua: numero(x.tregua, 0) } : {}), ...(ehObjeto(x.queixou) ? { queixou: horas<Problema>(x.queixou, PROBLEMAS) } : {}), ...(x.guardado === true ? { guardado: true as const } : {}),
   };
 }
 const lerComodos = (x: unknown): Comodos => Object.fromEntries(LISTA_DE_COMODOS.map((k): [ComodoId, Comodo] => { const q = ehObjeto(x) && ehObjeto(x[k]) ? x[k] : {}; return [k, { nivel: inteiro(q.nivel, 1, 1, 3) as 1 | 2 | 3, quebrou: typeof q.quebrou === 'number' ? numero(q.quebrou, 0) : null, remendo: inteiro(q.remendo, 0, 0, 2) as 0 | 1 | 2, ...(q.agua === true ? { agua: true as const } : {}) }]; })) as unknown as Comodos;
@@ -154,7 +158,7 @@ export function lerCidade(x: unknown): Cidade | null {
   if (ehObjeto(x.estoque)) for (const u of Object.keys(UTENSILIOS) as UtensilioId[]) { const n = inteiro(x.estoque[u], 0, 0, 999); if (n) c.estoque[u] = n; }
   if (ehObjeto(x.relacoes)) for (const [k, y] of Object.entries(x.relacoes)) { const r = /^\d+-\d+$/.test(k) ? lerRelacao(y) : null; if (r) c.relacoes[k] = r; }
   if (ehObjeto(x.cenas)) for (const [k, y] of Object.entries(x.cenas)) c.cenas[k.slice(0, 60)] = textos(y).slice(-20);
-  if (ehObjeto(x.chegada)) c.chegada = { em: talvez(x.chegada.em), evita: typeof x.chegada.evita === 'string' && Object.hasOwn(BRINQUEDOS, x.chegada.evita) ? (x.chegada.evita as Tipo) : null, recusou: talvez(x.chegada.recusou) };
+  if (ehObjeto(x.chegada)) c.chegada = { em: talvez(x.chegada.em), evita: typeof x.chegada.evita === 'string' && Object.hasOwn(BRINQUEDOS, x.chegada.evita) ? (x.chegada.evita as Tipo) : null };
   c.prefeito = quemPodeMandar(x.prefeito); c.eleicao = Array.isArray(x.eleicao) ? v(x.eleicao, quemPodeMandar) : null; c.falou = lista(x.falou).filter((f): f is string => typeof f === 'string').slice(-60); c.notas = lista(x.notas).filter((f): f is string => typeof f === 'string').slice(0, 9).map((f) => f.slice(0, 240));
   c.esperando = v(x.esperando, lerMorador); c.oficina = v(x.oficina, lerServico).slice(0, CONSERTO.fila + 3);
   if (ehObjeto(x.monte)) c.monte = { punhados: inteiro(x.monte.punhados, 0, 0, MONTE.cabe), cavados: inteiro(x.monte.cavados, 0), seco: inteiro(x.monte.seco, 0) };

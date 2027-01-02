@@ -25,7 +25,7 @@ export const PELE: Record<TipoNovo, { cor: string; pedaco: string | null }> = {
 };
 
 export type No = 'tronco' | 'cabeca' | 'mandibula' | 'mao' | 'pe' | 'base' | 'braco' | 'antebraco' | 'coxa' | 'canela' | 'rabo0' | 'rabo1' | 'rabo2' | 'roda0' | 'roda1';
-export interface Peca { em: No; geo: Cola; pedaco?: string; sombra?: boolean; /** Nome para o toque. */ parte?: string }
+export interface Peca { em: No; geo: Cola; pedaco?: string; sombra?: boolean; /** Nome para o toque. */ parte?: string; /** Só aparece em quem pode usar: ver Roupa.vestir. */ so?: 'menina' | 'menino' | 'homem' }
 export interface Planta {
   /** Altura do quadril, meia distância entre os pés, pescoço medido no tronco. */
   quadril: number; pes: number; pescoco: number; ombro: [number, number, number]; braco: number;
@@ -78,14 +78,15 @@ const MOLDES: Record<TipoNovo, (n: number) => { planta: Planta; pecas: Peca[] }>
     // pinos quadrados em cima dos ombros e da cabeça: é por eles que tudo se encaixa
     for (const s of [1, -1]) cam.por(caixa(0.11, 0.06, 0.11, 0.02, 2), C.camisa, [0.0, 0.62, s * 0.235], PLASTICO);
     cab.por(caixa(0.5, 0.46, 0.54, 0.1, r + 1), C.cabeca, [0, 0.28, 0], PELE_DE_PLASTICO).por(caixa(0.09, 0.1, 0.11, 0.025, 2), '#e08b3e', [0.285, 0.22, 0], PELE_DE_PLASTICO);
-    // bigode de duas pecinhas inclinadas
-    for (const s of [1, -1]) cab.por(caixa(0.05, 0.065, 0.15, 0.025, 2), '#5a3216', encaixe(0.272, 0.138, s * 0.075, s * 0.22), FOSCO).por(caixa(0.12, 0.12, 0.05, 0.02, 2), C.cabeca, [0.0, 0.24, s * 0.28], PELE_DE_PLASTICO);
+    // bigode de duas pecinhas inclinadas, só para eles
+    const bigode = new Cola(); for (const s of [1, -1]) bigode.por(caixa(0.05, 0.065, 0.15, 0.025, 2), '#5a3216', encaixe(0.272, 0.138, s * 0.075, s * 0.22), FOSCO);
+    for (const s of [1, -1]) cab.por(caixa(0.12, 0.12, 0.05, 0.02, 2), C.cabeca, [0.0, 0.24, s * 0.28], PELE_DE_PLASTICO);
     bone.por(caixa(0.54, 0.15, 0.58, 0.07, r), C.bone, [-0.005, 0.55, 0], PLASTICO).por(caixa(0.3, 0.05, 0.5, 0.03, r), C.bone, [0.36, 0.5, 0], PLASTICO).por(caixa(0.13, 0.07, 0.13, 0.02, 2), C.bone, [-0.06, 0.655, 0], PLASTICO).por(caixa(0.03, 0.1, 0.16, 0.02, 2), '#fff4dd', [0.272, 0.575, 0], FOSCO).por(caixa(0.012, 0.05, 0.05, 0.01, 1), '#d7263d', [0.292, 0.575, 0], FOSCO);
     mao.por(caixa(0.15, 0.13, 0.13, 0.03, 2), C.mao, [0, 0.05, 0], PLASTICO).por(caixa(0.05, 0.1, 0.12, 0.02, 2), C.mao, [0.05, 0.14, 0], PLASTICO).por(caixa(0.05, 0.1, 0.05, 0.02, 2), C.mao, [-0.05, 0.13, 0.02], PLASTICO);
     pe.por(caixa(0.36, 0.17, 0.26, 0.04, r), C.pe, [0.06, 0.085, 0], PLASTICO).por(caixa(0.37, 0.05, 0.27, 0.02, 2), '#4d3218', [0.06, 0.025, 0], BORRACHA);
     return {
       planta: { quadril: 0.52, pes: 0.17, pescoco: 0.63, ombro: [0, 0.48, 0.35], braco: 0.58, pernas: 1, coxa: [0, 0.0, 0.17], olho: [0.255, 0.33, 0.125], raio: 0.078, sobrancelha: 0.115, corDaSobrancelha: '#5a3216', boca: [0.266, 0.088, 0.18], altura: 2.0, olhos: 1.48, corre: 0.4 },
-      pecas: [{ em: 'tronco', geo: mac, pedaco: 'macacao', sombra: true }, { em: 'tronco', geo: cam, pedaco: 'camisa' }, { em: 'cabeca', geo: cab, pedaco: 'cabeca', sombra: true }, { em: 'cabeca', geo: bone, pedaco: 'bone', sombra: true, parte: 'bone' }, { em: 'mao', geo: mao, pedaco: 'mao' }, { em: 'pe', geo: pe, pedaco: 'pe', sombra: true },
+      pecas: [{ em: 'tronco', geo: mac, pedaco: 'macacao', sombra: true }, { em: 'tronco', geo: cam, pedaco: 'camisa' }, { em: 'cabeca', geo: cab, pedaco: 'cabeca', sombra: true }, { em: 'cabeca', geo: bone, pedaco: 'bone', sombra: true, parte: 'bone' }, { em: 'cabeca', geo: bigode, so: 'homem' }, { em: 'mao', geo: mao, pedaco: 'mao' }, { em: 'pe', geo: pe, pedaco: 'pe', sombra: true },
         { em: 'braco', geo: new Cola().por(caixa(0.16, 1, 0.16, 0.03, 2), C.camisa, [0, 0.5, 0], PLASTICO), pedaco: 'camisa' }, { em: 'antebraco', geo: new Cola().por(caixa(0.13, 1, 0.13, 0.03, 2), C.camisa, [0, 0.5, 0], PLASTICO), pedaco: 'camisa' }, { em: 'coxa', geo: new Cola().por(caixa(0.26, 1, 0.24, 0.03, 2), C.macacao, [0, 0.5, 0], PLASTICO), pedaco: 'macacao', sombra: true }],
     };
   },

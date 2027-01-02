@@ -268,13 +268,16 @@ export const PLACA_SOLAR = 0.05;
 
 // ---------- quem chega, filhotes e pets ----------
 export const CHEGADA = {
-  /** Com casa vaga, alguém aparece neste tempo. */
-  demora: 40 * SEGUNDO,
-  /** O brinquedo recusado paga o conserto, mas só a primeira recusa de cada hora. */
-  recusa: 10, descanso: HORA,
+  /** Com casa vaga, alguém aparece neste tempo. Sem casa, aparece do mesmo jeito, só que bem depois. */
+  demora: 40 * SEGUNDO, semCasa: 10 * MINUTO,
   /** Depois de mandar alguém embora, a casa fica vaga por este tempo: a fama do prefeito se espalhou. */
   fama: HORA, saudade: -10,
-  /** Quantos podem esperar ao mesmo tempo. */ fila: 2,
+};
+/** Morador ou trabalhador. O trabalhador paga `imposto` vezes o recomendado, e ajuda a caixa onde mora. */
+export const RUMO = {
+  imposto: 0.5, /** De quanto em quanto tempo dá para trocar. */ troca: DIA,
+  /** Urso vigia noturno: mais prazo nas cartas. Palhaço animador: a mais em cada festa. Boneca decoradora: reforma mais barata. Articulado carregador: consertos mais rápidos. */
+  vigia: 2 * MINUTO, animador: 5, decoradora: 0.9, carregador: 1.25,
 };
 export const FILHOTE = { cresce: DIA };
 export const PET = { porCaixa: 2, agrado: 5, preferido: 8, apronta: DIA, formiga: 15 };

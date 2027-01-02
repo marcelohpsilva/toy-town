@@ -156,29 +156,19 @@ describe('tempo', () => {
 describe('oficina e monte', () => {
   const cheia = (): Cidade => { const c = primeiraPartida(); poe(c, 1e5); c.bolinhas = 1e5; return c; };
   const outroDia = (c: Cidade): void => { darCorda(c, 4); anda(c, 8 * HORA, false); };
-  it('quem sai do monte é visita: conserta, paga em bolinhas e sucata, e segue viagem', () => {
-    const c = cheia(), n = c.moradores.length;
-    outroDia(c); while (!c.oficina.some((s) => s.origem === 'monte') && cavar(c)) { /* procura */ }
-    const s = c.oficina.find((x) => x.origem === 'monte')!, valor = valorDoConserto(c, s.estragos), tinha = sucata(c);
-    for (const e of faltaConsertar(s)) consertar(c, s.id, e);
-    expect(entregar(c, s.id)).toEqual({ que: 'paga', bolinhas: valor, sucata: s.estragos.length * CONSERTO.sobra });
-    expect(sucata(c)).toBe(tinha + s.estragos.length * CONSERTO.sobra); expect(c.moradores).toHaveLength(n); expect(c.esperando).toHaveLength(0);
-  });
-  it('a fila nunca passa de três e o brinquedo que não coube fica no monte', () => {
-    const c = cheia();
-    for (let k = 0; k < 5; k++) { outroDia(c); while (cavar(c)) { /* tudo de uma vez */ } expect(c.oficina.filter((s) => s.origem !== 'maquina').length).toBeLessThanOrEqual(CONSERTO.fila); }
-    expect(c.monte.seco).toBeGreaterThan(MONTE.brinquedoACada);
-    consertarTudo(c); darCorda(c, 4); anda(c, HORA, false);
-    expect(cavar(c)!.que).toBe('brinquedo');
+  it('quem sai do monte ocupa a vaga da oficina e fica: ninguém vai embora, e ninguém mais sai enquanto ele estiver lá', () => {
+    const c = cheia(); c.temOficina = true; c.oficina = []; c.esperando = []; outroDia(c); c.oficina = []; c.monte.seco = MONTE.brinquedoACada; c.monte.punhados = 20;
+    const a = cavar(c)!; expect(a).toMatchObject({ que: 'brinquedo', servico: { origem: 'chegada' } }); c.monte.seco = MONTE.brinquedoACada; expect(cavar(c)!.que).toBe('sucata');
+    consertarTudo(c); expect(c.esperando).toHaveLength(1); c.monte.seco = MONTE.brinquedoACada; expect(cavar(c)!.que).toBe('sucata'); expect(c.oficina).toEqual([]);
   });
   it('ferramenta nova estreia logo no primeiro brinquedo que serve', () => {
-    const c = cheia(); comprar(c, 'tintas');
+    const c = cheia(); c.temOficina = true; c.oficina = []; comprar(c, 'tintas');
     for (const e of ['sujo', 'desmontado', 'descosturado', 'frouxo', 'emperrado'] as Estrago[]) if (!c.sabe.includes(e)) c.sabe.push(e);
-    outroDia(c); while (!c.oficina.some((s) => s.origem === 'monte') && cavar(c)) { /* */ }
-    expect(c.oficina.find((s) => s.origem === 'monte')!.estragos).toContain('desbotado');
+    outroDia(c); while (!c.oficina.some((s) => s.origem === 'chegada') && cavar(c)) { /* */ }
+    expect(c.oficina.find((s) => s.origem === 'chegada')!.estragos).toContain('desbotado');
   });
   it('dois brinquedos da cidade nunca têm o mesmo nome', () => {
-    for (let s = 1; s < 30; s++) { const c = primeiraPartida(s * 311); for (let k = 0; k < 4; k++) { outroDia(c); garimpar(c); } const n = [...c.moradores, ...c.esperando, ...c.oficina.filter((x) => x.origem === 'monte').map((x) => x.quem)].map((b) => b.nome); expect(new Set(n).size).toBe(n.length); }
+    for (let s = 1; s < 30; s++) { const c = primeiraPartida(s * 311); for (let k = 0; k < 4; k++) { outroDia(c); garimpar(c); } const n = [...c.moradores, ...c.esperando, ...c.oficina.filter((x) => x.origem === 'chegada').map((x) => x.quem)].map((b) => b.nome); expect(new Set(n).size).toBe(n.length); }
   });
   it('fechar e abrir o jogo não muda o que ia sair do monte', () => {
     const a = primeiraPartida(9); outroDia(a);

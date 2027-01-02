@@ -1,8 +1,9 @@
 // O correio: quem reclama, de que, com que palavras, e até quando. Ler não resolve; qualquer saída resolve na hora (ver saidas.ts).
 // A carta pode culpar o vizinho. Por baixo dela há sempre um `problema` de verdade, e é ele que o P.S. conta e que faz a carta sumir.
-import { CARTAS_NUMEROS as N, CASA, DE_UTENSILIO, DIA, ENFEITE, RELACAO, SNOW } from './precos.ts';
+import { ajuda } from './trabalho.ts';
+import { CARTAS_NUMEROS as N, CASA, DE_UTENSILIO, DIA, ENFEITE, RELACAO, RUMO, SNOW, type AreaId } from './precos.ts';
 import { CARTAS, COMODOS, comArtigo, GREVES, QUEIXAS, type ComodoId, type Problema, type Tipo } from './conteudo/index.ts';
-import { dado, incomoda, marcar, melhorias, moradorDe, quebradosDaCasa, receber, recomendado, type Carta, type Cidade, type Erguido, type Morador } from './cidade.ts';
+import { casaDe, dado, incomoda, marcar, melhorias, moradorDe, quebradosDaCasa, receber, recomendado, type Carta, type Cidade, type Erguido, type Morador } from './cidade.ts';
 import { adversarios, daCaixa, faltaReforma, pedidoDe, rua, tem, type Rua } from './humor.ts';
 import { temAparelho } from './relacoes.ts';
 
@@ -75,10 +76,11 @@ function escrever(c: Cidade, x: Erguido, m: Morador, q: Queixa, r: Rua): Carta {
   const acusa = q.problema !== 'vizinho' && q.problema !== 'desejo' && viz.length > 0 && dado(c, c.relogio, 'culpa', m.id, n) < N.culpa, surdo = !acusa && q.problema !== 'vizinho' && tem(x.predio, 'tapaOuvidos') && dado(c, c.relogio, 'surdo', m.id) < 0.5;
   const texto = frase(c, m.tipo, acusa ? k.contra[viz[0].tipo]! : surdo ? k.surdo : sobre(c, m, q), sorte, acusa || q.problema === 'vizinho' ? outras(m.tipo) : []), culpa = acusado(m.tipo, texto);
   (m.queixou ??= {})[q.problema] = c.relogio;
-  return { id: c.proximo++, de: m.id, desde: c.relogio, texto, lida: false, problema: q.problema, alvo: q.alvo, comodo: q.comodo, resta: q.problema === 'desejo' ? null : prazo(c), culpa, injusta: !!culpa && q.problema !== 'vizinho', chamou: false, elogio: false, presente: 0 };
+  return { id: c.proximo++, de: m.id, desde: c.relogio, texto, lida: false, problema: q.problema, alvo: q.alvo, comodo: q.comodo, resta: q.problema === 'desejo' ? null : prazo(c, m), culpa, injusta: !!culpa && q.problema !== 'vizinho', chamou: false, elogio: false, presente: 0 };
 }
 /** Quanto tempo o jogador tem para resolver. */
-export const prazo = (_c: Cidade): number => N.prazo;
+/** O tempo para responder. Com um urso vigia na caixa, há dois minutos a mais. */
+export const prazo = (c: Cidade, m?: Pick<Morador, 'id'>): number => { const x = m && casaDe(c, m.id); return N.prazo + (x && ajuda(c, x.area as AreaId, 'urso') ? RUMO.vigia : 0); };
 
 // ---------- quando escreve ----------
 /** As queixas com relógio, inclusive as vencidas: nunca mais de duas na cidade. */

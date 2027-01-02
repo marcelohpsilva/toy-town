@@ -282,11 +282,12 @@ nav button:active svg{transform:scale(1.12,.86)}
 .etiqueta li.agora{animation:cutucar 1.9s infinite}
 @keyframes cutucar{0%,72%,100%{transform:none}80%{transform:translateY(-3px) rotate(-9deg)}88%{transform:rotate(7deg)}}
 .etiqueta li.feito::after{content:"";position:absolute;right:-5px;bottom:-4px;width:15px;height:15px;border-radius:50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15' fill='none'%3E%3Ccircle cx='7.5' cy='7.5' r='6.6' fill='%2343b649' stroke='%231b2747' stroke-width='1.8'/%3E%3Cpath d='M4.3 7.9l2.2 2.2 4.2-4.8' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-.potes{display:grid;grid-template-columns:repeat(5,1fr);gap:11px 8px;justify-items:center;padding-top:4px}
+.potes{display:grid;grid-template-columns:repeat(6,1fr);gap:11px 6px;justify-items:center;padding-top:4px}
 .base:not(.cidade) .potes{padding:0 calc(13px + var(--dir)) 12px calc(13px + var(--esq))}
-.pote{position:relative;display:grid;place-items:center;width:54px;height:54px;border:3px solid var(--tinta);border-radius:50%;background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.85) 0 8%,transparent 9%),radial-gradient(circle,transparent 0 57%,#f4ecd8 58%),var(--cor);box-shadow:0 5px 0 var(--tinta);transition:transform .1s cubic-bezier(.3,1.8,.6,1),box-shadow .1s}
+.pote{position:relative;display:grid;place-items:center;width:50px;height:50px;border:3px solid var(--tinta);border-radius:50%;background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.85) 0 8%,transparent 9%),radial-gradient(circle,transparent 0 57%,#f4ecd8 58%),var(--cor);box-shadow:0 5px 0 var(--tinta);transition:transform .1s cubic-bezier(.3,1.8,.6,1),box-shadow .1s}
 .pote[aria-pressed=true]{transform:translateY(-5px) scale(1.12);box-shadow:0 9px 0 var(--tinta),0 0 0 4px var(--sol)}
 .pote:active{transform:translateY(4px);box-shadow:0 1px 0 var(--tinta)}
+.pote.branca{background:radial-gradient(circle at 68% 74%,rgba(90,110,150,.34) 0 14%,transparent 34%),radial-gradient(circle,transparent 0 50%,rgba(74,92,130,.45) 52% 57%,#f4ecd8 58%),var(--cor)}
 .pote.sorte{background:var(--creme)}
 .potes .tecla{grid-column:1/-1;width:100%;height:50px;font-size:22px;border-radius:18px}
 .corda{display:flex;align-items:stretch;gap:10px;padding-top:4px}
@@ -321,7 +322,7 @@ nav button:active svg{transform:scale(1.12,.86)}
 @media (max-height:460px){.atos{grid-template-columns:repeat(12,1fr)}.ato{height:38px;font-size:15px}.balao{display:none}nav button{height:44px;flex-direction:row;gap:6px}nav button svg{width:22px;height:22px}.palpite{display:flex;align-items:center;gap:14px;padding:6px 10px 10px 12px}.palpite p{flex:0 1 auto;flex-direction:column;gap:0;padding:0;font-size:17px;line-height:1.15}.palpite div{flex:1}.palpite .tecla{height:44px}.palpite svg{width:34px;height:34px}.placar b{font-size:30px}.cubos{--u:calc(34dvh/318)}.entrada{padding-bottom:calc(10px + var(--baixo))}.cartao,.nota{display:none}.mesa{height:50dvh}}
 @media (max-width:350px){nav button{font-size:10.5px}.balao{font-size:14px;padding:8px 12px}}
 @media (max-width:350px){.contador{min-width:0;padding-right:8px}.contador b{font-size:16.5px}.meta span{font-size:14.5px}.larga{font-size:19px}.obra small{font-size:12.5px}}
-@media (max-height:460px){.potes{grid-template-columns:repeat(10,1fr)}.pote{width:42px;height:42px}.potes .tecla{height:40px;font-size:18px}.atos.muitos{grid-template-columns:repeat(8,1fr)}}
+@media (max-height:460px){.potes{grid-template-columns:repeat(11,1fr)}.pote{width:42px;height:42px}.potes .tecla{height:40px;font-size:18px}.atos.muitos{grid-template-columns:repeat(8,1fr)}}
 @media (max-height:460px){.instalar{width:min(100%,560px);max-height:calc(100dvh - 24px);overflow-y:auto;gap:9px}.papel{max-width:430px;right:auto;left:calc(10px + var(--esq));max-height:calc(100dvh - 26px - var(--baixo) - var(--cima))}.de-batizar{top:12px}.duas{width:min(480px,100%);margin:0 auto}.meta,.etiqueta{flex:0 1 230px;margin-right:auto}
 /* deitado, os botões da cidade vão para o canto e a dica fica embaixo da meta */
 .lugar-cidade .duas{grid-template-columns:1fr;width:178px;margin:0 0 0 auto}.lugar-cidade .balao{display:block;left:calc(10px + var(--esq));translate:none;max-width:210px}}
@@ -764,3 +765,19 @@ em.para{opacity:.45}
 .passar .cara{width:34px;height:34px}.passar small{max-width:50px;overflow:hidden;font-size:10.5px;line-height:1;font-weight:900;letter-spacing:-.03em;text-align:center}
 .passar i{display:grid;place-items:center;min-width:26px;padding:0 5px;border-radius:9px;background:#a9e59f;font-style:normal;font-weight:900;font-size:12px}.passar i.baixo{background:#ff9d8a}
 @media (max-height:460px){.passar{top:auto;bottom:calc(70px + var(--baixo))}.passar.anterior{left:calc(58vw + 4px)}.carta-da-casa{top:calc(62px + var(--cima))}}
+
+/* oficina: duas abas e a vaga única */
+.abas.duas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 10px}
+.abas.duas .tecla{position:relative;min-height:46px;background:var(--branco)}
+.abas.duas .tecla[aria-pressed=true]{background:#ffd76a}
+.abas.duas i{position:absolute;top:-7px;right:-4px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#d8432e;color:#fff;font-style:normal;font-size:13px;line-height:22px;text-align:center}
+.vaga-da-oficina{display:flex;align-items:center;gap:10px;padding:12px;border:2.5px dashed rgba(74,48,24,.4);border-radius:18px;background:rgba(255,255,255,.35)}
+.vaga-da-oficina.cheia{border-style:solid;background:var(--branco)}
+.vaga-da-oficina>span:not(.cara){flex:1;min-width:0}.vaga-da-oficina b{display:block;font-family:var(--titulo);font-weight:400;font-size:18px}.vaga-da-oficina small{display:block;line-height:1.25}
+.vaga-da-oficina .cara.vazia{opacity:.55;display:grid;place-items:center}
+/* morador ou trabalhador, lado a lado */
+.rumos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 8px}
+.rumo{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:12px 9px;text-align:center;background:var(--branco);border-radius:18px;white-space:normal}
+.rumo b{font-weight:400;font-size:18px;line-height:1.1}.rumo .paga{display:flex;align-items:center;justify-content:center;gap:4px;font-size:14.5px;line-height:1.15}
+.rumo small{font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:700;font-size:12.5px;line-height:1.25}.rumo i{font-style:normal;font-family:"Nunito Variable",ui-rounded,sans-serif;font-weight:800;font-size:12px;opacity:.7}.rumo em{margin-top:auto;font-style:normal;font-size:13px}
+.rumo.atual{background:#ffe9a8;opacity:1}.rumos.travados .rumo:not(.atual){opacity:.5}

@@ -1,7 +1,8 @@
 // A vida dos moradores, em passos de cinco minutos: felicidade, funções, cômodos que quebram, o mecânico, pirraças, desejos, filhotes, festas e cartas.
 // O passo é contado na idade da cidade. Assim, uma noite inteira de uma vez dá o mesmo que a noite aos pedaços, com o jogo aberto ou fechado.
-import { CARTAS_NUMEROS, CASA, COMODO, DESEJO, DIA, FUNCAO, HORA, HUMOR, MINUTO, PAGA, PASSEATA, PIRRACA, TURISTAS_DO_HOLOFOTE, type AreaId } from './precos.ts';
+import { RUMO, CARTAS_NUMEROS, CASA, COMODO, DESEJO, DIA, FUNCAO, HORA, HUMOR, MINUTO, PAGA, PASSEATA, PIRRACA, TURISTAS_DO_HOLOFOTE, type AreaId } from './precos.ts';
 import { CARTAS, LISTA_DE_COMODOS, provoca, relacao, type ComodoId, type MissaoId, type Tipo } from './conteudo/index.ts';
+import { ajuda } from './trabalho.ts';
 import { caixasAbertas, casaDe, clima, dado, impostoCobrado, marcar, nivelInteiro, pagar, quebradosDaCasa, receber, rendimento, type Carta, type Cidade, type Endereco, type Erguido, type Morador } from './cidade.ts';
 import { conferir, elogiar, frase, prazo, queixaDe, queixas, reclamar } from './correio.ts';
 import { consertado, sortearDesejo } from './casa.ts';
@@ -96,7 +97,7 @@ export const pressa = (c: Cidade): number => 1 + FUNCAO.dinossauro.acelera * Mat
 function consertos(c: Cidade, r: Rua, v: Vivido): void {
   const turma = r.casas.flatMap((x) => { const m = r.quem.get(x.predio); return m?.tipo === 'mecanico' ? [{ x, m }] : []; }), corre = turma.length ? pressa(c) : 1;
   for (const { x, m } of turma) {
-    let minutos = HUMOR.passo * rendimento(m) * corre;
+    let minutos = HUMOR.passo * rendimento(m) * corre * (ajuda(c, x.area as AreaId, 'articulado') ? RUMO.carregador : 1);
     const perto = alcanceDoMecanico(c, x, r), casa = (o: Endereco) => perto.find((y) => y.area === o.area && y.lote === o.lote);
     while (minutos > 1) {
       // a casa mudou, o jogador consertou antes ou ele mudou de rua: larga o serviço

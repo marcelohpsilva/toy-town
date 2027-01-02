@@ -21,6 +21,8 @@ export function assentar(c: Cidade): void {
   // relações: nenhuma piora. O que estava abaixo do novo fundo sobe até ele; a segunda implicância acabou e vira zero.
   const quem = new Map([...c.moradores, ...c.esperando].map((m) => [m.id, m]));
   for (const [k, r] of Object.entries(c.relacoes)) { const [a, b] = k.split('-').map((n) => quem.get(Number(n))?.tipo), rixa = !a || !b || relacao(a, b) > 0 || relacao(b, a) > 0; r.valor = Math.max(r.valor, rixa ? RELACAO.desafeto : 0); }
+  // oficina: quem saiu do monte ia embora depois do conserto. Agora espera a vez na vaga, como todo mundo, e fica
+  for (const s of c.oficina) if (s.origem === 'monte') s.origem = 'chegada';
   // cartas: ficam as duas mais urgentes, com dez minutos novos. As outras somem, e presente fechado entra no estoque.
   const r = rua(c), velhas = c.cartas; c.cartas = [];
   for (const k of velhas) if (k.presente) receber(c, 'sucata', k.presente);

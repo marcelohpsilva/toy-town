@@ -365,7 +365,7 @@ export class CenaCidade extends Cena {
     this.obras[i] = v; this.raiz.add(v.raiz); this.placas[i].raiz.visible = false;
     return v;
   }
-  private alojar(): void { const c = this.cidade, q = c && achar(c, 'quartel'), i = q && q.area === c.aberta ? indice(q) : -1, v = i >= 0 ? this.obras[i] : null; this.tropa.alojar(v && !v.montando ? noLote(i, 'porta') : null, v && !v.montando ? Math.min(8, c!.tropa.length) : 0); }
+  private alojar(): void { const c = this.cidade, q = c && achar(c, 'quartel'), i = q && q.area === c.aberta ? indice(q) : -1, v = i >= 0 ? this.obras[i] : null; this.tropa.alojar(v && !v.montando ? noLote(i, 'porta') : null, v && !v.montando ? Math.min(8, c!.tropa.length) : 0, c ? c.tropa.map((s) => s.menina) : []); }
   /** Bolinhas nas portas, sucata nas caçambas e montinhos na grama. */
   private pilhas(): void {
     const c = this.cidade, { gudes, sucata } = this.m, vivas = new Set<string>();
@@ -566,7 +566,7 @@ export class CenaCidade extends Cena {
     const diz = this.oficio.fala(a, c); if (diz) { m.recado(diz, 'martelo'); return; }
     if (a.servico !== null) { m.pedirOficina(a.servico); return; }
     if (a.papel === 'maquina') { if (!this.elenco.trambolho.trabalhando) m.pedirOficina('corda'); else m.abrirFicha({ tipo: 'maquina' }); }
-    else if (a.papel === 'espera') m.abrirFicha({ tipo: 'morar', id: a.quem.id, onde: null });
+    else if (a.papel === 'espera') m.atender(a.quem.id);
     else if (a.papel === 'mora') {
       if (this.ficha?.tipo === 'morar' && this.ficha.id !== a.quem.id) { this.escolherCasa(a.vaga, this.ficha.id); return; }
       const k = this.chamou(a.quem.id);
@@ -779,7 +779,7 @@ export class CenaCidade extends Cena {
   /** Uma cidade no ponto em que este passo começa. */
   private armar(passo: number, nome: string): void {
     const e = new Partida(), c = novaCidade(ENSAIO, nome, 0, 11), feito = (tipo: PredioId, morador: number | null = null): Predio => ({ ...predioNovo(tipo), morador, guardado: morador ? 4 : 0 });
-    const gente = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: BRINQUEDOS[tipo].nomes[0], mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' }), caixa = c.areas.encomenda!;
+    const gente = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: BRINQUEDOS[tipo].nomes[0], mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira', menina: false, crianca: false }), caixa = c.areas.encomenda!;
     c.monte.cavados = 2; c.proximo = Math.max(c.proximo, 50); this.muda = null;
     if (passo >= 2) { c.temOficina = true; c.quintal.montinhos.splice(1, 3); }
     if (passo >= 3) { c.moradores = [nasceMorador(c, gente(URSO, 'urso'), 65)]; caixa[0] = feito('barraco', URSO); caixa[2] = feito('barraco'); caixa[5] = feito('barraco'); }

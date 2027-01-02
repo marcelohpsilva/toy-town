@@ -78,6 +78,8 @@ export class Mundo {
   /** A partida em andamento, e o que a cidade pede para a interface: uma ficha, um recado ou a oficina. */
   partida: Partida | null = null;
   abrirFicha: (f: Ficha | null) => void = () => {};
+  /** Tocaram em quem espera na oficina: o passo que falta para ele. */
+  atender: (id: number) => void = () => {};
   recado: (texto: string, figura?: NomeDaFigura) => void = () => {};
   pedirOficina: (servico: number | 'corda') => void = () => {};
   entrarNaCasa: (onde: Endereco) => void = () => {};

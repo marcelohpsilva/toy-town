@@ -1,10 +1,11 @@
 // O que o jogador faz dentro da casa: mexer no imposto, reformar e consertar cômodos, pôr utensílios, mudar quem mora onde e mandar embora.
-import { CASA, CHEGADA, CLASSES, DESEJO, DE_UTENSILIO, HUMOR, IMPOSTO, SO_BOLINHAS, VAGAS_DE_UTENSILIO } from './precos.ts';
+import { CASA, CHEGADA, CLASSES, DESEJO, DE_UTENSILIO, HUMOR, IMPOSTO, RUMO, SO_BOLINHAS, VAGAS_DE_UTENSILIO } from './precos.ts';
 import { ehTrabalhador, LISTA_DE_COMODOS, UTENSILIOS, type ComodoId, type Quer, type UtensilioId } from './conteudo/index.ts';
 import { abriga, casaDe, dado, impostoCobrado, moradorDe, pagar, podePagar, valorDaCasa, type Boneco, type Carta, type Cidade, type Endereco, type Erguido, type Morador, type Predio, type Preco } from './cidade.ts';
 import { classeInicial, podeMorar, soClasse } from './classes.ts';
 import { conferir, fechar, queixaDe, saoFormigas } from './correio.ts';
 import { daCaixa, sentir } from './humor.ts';
+import { ajuda } from './trabalho.ts';
 import { vizinhas } from './mapa.ts';
 import { esquecer, nivel } from './relacoes.ts';
 
@@ -32,8 +33,8 @@ export function precoDoComodo(c: Cidade, x: Erguido, k: ComodoId): PrecoDaReform
   const q = x.predio.comodos[k], prox = q.nivel + 1;
   if (q.quebrou !== null) return null;
   if (prox > topoDoComodo(x.predio)) return q.remendo ? { sucata: CASA.conserto, bolinhas: 0, nivel: q.nivel } : null;
-  const n = prox === 2 ? CASA.nivel2 : CASA.nivel3, so = c.prefeitura >= SO_BOLINHAS, hora = valorDaCasa(x.area, x.predio) * classeDaCasa(c, x.predio);
-  return { sucata: so ? 0 : n.sucata, bolinhas: so ? Math.max(1, Math.round(n.depois * hora)) : Math.round(n.horas * hora), nivel: prox as 2 | 3 };
+  const n = prox === 2 ? CASA.nivel2 : CASA.nivel3, menos = ajuda(c, x.area, 'boneca') ? RUMO.decoradora : 1, so = c.prefeitura >= SO_BOLINHAS, hora = valorDaCasa(x.area, x.predio) * classeDaCasa(c, x.predio);
+  return { sucata: so ? 0 : Math.round(n.sucata * menos), bolinhas: so ? Math.max(1, Math.round(n.depois * hora * menos)) : Math.round(n.horas * hora * menos), nivel: prox as 2 | 3 };
 }
 export const contas = (p: PrecoDaReforma): Preco[] => ([{ quanto: p.sucata, moeda: 'sucata' }, { quanto: p.bolinhas, moeda: 'bolinhas' }] as Preco[]).filter((x) => x.quanto > 0);
 export const daParaReformar = (c: Cidade, p: PrecoDaReforma): boolean => contas(p).every((x) => podePagar(c, x));

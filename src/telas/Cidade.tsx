@@ -132,7 +132,7 @@ export function BaseDaCidade({ jogo }: { jogo: Jogo }) {
   const c = jogo.partida.cidade, passo = jogo.passo;
   // o prefeito e o tutorial vêm antes dos botões
   if (!c || semComeco(c) || !c.prefeito) return null;
-  const cartas = porResolver(c), fila = c.oficina.length + c.esperando.length, abrir = (f: Ficha) => () => { if (f.tipo === 'prefeitura') jogo.levar({ a: 'prefeitura' }); else jogo.abrirFicha(f); };
+  const cartas = porResolver(c), fila = c.oficina.length + c.esperando.filter((m) => !m.guardado).length, abrir = (f: Ficha) => () => { if (f.tipo === 'prefeitura') jogo.levar({ a: 'prefeitura' }); else jogo.abrirFicha(f); };
   return (
     <>
       {jogo.briga && <button className="tecla principal sobe apartar" onClick={() => jogo.apartar()}><Figura nome="proibido" tam={26} /><span><b>Apartar a briga</b><small>Relação +3. Se deixar, cai 5 e sobram 5 de sucata</small></span></button>}

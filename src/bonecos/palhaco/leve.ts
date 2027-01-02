@@ -99,9 +99,12 @@ export function chapeuLeve(m: THREE.Material): { grupo: THREE.Group; flor: THREE
   const perfil = [[0.001, -0.012], [0.25, 0.006], [0.262, 0.026], [0.2, 0.004], [0.17, 0.02], [0.166, 0.1], [0.12, 0.175], [0.001, 0.2]].map(([a, b]) => new THREE.Vector2(a, b));
   const c = new Cola().por(new THREE.LatheGeometry(perfil, 12), CORES.amarelo, undefined, PANO).por(new THREE.CylinderGeometry(0.173, 0.178, 0.045, 12, 1, true), CORES.vermelho, [0, 0.042, 0], PANO);
   c.por(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 4), '#3aa24a', encaixe(0.02, 0.13, 0.18, 0.2), PANO);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; c.por(new THREE.OctahedronGeometry(1), '#ffffff', encaixe(0.032, 0.225 + 0.045 * Math.sin(a), 0.2 + 0.045 * Math.cos(a), -a, 0, 0, 0.012, 0.022, 0.036), PANO); }
-  c.por(bola(0.028, 6, 4), '#ffb81f', [0.04, 0.225, 0.2], PANO);
-  return { grupo: marcar(grupo(0, 0, 0, malha(c.geometria(), m)), 'chapeu'), flor: grupo() };
+  const g = marcar(grupo(0, 0, 0, malha(c.geometria(), m)), 'chapeu'), flor = new Cola();
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; flor.por(new THREE.OctahedronGeometry(1), '#ffffff', encaixe(0.032, 0.225 + 0.045 * Math.sin(a), 0.2 + 0.045 * Math.cos(a), -a, 0, 0, 0.012, 0.022, 0.036), PANO); }
+  // margarida para elas, pompom para eles: a roupa escolhe
+  const dela = malha(flor.por(bola(0.028, 6, 4), '#ffb81f', [0.04, 0.225, 0.2], PANO).geometria(), m), dele = malha(new Cola().por(bola(0.042, 7, 5), '#ff7a24', [0.03, 0.225, 0.2], PANO).geometria(), m);
+  dela.userData.so = 'menina'; dele.userData.so = 'menino'; dela.visible = false; g.add(marcar(grupo(0, 0, 0, dela, dele), 'chapeu'));
+  return { grupo: g, flor: grupo() };
 }
 export function maoLeve(lado: number, m: THREE.Material): THREE.Group {
   const c = new Cola().por(new THREE.CylinderGeometry(0.084, 0.084, 0.05, 9), CORES.amarelo, undefined, PANO).por(bola(1, 8, 6), '#ffffff', encaixe(0, 0.1, 0, 0, 0, 0, 0.058, 0.09, 0.085), PANO);

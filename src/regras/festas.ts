@@ -1,6 +1,7 @@
 // A festa dos quatro: quatro moradores da mesma caixa que se aturam. É o melhor motivo para organizar um quarteirão.
 // Quem festejou descansa dois dias, esteja onde estiver: por isso mudar gente de caixa, que é de graça, não vira fábrica de festas.
-import { FESTA, RELACAO, type AreaId } from './precos.ts';
+import { ajuda } from './trabalho.ts';
+import { FESTA, RELACAO, RUMO, type AreaId } from './precos.ts';
 import { FESTA_COMUM, FESTA_DOS_IGUAIS, QUARTETOS, comArtigo } from './conteudo/index.ts';
 import { marcar, nivelInteiro, type Cidade, type Erguido, type Morador } from './cidade.ts';
 import { daCaixa, rua, type Rua } from './humor.ts';
@@ -29,8 +30,8 @@ export function festejar(c: Cidade, r: Rua = rua(c)): Festa[] {
     let quatro: Gente | null = null;
     for (const g of bons.length >= FESTA.quantos ? deQuatro(bons) : []) if (emPaz(c, g)) { quatro = g; break; }
     if (quatro) {
-      const casa = quatro.find(({ x }) => nivelInteiro(x.predio, 'quintal') === 3)?.x ?? null, { pontos, dura } = casa ? FESTA.churrasco : FESTA.rua, tipos = quatro.map(({ m }) => m.tipo);
-      for (const { m } of quatro) { alegrar(c, m, pontos, dura); m.festejou = c.relogio; }
+      const casa = quatro.find(({ x }) => nivelInteiro(x.predio, 'quintal') === 3)?.x ?? null, { pontos, dura } = casa ? FESTA.churrasco : FESTA.rua, anima = ajuda(c, area, 'palhaco') ? RUMO.animador : 0, tipos = quatro.map(({ m }) => m.tipo);
+      for (const { m } of quatro) { alegrar(c, m, pontos + anima, dura); m.festejou = c.relogio; }
       quatro.forEach((a, i) => quatro.slice(i + 1).forEach((b) => mexer(c, a.m, b.m, RELACAO.festa)));
       if (casa) for (const { m } of todos) if (!quatro.some((q) => q.m === m)) alegrar(c, m, FESTA.churrasco.vizinhos, dura);
       const impossivel = (['robo', 'urso', 'palhaco'] as const).every((t) => tipos.includes(t)) && marcar(c, 'impossivel');

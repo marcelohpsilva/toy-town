@@ -10,6 +10,9 @@ import { Mundo } from './cena/mundo';
 import { Caderno } from './nucleo/caderno';
 import type { NomeDaFigura } from './nucleo/figuras';
 import { Guarda } from './nucleo/guarda';
+import { FUNCOES } from './regras/conteudo/pessoas';
+import { podeEscolher } from './regras/trabalho';
+import type { Rumo } from './regras/cidade';
 import { Partida, type Acontecimento, type Ficha } from './partida';
 import { moradias, type Morador as Habitante, lotesLivres, saldo, type Carta, type Cidade, type Endereco } from './regras/cidade';
 import { VOZES } from './cena/gente';
@@ -89,7 +92,7 @@ export class Jogo {
     this.mundo = new Mundo(palco, null);
     this.mundo.som = this.motor;
     this.mundo.partida = this.partida;
-    this.mundo.abrirFicha = (f) => this.abrirFicha(f);
+    this.mundo.abrirFicha = (f) => this.abrirFicha(f); this.mundo.atender = (id) => this.atender(id);
     this.mundo.recado = (texto, figura) => this.recado(texto, figura);
     this.mundo.pedirOficina = (s) => this.pedirOficina(s);
     this.mundo.entrarNaCasa = (o) => this.entrarNaCasa(o);
@@ -539,7 +542,20 @@ export class Jogo {
     else if (t) this.discursar('posse', true);
   }
   mandarEmbora(id: number): void { if (this.obra(!!this.partida.mandarEmbora(id))) this.partida.marcar('despejou'); }
-  recusar(id: number): void { const n = this.partida.recusar(id); if (n === null) return; this.abrirFicha(null); this.recado(n ? `Pagou ${n} de sucata pelo conserto e foi embora.` : 'Foi embora. Só a primeira recusa de cada hora paga.', n ? 'sucata' : 'mala'); }
+  /** Quem está inteiro e sem casa: primeiro o rumo, depois a casa. Sem casa vaga, o caminho é construir. */
+  atender(id: number): void {
+    const c = this.partida.cidade, b = c?.esperando.find((m) => m.id === id); if (!c || !b) return;
+    if (podeEscolher(b.tipo) && !b.rumo && !b.guardado) this.abrirFicha({ tipo: 'rumo', id });
+    else if (moradias(c).some((x) => x.predio.morador === null)) this.abrirNaRua({ tipo: 'morar', id, onde: null });
+    else this.irConstruir();
+  }
+  escolherRumo(id: number, rumo: Rumo): void {
+    const chegou = !!this.partida.cidade?.esperando.some((m) => m.id === id), b = this.partida.achar(id);
+    if (!b) return;
+    if (!this.partida.escolherRumo(id, rumo) && (b as Habitante).rumo !== rumo) { this.motor.tocar('semBolinhas'); return; }
+    this.motor.tocar('carimbada'); this.falar(b.tipo, 'feliz');
+    if (chegou) this.atender(id); else { this.abrirFicha(null); this.recado(rumo === 'morador' ? `${b.nome} agora é só morador, e paga o imposto inteiro.` : `${b.nome} agora é ${FUNCOES[b.tipo]?.nome.toLowerCase()}, e paga metade.`, 'certo'); }
+  }
   adotar(id: number, pet: PetId): void { if (this.obra(this.partida.adotar(id, pet))) this.recado(`${this.partida.cidade!.moradores.find((m) => m.id === id)?.pet?.nome} se mudou para o quintal.`, pet); }
   encaminhar(id: number, para: Tipo | Endereco): void { if (this.obra(this.partida.encaminhar(id, para))) this.motor.tocar('mudanca', { vol: 0.6 }); }
   /** Por que a dupla mudou agora, com o número na frente. */

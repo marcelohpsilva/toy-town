@@ -1,4 +1,5 @@
 // Fichas: os papéis que sobem por cima da cidade. Cada uma trata de um assunto e fecha com um toque fora dela.
+import { podeEscolher } from '../regras/trabalho';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Jogo } from '../jogo';
 import type { NomeDaFigura } from '../nucleo/figuras';
@@ -16,7 +17,7 @@ import { Batizar, MinhasCidades } from './Cidades';
 import { juntas } from './Comum';
 import { CaraDe, duracao, Figura, numero, Valor } from './Figura';
 import { Oficina } from './Fabrica';
-import { DoFilhote, DoPet, DoVizinho, Embora, Morar, OsPets, Quarteto, Relacoes } from './Gente';
+import { DoFilhote, DoPet, DoVizinho, Embora, Morar, Rumo, OsPets, Quarteto, Relacoes } from './Gente';
 import { Cofre, Construir, DaCaixa, DoPredio, DoSoldado, Recursos, Vender } from './Obras';
 import { CidadeInteira, DaPrefeitura, Eleicao } from './Prefeitura';
 import { Chave, Volumes } from './Paineis';
@@ -122,14 +123,14 @@ function Pronto({ jogo, servico: s, entrega: e }: { jogo: Jogo; servico: Servico
   return (
     <>
       <div className="quem"><CaraDe tipo={s.quem.tipo} /><span><h2>{s.quem.nome} está inteiro</h2><small>{B.nome}</small></span></div>
-      {e.que === 'espera' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>{vazia ? 'Agradeceu e pediu uma casa. Agora escolha onde ele vai morar, e ao lado de quem.' : 'Falta casa. Ele espera no banco da oficina, com a mala e um cartaz.'}</p></>}
-      {e.que === 'paga' && <p>{s.origem === 'morador' ? 'Volta para casa e paga o conserto:' : 'Era só visita. Pagou e seguiu viagem:'} <Valor n={e.bolinhas} mais /></p>}
+      {e.que === 'espera' && <><p className="mania">“{B.manias[s.quem.mania]}”</p><p>{podeEscolher(s.quem.tipo) ? 'Gostou daqui e quer ficar. Morador ou trabalhador: quem decide é você.' : vazia ? 'Agradeceu e pediu uma casa. Agora escolha onde ele vai morar, e ao lado de quem.' : 'Falta casa. Ele espera no banco da oficina, com a mala e um cartaz.'}</p></>}
+      {e.que === 'paga' && <p>{s.origem === 'morador' ? 'Volta para casa e paga o conserto:' : 'Pagou o conserto:'} <Valor n={e.bolinhas} mais /></p>}
       {e.que === 'maquina' && <p>Agora só falta corda. Cada volta na chave vale duas horas de trabalho.</p>}
       {e.sucata > 0 && <p className="sobra">{e.sucata === 1 ? 'Sobrou uma peça' : `Sobraram ${e.sucata} peças`} na bancada: <Valor n={e.sucata} moeda="sucata" mais /></p>}
       <div className="acoes">
         {proximo && e.que !== 'maquina' && <button className="tecla" onClick={ir(() => jogo.pedirOficina(proximo.id))}>Próximo da fila</button>}
         {e.que === 'maquina' ? <button className="tecla principal" onClick={ir(() => jogo.pedirOficina('corda'))}><Figura nome="corda" />Dar corda</button>
-          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina(vazia ? { tipo: 'morar', id: s.quem.id, onde: null } : { tipo: 'construir', onde: null }))}>{vazia ? 'Escolher a casa' : 'Construir um barraco'}</button>
+          : e.que === 'espera' ? <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina(podeEscolher(s.quem.tipo) ? { tipo: 'rumo', id: s.quem.id } : vazia ? { tipo: 'morar', id: s.quem.id, onde: null } : { tipo: 'construir', onde: null }))}>{podeEscolher(s.quem.tipo) ? 'Escolher o rumo' : vazia ? 'Escolher a casa' : 'Construir uma casa'}</button>
           : <button className="tecla principal" onClick={ir(() => jogo.sairDaOficina())}>Ver a cidade</button>}
       </div>
     </>
@@ -166,6 +167,7 @@ function Conteudo({ jogo, f, c }: { jogo: Jogo; f: Ficha; c: Cidade | null }) {
   if (f.tipo === 'notas') return <Notas jogo={jogo} c={c} />;
   if (f.tipo === 'cofre') return <Cofre jogo={jogo} c={c} />;
   if (f.tipo === 'oficina' || f.tipo === 'fabrica') return <Oficina jogo={jogo} c={c} brinquedo={f.tipo === 'fabrica' ? f.brinquedo : undefined} key={f.tipo === 'fabrica' ? f.brinquedo : ''} />;
+  if (f.tipo === 'rumo') return <Rumo jogo={jogo} c={c} id={f.id} />;
   if (f.tipo === 'morar') return <Morar jogo={jogo} c={c} id={f.id} onde={f.onde} />;
   if (f.tipo === 'cartas') return <Cartas jogo={jogo} c={c} />;
   if (f.tipo === 'carta') return <DaCarta jogo={jogo} c={c} id={f.id} />;

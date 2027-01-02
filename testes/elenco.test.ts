@@ -15,7 +15,7 @@ import { novaCidade } from '../src/regras/nova';
 
 const CORPO = (t: Tipo) => (t === 'robo' ? Robo : t === 'urso' ? Urso : t === 'palhaco' ? Palhaco : Figura);
 const mundo = () => ({ reflexo: new THREE.Texture(), anim: 'parado', quieto: true, som: null, sopros: { soltar() {} }, palco: { camera: new THREE.PerspectiveCamera() }, naTela: () => [0, 0] }) as unknown as Mundo;
-const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
+const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira', menina: false, crianca: false });
 const casa = (morador: number): Predio => ({ tipo: 'casa', modelo: 'papelao', nivel: 1, morador, guardado: 0, uso: 0, quebrado: false, gasto: { sucata: 0, bolinhas: 0 }, comodos: comodosNovos(), utensilios: [null, null], abalo: null });
 /** Cidade com um morador e um brinquedo na fila. */
 const cidade = (id: string, mora: Boneco, quebrado: Boneco, estragos: Estrago[]): Cidade => {

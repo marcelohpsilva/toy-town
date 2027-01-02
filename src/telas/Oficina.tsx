@@ -33,7 +33,7 @@ export function Potes({ jogo, p, tipo, aoAcabar }: { jogo: Jogo; p: Pintar; tipo
   const fabrica = Object.values(ORIGINAL[tipo]).filter((c, i, l) => l.indexOf(c) === i).slice(0, 4);
   return (
     <div className="potes">
-      {POTES.map((c) => <button key={c} className="pote" aria-label={NOME_DO_POTE[c]} aria-pressed={p.cor === c} style={{ '--cor': c } as React.CSSProperties} onClick={pega(c)} />)}
+      {POTES.map((c) => <button key={c} className={`pote${NOME_DO_POTE[c] === 'Branco' ? ' branca' : ''}`} aria-label={NOME_DO_POTE[c]} aria-pressed={p.cor === c} style={{ '--cor': c } as React.CSSProperties} onClick={pega(c)} />)}
       <button className="pote fabrica" aria-label="Cor de fábrica" aria-pressed={p.cor === ''} style={{ '--cor': `conic-gradient(${fabrica.map((c, i) => `${c} ${(i / fabrica.length) * 360}deg ${((i + 1) / fabrica.length) * 360}deg`).join(',')})` } as React.CSSProperties} onClick={pega('')} />
       <button className="pote sorte" aria-label="Pintar tudo no dado" onClick={() => { p.surpreender(); jogo.redesenhar(); }}><Figura nome="dado" tam={34} /></button>
       {aoAcabar && <button className="tecla principal" disabled={!p.pronto} onClick={() => { jogo.motor.tocar('clique'); aoAcabar(); }}>Pronto</button>}

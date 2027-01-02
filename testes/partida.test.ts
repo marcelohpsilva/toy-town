@@ -13,7 +13,7 @@ function comeco(nome = 'Vila') {
   return { p, houve, c: p.cidade!, anda: (ms: number) => { hora += ms; }, gravacoes: () => gravou };
 }
 /** Cava até aparecer alguém quebrado. */
-const acharAlguem = (p: Partida) => { for (let i = 0; i < 11; i++) p.cavar(); p.cidade!.oficina = []; p.cidade!.monte = { punhados: 9, cavados: 12, seco: 9 }; p.cavar(); const s = p.cidade!.oficina[0]; s.quem.tipo = 'urso'; s.quem.cores = {}; s.estragos = ['sujo', 'descosturado']; return s; };
+const acharAlguem = (p: Partida) => { for (let i = 0; i < 11; i++) p.cavar(); p.cidade!.oficina = []; p.cidade!.temOficina = true; p.cidade!.monte = { punhados: 9, cavados: 12, seco: 9 }; p.cavar(); const s = p.cidade!.oficina[0]; s.quem.tipo = 'urso'; s.quem.cores = {}; s.estragos = ['sujo', 'descosturado']; return s; };
 
 describe('partida', () => {
   it('sem cidade na mesa, nada acontece e nada quebra', () => {
@@ -27,7 +27,7 @@ describe('partida', () => {
     poe(c, 10); p.construir({ area: 'encomenda', lote: 3 }, 'barraco'); for (const e of faltaConsertar(s)) p.consertar(s.id, e);
     const r = p.entregar(s.id)!;
     expect(houve.slice(-4).map((a) => a.que).filter((q) => q !== 'cavou')).toEqual(['construiu', ...s.estragos.map(() => 'consertou'), 'entregou'].slice(-4));
-    expect(r.entrega).toMatchObject({ que: 'paga' }); expect(c.bolinhas).toBeGreaterThan(0); expect(gravacoes()).toBeGreaterThan(g);
+    expect(r.entrega).toMatchObject({ que: 'espera' }); expect(c.esperando).toHaveLength(1); expect(gravacoes()).toBeGreaterThan(g);
   });
   it('cada obra diz onde foi e quanto custou, e a que não deu certo não avisa nada', () => {
     const { p, houve, c } = comeco(), onde = { area: 'encomenda', lote: 0 } as const, custos = () => houve.splice(0).flatMap((a) => ('custou' in a && a.custou && typeof a.custou === 'object' && 'moeda' in a.custou ? [`${a.que} ${a.custou.quanto} ${a.custou.moeda}`] : [])); poe(c, 1000); c.bolinhas = 60; gente(c, 'mecanico'); houve.length = 0;

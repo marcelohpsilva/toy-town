@@ -290,7 +290,7 @@ export class Rosto {
   }
 }
 
-/** Chapéu-coco com uma margarida de molinha espetada. */
+/** Chapéu-coco com uma molinha espetada: margarida ou pompom na ponta. */
 export function chapeu(brilho: THREE.MeshStandardMaterialParameters): { grupo: THREE.Group; flor: THREE.Group } {
   const perfil = [[0.001, 0.2], [0.07, 0.197], [0.125, 0.172], [0.158, 0.125], [0.168, 0.07], [0.17, 0.02], [0.205, 0.004], [0.248, 0.012], [0.262, 0.026], [0.25, 0.012], [0.2, -0.012], [0.001, -0.012]].map(([a, b]) => new THREE.Vector2(a, b));
   const feltro = new THREE.LatheGeometry(perfil.reverse(), 30);
@@ -305,7 +305,11 @@ export function chapeu(brilho: THREE.MeshStandardMaterialParameters): { grupo: T
   petalas.por(new THREE.SphereGeometry(1, 12, 9), 0xffb81f, encaixe(0.006, 0, 0, 0, 0, 0, 0.02, 0.03, 0.03));
   const cabeca = malha(petalas.geometria(), material(0xffffff, 0.5, { vertexColors: true }), 0.012, 0.165, 0.032);
   cabeca.rotation.set(0.15, -0.25, 0.25);
-  flor.add(malha(talo.geometria, material(0xffffff, 0.5, { vertexColors: true })), cabeca);
+  // margarida para elas, pompom para eles: a roupa escolhe
+  const gomos = new Cola(); for (let i = 0; i < 26; i++) { const y = 1 - (2 * (i + 0.5)) / 26, r = Math.sqrt(1 - y * y), a = i * 2.39996; gomos.por(new THREE.SphereGeometry(0.017, 8, 6), i % 3 ? 0xff7a24 : 0xff9a4a, encaixe(0.03 * r * Math.cos(a), 0.03 * y, 0.03 * r * Math.sin(a))); }
+  const pompom = malha(gomos.geometria(), material(0xffffff, 0.8, { vertexColors: true }), 0.012, 0.17, 0.032);
+  cabeca.userData.so = 'menina'; pompom.userData.so = 'menino'; cabeca.visible = false;
+  flor.add(pompom, malha(talo.geometria, material(0xffffff, 0.5, { vertexColors: true })), cabeca);
   g.add(flor);
   return { grupo: g, flor };
 }

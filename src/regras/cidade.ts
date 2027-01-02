@@ -1,10 +1,11 @@
 // A cidade: o que ela guarda e as contas que saem disso. Nada aqui muda a cidade nem sabe desenhar.
 // Quem muda: `tempo.ts` (o relógio), `obras.ts` (construir, melhorar, quebrar), `quintal.ts` (sucata, torre e soldados) e `oficina.ts` (brinquedos).
-import { AREAS, BAIRROS, BARRACO, CAIXAS, CASA, CLASSES, COMODO, DE_SUCATA, FORNO, FUNCIONA, HUMOR, MINERADORA, MODELOS, NIVEL, PAGA, PLACA_SOLAR, PREFEITURA, QUARTEL, QUEBRA, REFORMA, RENDA, SO_BOLINHAS, type AreaId, type DeSucata, type Moeda, type PredioId } from './precos.ts';
+import { RUMO, AREAS, BAIRROS, BARRACO, CAIXAS, CASA, CLASSES, COMODO, DE_SUCATA, FORNO, FUNCIONA, HUMOR, MINERADORA, MODELOS, NIVEL, PAGA, PLACA_SOLAR, PREFEITURA, QUARTEL, QUEBRA, REFORMA, RENDA, SO_BOLINHAS, type AreaId, type DeSucata, type Moeda, type PredioId } from './precos.ts';
 import { LISTA_DE_COMODOS, MATERIAIS, PERSONAGENS, type ArmaId, type Classe, type ComodoId, type Enfeite, type Estrago, type FerramentaId, type Material, type MissaoId, type ModeloDeCasa, type PetId, type Problema, type Quer, type TarefaId, type Raridade, type Tipo, type UtensilioId } from './conteudo/index.ts';
 
 /** Um brinquedo com nome próprio. `cores` guarda só os pedaços pintados. */
-export interface Boneco { id: number; tipo: Tipo; nome: string; mania: number; tom: number; cores: Partial<Record<string, string>>; enfeite: Enfeite; raridade: Raridade }
+export interface Boneco { id: number; tipo: Tipo; nome: string; mania: number; tom: number; cores: Partial<Record<string, string>>; enfeite: Enfeite; raridade: Raridade; /** Filtram os acessórios: ver conteudo/pessoas.ts. */ menina: boolean; crianca: boolean }
+export type Rumo = 'morador' | 'trabalhador';
 /** O que ele quer, desde quando, e de quem ele viu e ficou com inveja. */
 export interface Desejo { quer: Quer; desde: number; inveja: string | null }
 /** Todas as horas são da idade da cidade. `consertado`: quando passou pela oficina. */
@@ -42,6 +43,8 @@ export interface Morador extends Boneco {
   queixou?: Partial<Record<Problema, number>>;
   /** Trabalhador que já morou na cidade e espera outra casa na oficina, guardado. */
   guardado?: true;
+  /** O que o jogador escolheu para quem chegou pela porta. Sem isto, é morador. `trocou`: a última troca, que vale uma por dia. */
+  rumo?: Rumo; trocou?: number;
 }
 /** O pet é do morador, e muda com ele. `desde` diz quem chegou antes à caixa; `aprontou`, a última bagunça; `portao`, que ele deixou a porta aberta para a Snow. */
 export interface Pet { tipo: PetId; nome: string; desde: number; aprontou: number | null; portao?: true; junta: number }
@@ -133,7 +136,7 @@ export interface Cidade {
   /** As duplas que já se conhecem, pelos números dos dois, e as cenas que cada dupla de tipos já fez. */
   relacoes: Record<string, Relacao>; cenas: Record<string, string[]>;
   /** Quando chega o próximo, quem não deve ser e a última recusa que pagou. */
-  chegada: { em: number | null; evita: Tipo | null; recusou: number | null };
+  chegada: { em: number | null; evita: Tipo | null };
   /** Quem manda, e a eleição que ainda espera o jogador. */
   prefeito: Tipo | null; eleicao: Tipo[] | null; falou: string[];
   /** Avisos da migração, que o jogador ainda não leu. */
@@ -246,9 +249,9 @@ const extras = (p: Predio): number => 1 + (p.comodos.cozinha.quebrou === null ? 
 /** Quanto a casa vale por hora: o tamanho e o modelo dela, sem contar quem mora nem como ele está. */
 export const valorDaCasa = (area: AreaId, p: Predio): number => rendaDoNivel(area, p.nivel, p.tipo, p.modelo) * extras(p);
 /** O imposto recomendado, em bolinhas por hora: valor da casa vezes a classe do morador. */
-export const recomendado = (area: AreaId, p: Predio, m: Pick<Morador, 'classe'>): number => valorDaCasa(area, p) * CLASSES.imposto[m.classe];
+export const recomendado = (area: AreaId, p: Predio, m: Pick<Morador, 'classe' | 'rumo'>): number => valorDaCasa(area, p) * CLASSES.imposto[m.classe] * (m.rumo === 'trabalhador' ? RUMO.imposto : 1);
 /** O que ele paga por hora, sem descontar o humor. */
-export const impostoCobrado = (area: AreaId, p: Predio, m: Pick<Morador, 'classe' | 'imposto'>): number => recomendado(area, p, m) * m.imposto;
+export const impostoCobrado = (area: AreaId, p: Predio, m: Pick<Morador, 'classe' | 'imposto' | 'rumo'>): number => recomendado(area, p, m) * m.imposto;
 /** O que chega de verdade à porta: o imposto, o humor e a manutenção. Quem a Snow levou não paga enquanto não volta. */
 export function rendaDoPredio(c: Cidade, area: AreaId, p: Predio, n = predios(c).length): number { const m = abriga(p) ? moradorDe(c, p) : undefined; return m && m.levado === null ? impostoCobrado(area, p, m) * PAGA[clima(m)] * liquido(c, n) : 0; }
 /** Bolinhas por hora com o jogo aberto. */

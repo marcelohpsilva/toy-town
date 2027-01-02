@@ -118,8 +118,8 @@ export const NOME_DO_MATERIAL: Record<Material, string> = { metal: 'metal', pano
 export const ENFEITES = ['nenhum', 'oculos', 'bigode', 'gravata', 'curativo', 'flor'] as const;
 export type Enfeite = (typeof ENFEITES)[number];
 
-export const POTES = ['#e3202c', '#ff7a24', '#ffc629', '#43b649', '#14b8a6', '#2f7de1', '#8a4be0', '#ff6fae'] as const;
-export const NOME_DO_POTE: Record<string, string> = { '#e3202c': 'Vermelho', '#ff7a24': 'Laranja', '#ffc629': 'Amarelo', '#43b649': 'Verde', '#14b8a6': 'Turquesa', '#2f7de1': 'Azul', '#8a4be0': 'Roxo', '#ff6fae': 'Rosa' };
+export const POTES = ['#e3202c', '#ff7a24', '#ffc629', '#43b649', '#14b8a6', '#2f7de1', '#8a4be0', '#ff6fae', '#fbf7ee'] as const;
+export const NOME_DO_POTE: Record<string, string> = { '#e3202c': 'Vermelho', '#ff7a24': 'Laranja', '#ffc629': 'Amarelo', '#43b649': 'Verde', '#14b8a6': 'Turquesa', '#2f7de1': 'Azul', '#8a4be0': 'Roxo', '#ff6fae': 'Rosa', '#fbf7ee': 'Branco' };
 
 /** As casas: a piada de cada uma. O preço, o imposto e o que o morador espera ficam em precos.ts. */
 export const CASAS: Record<ModeloDeCasa, { nome: string; frase: string }> = {

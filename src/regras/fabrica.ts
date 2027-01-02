@@ -1,7 +1,7 @@
 // A oficina da aba: o que já dá para fabricar, quanto falta de cada sucata e o brinquedo novo saindo da bancada.
 import { BANCO, OFICINA } from './precos.ts';
 import { BRINQUEDOS, CHEGADAS, ehTrabalhador, PERSONAGENS, TIPOS, type Tipo } from './conteudo/index.ts';
-import { faltaDaReceita, gastar, pagar, quantos, quantosDe, temReceita, type Cidade, type Receita, type Servico } from './cidade.ts';
+import { faltaDaReceita, gastar, pagar, quantos, quantosDe, temReceita, type Cidade, type Morador, type Receita, type Servico } from './cidade.ts';
 import { criarBoneco } from './oficina.ts';
 import { cabeSoldado } from './quartel.ts';
 
@@ -21,7 +21,9 @@ export const quandoChega = (t: Tipo): string => CHEGADAS[PERSONAGENS[t].chega];
 /** Só se fabrica quem trabalha. Os outros aparecem na porta. */
 export const catalogo = (c: Cidade): { tipo: Tipo; chegou: boolean }[] => TIPOS.filter(ehTrabalhador).map((tipo) => ({ tipo, chegou: chegou(c, tipo) }));
 /** Quem está pronto ou quase pronto, à espera de casa. Quem já morou aqui e voltou não ocupa lugar no banco, e soldado não precisa de casa. */
-export const noBanco = (c: Cidade): number => c.esperando.filter((m) => !m.guardado).length + c.oficina.filter((s) => s.origem === 'fabrica' && s.quem.tipo !== 'soldado').length;
+/** Chegou pela porta e ainda está na vaga da oficina: quebrado, ou já inteiro e sem casa. */
+export const daVaga = (m: Pick<Morador, 'tipo' | 'guardado'>): boolean => !m.guardado && !ehTrabalhador(m.tipo);
+export const noBanco = (c: Cidade): number => c.esperando.filter((m) => !m.guardado && !daVaga(m)).length + c.oficina.filter((s) => s.origem === 'fabrica' && s.quem.tipo !== 'soldado').length;
 export type Impedimento = 'oficina' | 'chega' | 'quartel' | 'banco' | 'sucata';
 export function impedimento(c: Cidade, t: Tipo): Impedimento | null {
   return !c.temOficina ? 'oficina' : !chegou(c, t) ? 'chega' : t === 'soldado' && (!cabeSoldado(c) || c.oficina.some((s) => s.origem === 'fabrica' && s.quem.tipo === t)) ? 'quartel' : t !== 'soldado' && noBanco(c) >= BANCO ? 'banco' : !temReceita(c, PERSONAGENS[t].receita) ? 'sucata' : null;

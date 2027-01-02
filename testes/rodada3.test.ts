@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { instalar, mandarEmbora, mudarDeCasa, naoMuda, naoSai, porUtensilio, seSair } from '../src/regras/casa';
 import { predios, rendaPorHora, sucata, vidroPorHora, type Cidade, type Endereco, type Morador } from '../src/regras/cidade';
-import { faltaParaChegar, naPorta, proximoAChegar, recusar } from '../src/regras/chegadas';
+import { faltaParaChegar, proximoAChegar } from '../src/regras/chegadas';
 import { DUPLAS, FESTA_DOS_IGUAIS, PETS, PREFEITOS, QUARTETOS, QUE_CHEGAM, TIPOS, UTENSILIOS, type PetId, type Tipo } from '../src/regras/conteudo';
 import { cabeNaClasse } from '../src/regras/classes';
 import { festejar, quarteto } from '../src/regras/festas';
@@ -28,11 +28,13 @@ describe('quem chega', () => {
     const c = rica(); erguer(c, 'barraco'); expect(anda(c, 39 * SEGUNDO).chegaram).toHaveLength(0); const [s] = anda(c, SEGUNDO).chegaram; expect(s).toMatchObject({ origem: 'chegada', quem: { tipo: 'urso' } }); expect(s.estragos.length).toBeGreaterThan(0);
     expect(faltaParaChegar(c)).toBe(Infinity); consertarTudo(c); expect(c.esperando[0]).toMatchObject({ tipo: 'urso', imposto: 1 }); expect(instalar(c, c.esperando[0].id, L(0))).not.toBeNull(); erguer(c, 'barraco'); expect(anda(c, CHEGADA.demora).chegaram[0].quem.tipo).toBe('palhaco');
   });
-  it('sem casa vaga ou sem oficina não chega ninguém, e no máximo dois esperam na porta', () => { const c = nova(); erguer(c, 'barraco'); expect(anda(c, 10 * MINUTO).chegaram).toHaveLength(0); const d = rica(); expect(anda(d, 10 * MINUTO).chegaram).toHaveLength(0); for (let i = 0; i < 5; i++) erguer(d, 'barraco'); expect(anda(d, DIA, false).chegaram).toHaveLength(2); expect(naPorta(d)).toHaveLength(CHEGADA.fila); });
-  it('trabalhador nunca chega sozinho, e o próximo é sempre de quem há menos', () => { const c = rica(); c.prefeitura = 3; moram(c, 'urso', 'palhaco', 'urso'); erguer(c, 'barraco'); for (let i = 0; i < 20; i++) { const t = proximoAChegar(c)!; expect(QUE_CHEGAM).toContain(t); expect(['urso', 'palhaco']).not.toContain(t); gente(c, t); if (i > 0) break; } });
-  it('recusar paga 10 só uma vez por hora, e o seguinte é de outro tipo', () => {
-    const c = rica(); erguer(c, 'barraco'); anda(c, CHEGADA.demora); consertarTudo(c); const n = sucata(c); expect(recusar(c, c.esperando[0].id)).toBe(10); expect(sucata(c)).toBe(n + 10); expect(c.esperando).toEqual([]); const [s] = anda(c, CHEGADA.demora).chegaram; expect(s.quem.tipo).not.toBe('urso'); consertarTudo(c); expect(recusar(c, c.esperando[0].id)).toBe(0);
+  it('a vaga é uma só: sem casa, chega um em 10 minutos, e ninguém mais enquanto ele estiver lá; sem oficina, ninguém', () => {
+    const c = nova(); erguer(c, 'barraco'); expect(anda(c, 20 * MINUTO).chegaram).toHaveLength(0);
+    const d = rica(); expect(anda(d, CHEGADA.semCasa - MINUTO).chegaram).toHaveLength(0); expect(anda(d, MINUTO).chegaram).toHaveLength(1); for (let i = 0; i < 5; i++) erguer(d, 'barraco');
+    expect(anda(d, DIA, false).chegaram).toHaveLength(0); consertarTudo(d); expect(anda(d, DIA, false).chegaram).toHaveLength(0); expect(d.esperando).toHaveLength(1); instalar(d, d.esperando[0].id, L(0)); expect(anda(d, CHEGADA.demora).chegaram).toHaveLength(1);
   });
+  it('abriu uma casa no meio da espera longa: a pressa volta', () => { const c = rica(); anda(c, MINUTO); expect(faltaParaChegar(c)).toBe(CHEGADA.semCasa - MINUTO); erguer(c, 'barraco'); expect(faltaParaChegar(c)).toBe(CHEGADA.demora); expect(anda(c, CHEGADA.demora).chegaram).toHaveLength(1); });
+  it('trabalhador nunca chega sozinho, e o próximo é sempre de quem há menos', () => { const c = rica(); c.prefeitura = 3; moram(c, 'urso', 'palhaco', 'urso'); erguer(c, 'barraco'); for (let i = 0; i < 20; i++) { const t = proximoAChegar(c)!; expect(QUE_CHEGAM).toContain(t); expect(['urso', 'palhaco']).not.toContain(t); gente(c, t); if (i > 0) break; } });
 });
 
 describe('mudar de casa e mandar embora', () => {

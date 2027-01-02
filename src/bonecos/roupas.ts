@@ -152,7 +152,7 @@ export class Roupa {
   private lamas: { value: number }[] = [];
   private enfeites: ReturnType<typeof fazerEnfeites>; private distintivo: THREE.Mesh;
   private marcas: Partial<Record<Estrago, THREE.Mesh[]>>;
-  private lamaAgora = 0;
+  private lamaAgora = 0; private dosDois: THREE.Object3D[] = [];
   /** `juntos`: o corpo é desenhado em lote, e a tinta vai num atributo de cada peça. */
   constructor(readonly corpo: Corpo, readonly tipo: Tipo, juntos = false) {
     for (const p of Object.keys(ORIGINAL[tipo])) this.demaos[p] = { de: new THREE.Vector4(1, 1, 1, 0), para: new THREE.Vector4(1, 1, 1, 0), agora: new THREE.Vector4(1, 1, 1, 0), u: 1 };
@@ -160,7 +160,7 @@ export class Roupa {
     this.marcas = fazerMarcas(corpo, juntos);
     if (juntos) this.lamas.push(lama);
     corpo.raiz.traverse((o) => {
-      const m = o as THREE.Mesh;
+      const m = o as THREE.Mesh; if (o.userData.so) this.dosDois.push(o);
       if (!m.isMesh || Array.isArray(m.material) || !pintar(m.material) || avulsa(m)) return;
       const r = regraDe(tipo, m, m.material);
       if (juntos) { m.userData.tinta = r ? this.demaos[r.pedaco].agora : null; m.userData.lama = lama; m.userData.base = r?.base ?? null; m.userData.pedaco = r?.pedaco; return; }
@@ -174,9 +174,12 @@ export class Roupa {
     cabecaDe(corpo).add(...Object.values(cara)); peitoDe(corpo).add(gravata, this.distintivo);
     if (juntos) for (const m of [...Object.values(this.enfeites), this.distintivo]) { m.userData.tinta = null; m.userData.lama = lama; m.userData.base = null; }
   }
+  /** Peças que já vêm no corpo, mas que só um dos lados usa: bigode do mecânico, margarida do palhaço. */
+  private avisar(menina: boolean, crianca: boolean): void { for (const m of this.dosDois) { const so = m.userData.so as string; m.visible = so === 'menina' ? menina : so === 'menino' ? !menina : !menina && !crianca; } }
   /** `sem` são os pedaços que perderam a cor. */
-  vestir(b: Pick<Boneco, 'cores' | 'enfeite'> & { classe?: Classe }, sem: readonly string[] | 'tudo' = []): void {
+  vestir(b: Pick<Boneco, 'cores' | 'enfeite'> & { classe?: Classe; menina?: boolean; crianca?: boolean }, sem: readonly string[] | 'tudo' = []): void {
     for (const p in this.demaos) this.tingir(p, sem === 'tudo' || sem.includes(p) ? null : (b.cores[p] ?? ''), true, corDe(this.tipo, b, p));
+    this.avisar(!!b.menina, !!b.crianca);
     for (const e in this.enfeites) this.enfeites[e as keyof typeof this.enfeites].visible = e === b.enfeite;
     // subiu de classe: o distintivo toma o lugar da gravata comum
     if ((this.distintivo.visible = b.classe !== undefined && b.classe > classeInicial(this.tipo))) this.enfeites.gravata.visible = false;

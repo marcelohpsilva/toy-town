@@ -476,7 +476,12 @@ export class Elenco {
     else if (e === 'desmontado') { G.cara(g, 'triste'); for (const i of [0, 1] as const) G.mao(g, i, 0.45 + 0.2 * Math.sin(c * 3 + i * 2), 0.3 + 0.2 * Math.sin(c * 5.3 + i * 2.4), 0.1); }
     else if (e === 'sujo') { G.cara(g, 'desconfiado', 0.9); p.rola += 0.14 * janela(c % 5, 3, 3.7, 0.1) * Math.sin(c * 34); }
     else if (e) { G.cara(g, 'triste', 0.9); p.cabP -= 0.22; }
-    else if (q.coro < 0 && a.papel === 'espera') { G.cara(g, 'normal', 1); p.cabY = 0.4 * Math.sin(c * 0.8); p.amassa *= 1 + 0.01 * Math.sin(c * 2.3); }
+    else if (q.coro < 0 && a.papel === 'espera') {
+      G.cara(g, 'normal', 1); p.cabY = 0.4 * Math.sin(c * 0.8); p.amassa *= 1 + 0.01 * Math.sin(c * 2.3); const k = janela(c % 7, 1, 5.6, 0.35);
+      // a boneca reclama da lâmpada; o articulado faz pose de quem já foi consertado
+      if (a.tipo === 'boneca') { G.cara(g, 'desconfiado', k); p.cabP += 0.38 * k; p.cabY += (0.5 * Math.sin(c * 5) - p.cabY) * k * janela(c % 7, 2.4, 3.8, 0.2); G.mao(g, 0, 0.3, 0.72 + 0.06 * Math.sin(c * 8), 0.12, k); }
+      else if (a.tipo === 'articulado') { G.cara(g, 'feliz', k); G.maos(g, 0.06, 0.72, 0.42, k); p.rola += 0.1 * Math.sin(c * 0.9) * k; }
+    }
     else if (q.coro < 0 && !q.voa) jeito(a.tipo, g, c);
     if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); G.cara(g, q.voa ? 'susto' : 'feliz', k); G.maos(g, 0.1, 0.9, 0.35, k); }
     if (q.olha && !q.papo) { G.encara(g, q.olha, true); G.cara(g, 'susto', q.olha * 0.7); }
@@ -492,7 +497,8 @@ export class Elenco {
     } else if (e === 'descosturado') { fazer(p, CARAS_URSO.acordou, 0.75); p.cabP -= 0.2; for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: 0.4, y: 0.06 + 0.02 * Math.sin(c * 5 + i), z: (i ? -1 : 1) * 0.22, dobra: 0.3 }); }
     else if (e === 'sujo') { const s = janela(c % 5.6, 3.4, 4.2, 0.12); p.rola += 0.17 * s * Math.sin(c * 26); p.franze = Math.max(p.franze, 0.6 * s); }
     else if (e) { fazer(p, CARAS_URSO.sono, 1); p.cabP -= 0.22; p.riso = -0.6; }
-    else if (a.papel === 'espera') fazer(p, CARAS_URSO.manso, 0.6);
+    // na vaga da oficina ninguém tem prazo: ele dorme, com ou sem conserto
+    if ((a.papel === 'espera' || a.papel === 'fila') && e !== 'desmontado' && !q.anda && !q.papo && !q.voa && !q.ergue && q.coro < 0) { const d = 1 - q.olha; fazer(p, CARAS_URSO.sono, d); p.cabP -= 0.26 * d; p.cabT += 0.2 * d; p.rola += 0.05 * Math.sin(c * 1.1) * d; p.amassa *= 1 + 0.035 * Math.sin(c * 1.9) * d; p.bolha = (0.5 + 0.5 * Math.sin(c * 1.9)) * d; }
     if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazer(p, q.voa ? CARAS_URSO.acordou : CARAS_URSO.manso, k); p.boca = Math.max(p.boca, 0.9 * k); for (const i of [0, 1]) Object.assign(m[i], { esp: 'corpo', x: misturar(m[i].x, 0.14, k), y: misturar(m[i].y, 1.02, k), z: misturar(m[i].z, (i ? -1 : 1) * 0.54, k), dobra: misturar(m[i].dobra, -0.6, k) }); }
     if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazer(p, CARAS_URSO.acordou, q.olha * 0.8); }
     p.amassa *= q.amassa;
@@ -508,6 +514,7 @@ export class Elenco {
     else if (e === 'sujo') { fazerCara(p, CARAS.bravo, 0.7); encarar(x, 0.8); }
     else if (e === 'emperrado') { p.tampa = Math.max(p.tampa, 0.055); for (const i of [0, 1]) m[i] = { ...maoNaBorda(i ? -1 : 1), dobra: 0.3, y: maoNaBorda(1).y + 0.03 * Math.max(0, Math.sin(c * 9 + i * 1.6)) * janela(c % 3.5, 2, 2.8, 0.1) }; }
     else if (e) { fazerCara(p, CARAS.cansado, 0.9); p.cabP = -0.2; p.alt -= 0.12; }
+    else if (a.papel === 'espera' && q.coro < 0) { const k = janela(c % 6, 0.5, 4.6, 0.3); fazerCara(p, k > 0.5 && c % 6 > 3.4 ? CARAS.feliz : CARAS.desconfiado, 0.8 * k); m[0] = levar(m[0], mao({ x: 0.36, y: 0.5 + 0.14 * Math.sin(c * 6), z: 0.72, rx: 1, rz: -0.3, abre: 0.9 }), k); }
     if (q.voa || q.ergue) { const k = Math.max(q.voa, q.ergue); fazerCara(p, q.voa ? CARAS.panico : CARAS.feliz, k); for (const i of [0, 1]) m[i] = levar(m[i], aberto(i ? -1 : 1, 0.95, 0.62), k); }
     if (q.olha && !q.papo) { p.cabY = misturar(p.cabY, limitar(x.outroY, -1.1, 1.1), q.olha); fazerCara(p, CARAS.susto, q.olha * 0.8); }
     p.bAperta *= q.amassa;

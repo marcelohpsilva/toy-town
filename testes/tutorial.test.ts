@@ -10,7 +10,7 @@ import { AREAS, HORA } from '../src/regras/precos';
 import { lerCidade } from '../src/regras/salvo';
 import { montar } from './palco-falso';
 
-const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' });
+const quem = (id: number, tipo: Tipo): Boneco => ({ id, tipo, nome: `N${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira', menina: false, crianca: false });
 /** Já tem morador, casa, fila, Trambolho e dinheiro. */
 function emAndamento(p: Partida): Cidade {
   const c = p.comecar('Vila Teimosa')!; p.eleger('boneca');

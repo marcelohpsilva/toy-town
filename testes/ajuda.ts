@@ -17,7 +17,7 @@ export const rica = (semente = 5): Cidade => { const c = nova(semente); poe(c, 1
 export const anda = (c: Cidade, tempo: number, aberto = true) => passar(c, c.visto + tempo, aberto);
 export const consertarTudo = (c: Cidade): void => { while (c.oficina.length) { const s = c.oficina[0]; for (const e of faltaConsertar(s)) consertar(c, s.id, e); if (!entregar(c, s.id)) throw new Error('não entregou'); } };
 export const erguer = (c: Cidade, tipo: PredioId, area: AreaId = 'encomenda', lote = c.areas[area]!.findIndex((x) => !x)): Predio => { const p = construir(c, area, lote, tipo); if (!p) throw new Error(`não deu para construir ${tipo} em ${area} ${lote}`); return p; };
-export const gente = (c: Cidade, tipo: Tipo, humor = 65): Morador => { const id = c.proximo++, m = nasceMorador(c, { id, tipo, nome: `Teste ${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira' }, humor); c.moradores.push(m); return m; };
+export const gente = (c: Cidade, tipo: Tipo, humor = 65): Morador => { const id = c.proximo++, m = nasceMorador(c, { id, tipo, nome: `Teste ${id}`, mania: 0, tom: 0, cores: {}, enfeite: 'nenhum', raridade: 'feira', menina: false, crianca: false }, humor); c.moradores.push(m); return m; };
 /** Põe um morador de mentira em cada moradia vazia. Carrinho e massinha não brigam nem são amigos, e o imposto dos dois é médio e baixo. */
 export function povoar(c: Cidade, tipos: readonly Tipo[] = ['urso']): Cidade {
   let i = 0;
@@ -33,6 +33,8 @@ export function casa(c: Cidade, area: AreaId, lote: number, quem?: Tipo, tipo: '
   return { p, m: m! };
 }
 /** A caixa cheia do jeito que o jogo sugere, com três moradores que se aturam. */
+/** Casas da caixa de encomenda, uma por tipo, na ordem. */
+export const moram = (c: Cidade, ...t: Tipo[]): Morador[] => t.map((x, i) => casa(c, 'encomenda', i, x).m);
 export function caixaPronta(): Cidade { const c = rica(); for (const t of ['barraco', 'mineradora', 'barraco', 'barraco', 'torre', 'quartel'] as const) erguer(c, t); return povoar(c, ['urso', 'mecanico', 'boneca']); }
 /** As três caixas do começo ocupadas. */
 export function papelaoCheio(): Cidade { const c = caixaPronta(); for (const a of ['sapato', 'cereal'] as const) { c.areas[a] = loteNovo(); for (let i = 0; i < 6; i++) erguer(c, 'barraco', a, i); } return povoar(c, ['urso']); }

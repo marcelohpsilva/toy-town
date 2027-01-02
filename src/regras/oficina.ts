@@ -1,8 +1,9 @@
 // Os brinquedos: o que sai do monte, quem quebra, como se conserta e onde cada um vai morar.
 import { CONSERTO, CORDA, FERRAMENTAS, MONTE, QUEBRA } from './precos.ts';
-import { BRINQUEDOS, COISAS, ENFEITES, FEITO_DE, ORDEM_DOS_ESTRAGOS, TIPOS, type Estrago, type FerramentaId, type Forma, type Material, type Tipo } from './conteudo/index.ts';
+import { BRINQUEDOS, COISAS, ENFEITES, FEITO_DE, ORDEM_DOS_ESTRAGOS, type Estrago, type FerramentaId, type Forma, type Material, type Tipo } from './conteudo/index.ts';
 import { escolher, receber, rendaPorHora, sortear, todos, type Boneco, type Cidade, type Maquina, type Servico } from './cidade.ts';
-import { chegou } from './fabrica.ts';
+import { entrarNaVaga, proximoAChegar, vagaOcupada } from './chegadas.ts';
+import { permitidos, pessoaDe } from './conteudo/pessoas.ts';
 import { nasceMorador } from './casa.ts';
 import { alistar } from './quartel.ts';
 
@@ -29,7 +30,8 @@ export function criarBoneco(c: Cidade, tipo: Tipo): Boneco {
   // nada de dois iguais lado a lado: cor e enfeite saem dos menos usados
   const daCasa = todos(c).filter((b) => b.tipo === tipo), menos = <T,>(l: readonly T[], conta: (x: T) => number): T => { const m = Math.min(...l.map(conta)); return escolher(c, l.filter((x) => conta(x) === m)); };
   const esquema = menos(B.cores, (e) => daCasa.filter((b) => JSON.stringify(b.cores) === JSON.stringify(e)).length);
-  return { id: c.proximo++, tipo, nome: escolher(c, preferidos.length ? preferidos : livres.length ? livres : B.nomes), mania: Math.floor(sortear(c) * B.manias.length), tom: Math.round((sortear(c) - 0.5) * 7), cores: { ...esquema }, enfeite: menos(ENFEITES, (e) => daCasa.filter((b) => b.enfeite === e).length), raridade: 'feira' };
+  const id = c.proximo++, nome = escolher(c, preferidos.length ? preferidos : livres.length ? livres : B.nomes), quem = pessoaDe(tipo, nome);
+  return { id, tipo, nome, ...quem, mania: Math.floor(sortear(c) * B.manias.length), tom: Math.round((sortear(c) - 0.5) * 7), cores: { ...esquema }, enfeite: menos(permitidos(ENFEITES, { ...quem, nome }), (e) => daCasa.filter((b) => b.enfeite === e).length), raridade: 'feira' };
 }
 /** Quem bate à porta traz um defeito só no começo: a primeira vez é para dar gosto. */
 export const estragosDaChegada = (c: Cidade, t: Tipo): Estrago[] => { const l = sortearEstragos(c, t); return c.moradores.length < 3 ? l.slice(0, 1) : l.slice(0, 2); };
@@ -69,12 +71,9 @@ export function cavar(c: Cidade): Achado | null {
     return { que: 'maquina', servico: novoServico(c, 'maquina', quem, ['desmontado']), coisa, forma };
   }
   m.seco++;
-  if (roteiro === undefined && m.seco >= MONTE.brinquedoACada && !filaCheia(c)) {
-    // quem sai do monte vem de fora: conserta, paga e segue viagem
-    m.seco = 0;
-    const quem = criarBoneco(c, escolher(c, TIPOS.filter((t) => chegou(c, t))));
-    return { que: 'brinquedo', servico: novoServico(c, 'monte', quem, sortearEstragos(c, quem.tipo)), coisa, forma };
-  }
+  const vem = roteiro === undefined && m.seco >= MONTE.brinquedoACada && c.temOficina && !vagaOcupada(c) ? proximoAChegar(c) : null;
+  // quem sai do monte não vai mais embora: ocupa a vaga da oficina e fica
+  if (vem) { m.seco = 0; return { que: 'brinquedo', servico: entrarNaVaga(c, vem), coisa, forma }; }
   const [de, ate] = MONTE.sucata, feito = FEITO_DE[forma];
   return { que: 'sucata', quantas: receber(c, 'sucata', roteiro === null ? ate : de + Math.floor(sortear(c) * (ate - de + 1)), feito), coisa, forma, feito };
 }
@@ -99,14 +98,14 @@ export const faltaConsertar = (s: Servico): Estrago[] => s.estragos.filter((e) =
 
 /** `sucata` são as peças que sobraram na bancada. */
 export type Entrega = { que: 'espera' | 'paga' | 'maquina' | 'quartel' } & { bolinhas: number; sucata: number };
-/** O serviço acabou. Quem chegou ou foi fabricado senta no banco até o jogador escolher a casa; soldado vai para o quartel; morador volta para casa; visita paga e vai embora. */
+/** O serviço acabou. Quem chegou ou foi fabricado senta no banco até o jogador escolher a casa; soldado vai para o quartel; morador volta para casa; ninguém vai embora. */
 export function entregar(c: Cidade, id: number): Entrega | null {
   const i = c.oficina.findIndex((s) => s.id === id), s = c.oficina[i];
   if (!s || faltaConsertar(s).length) return null;
   c.oficina.splice(i, 1);
   c.consertos++;
   if (s.origem === 'fabrica' && s.quem.tipo === 'soldado') { alistar(c, s.quem); return { que: 'quartel', bolinhas: 0, sucata: 0 }; }
-  if (s.origem === 'fabrica' || s.origem === 'chegada') { c.esperando.push(nasceMorador(c, s.quem)); return { que: 'espera', bolinhas: 0, sucata: 0 }; }
+  if (s.origem === 'fabrica' || s.origem === 'chegada' || s.origem === 'monte') { c.esperando.push(nasceMorador(c, s.quem)); return { que: 'espera', bolinhas: 0, sucata: 0 }; }
   const sucata = receber(c, 'sucata', s.estragos.length * CONSERTO.sobra);
   if (s.origem === 'maquina') { if (c.maquina) c.maquina.pronta = true; return { que: 'maquina', bolinhas: 0, sucata }; }
   const valor = valorDoConserto(c, s.estragos);

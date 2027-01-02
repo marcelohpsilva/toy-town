@@ -14,6 +14,7 @@ const MISTURA = `
 
 export interface Pintavel extends THREE.MeshStandardMaterial { userData: { tinta: { value: Demao }; lama: { value: number }; base: { value: THREE.Vector4 } } }
 
+const CONTORNO = `\n{ float branca = TINTA.w * smoothstep(0.62, 0.8, min(TINTA.r, min(TINTA.g, TINTA.b))), beira = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.37, 0.46), branca * smoothstep(0.42, 0.95, beira)) * mix(vec3(1.0), vec3(0.9, 0.93, 1.0), branca * 0.6); }`;
 /** Cópia do material que aceita tinta. `juntos` lê a tinta de cada boneco num atributo, para os desenhados em lote. */
 export function pintavel(m: THREE.MeshStandardMaterial, base: THREE.ColorRepresentation | null, juntos = false): Pintavel {
   const novo = m.clone() as Pintavel, antes = m.onBeforeCompile.bind(m), chave = m.customProgramCacheKey.bind(m), b = new THREE.Color(base ?? 0), forte = Math.max(b.r, b.g, b.b, 1e-4);
@@ -31,7 +32,9 @@ export function pintavel(m: THREE.MeshStandardMaterial, base: THREE.ColorReprese
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vLugar;${juntos ? '\nattribute vec4 tinta; attribute float lama; varying vec4 vTinta; varying float vLama;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLugar = position;${juntos ? ' vTinta = tinta; vLama = lama;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLugar; uniform vec4 uBase; uniform float uPuro;${juntos ? '\nvarying vec4 vTinta; varying float vLama;' : '\nuniform vec4 uTinta; uniform float uLama;'}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>${MISTURA.replaceAll('TINTA', juntos ? 'vTinta' : 'uTinta').replaceAll('LAMA', juntos ? 'vLama' : 'uLama')}`);
+      .replace('#include <color_fragment>', `#include <color_fragment>${MISTURA.replaceAll('TINTA', juntos ? 'vTinta' : 'uTinta').replaceAll('LAMA', juntos ? 'vLama' : 'uLama')}`)
+      // tinta branca some na tela clara: a beirada do corpo escurece de leve, como um contorno, e a sombra puxa para o azul
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${CONTORNO.replaceAll('TINTA', juntos ? 'vTinta' : 'uTinta')}`);
   };
   novo.customProgramCacheKey = () => `${chave()}|tinta${juntos ? 's' : ''}`;
   return novo;

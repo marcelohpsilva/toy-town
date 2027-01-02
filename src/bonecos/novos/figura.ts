@@ -57,7 +57,7 @@ export class Figura extends Boneco {
     this.alturaDosOlhos = P.olhos;
     const nos: Record<No, THREE.Group[]> = { tronco: [tronco], cabeca: [cabeca], mandibula: [this.mandibula], mao: this.maos, pe: this.pes, base: [this.base], braco: this.bracos, antebraco: this.antebracos, coxa: this.coxas, canela: this.canelas, rabo0: [this.rabos[0]], rabo1: [this.rabos[1]], rabo2: [this.rabos[2]], roda0: [this.rodas[0]], roda1: [this.rodas[1]] };
     const nome: Partial<Record<No, string>> = { cabeca: 'cabeca', mandibula: 'cabeca', mao: 'mao', pe: 'pe', base: 'pe', braco: 'mao', antebraco: 'mao', coxa: 'pe', canela: 'pe', roda0: 'roda', roda1: 'roda', rabo0: 'rabo', rabo1: 'rabo', rabo2: 'rabo' };
-    molde.pecas.forEach((p, i) => { for (const em of nos[p.em]) { const m = malha(pronta(`${k}|${i}`, () => p.geo.geometria()), mat); m.castShadow = !leve || !!p.sombra; m.receiveShadow = !leve; m.userData.parte = p.parte ?? nome[p.em] ?? 'corpo'; if (p.pedaco) m.userData.pinta = { pedaco: p.pedaco }; em.add(m); } });
+    molde.pecas.forEach((p, i) => { for (const em of nos[p.em]) { const m = malha(pronta(`${k}|${i}`, () => p.geo.geometria()), mat); m.castShadow = !leve || !!p.sombra; m.receiveShadow = !leve; m.userData.parte = p.parte ?? nome[p.em] ?? 'corpo'; if (p.so) m.userData.so = p.so; if (p.pedaco) m.userData.pinta = { pedaco: p.pedaco }; em.add(m); } });
     // rosto
     const r = P.raio, peca = (g: string, f: () => THREE.BufferGeometry): THREE.Mesh => { const m = malha(pronta(`${g}|${leve}`, f), mat); m.castShadow = m.receiveShadow = false; m.userData.parte = 'cabeca'; return m; };
     for (const s of [1, -1]) {

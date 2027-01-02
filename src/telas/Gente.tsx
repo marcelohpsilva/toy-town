@@ -1,11 +1,12 @@
 // As fichas de quem mora na cidade: escolher a casa, mudar, mandar embora, classe, amizades, presentes, pets, filhotes e a festa dos quatro.
 import { useState } from 'react';
 import type { Jogo } from '../jogo';
-import { casaDe, melhorias, moradias, moradorDe, nivelInteiro, type Cidade, type Endereco, type Erguido, type Morador } from '../regras/cidade';
+import { casaDe, impostoCobrado, melhorias, moradias, moradorDe, nivelInteiro, type Cidade, type Endereco, type Erguido, type Morador } from '../regras/cidade';
 import { naoMuda, naoSai, seSair, trava } from '../regras/casa';
-import { pagaARecusa } from '../regras/chegadas';
+import { FUNCOES } from '../regras/conteudo/pessoas';
+import { esperaDoRumo, podeEscolher, trabalha } from '../regras/trabalho';
 import { faltaParaSubir } from '../regras/classes';
-import { aparelhoDe, BRINQUEDOS, LISTA_DE_TAREFAS, TAREFAS, CASAS, comArtigo, ehTrabalhador, LISTA_DE_PETS, NOME_DA_AREA, NOME_DA_CLASSE, PERSONAGENS, PETS, PREDIOS, PREFERIDO, VISITA_DOS_PETS, type Tipo } from '../regras/conteudo';
+import { aparelhoDe, BRINQUEDOS, LISTA_DE_TAREFAS, TAREFAS, CASAS, comArtigo, LISTA_DE_PETS, NOME_DA_AREA, NOME_DA_CLASSE, PERSONAGENS, PETS, PREDIOS, PREFERIDO, VISITA_DOS_PETS, type Tipo } from '../regras/conteudo';
 import { casasDoFilhote, classeDoFilhote, cresceu, oficios } from '../regras/filhotes';
 import { quarteto } from '../regras/festas';
 import { faltaPagar } from '../regras/guia';
@@ -17,7 +18,8 @@ import { nivelDe, nomeDaRelacao, podePresentear, podeTarefa, proximoDegrau, temA
 import { cartasDaBriga } from '../regras/saidas';
 import { alcanceDoMecanico } from '../regras/vida';
 import { Cabeca, Efeito, Fazer, juntas } from './Comum';
-import { CaraDe, duracao, Figura } from './Figura';
+import type { NomeDaFigura } from '../nucleo/figuras';
+import { CaraDe, duracao, Figura, ritmo } from './Figura';
 import { nomeDoLote } from './Obras';
 
 type Props = { jogo: Jogo; c: Cidade };
@@ -42,16 +44,14 @@ export function Morar({ jogo, c, id, onde }: DoMorador & { onde: Endereco | null
   const b = (c.moradores.find((m) => m.id === id) ?? c.esperando.find((m) => m.id === id)), de = casaDe(c, id);
   if (!b) return <><h2>Já não está aqui</h2><p>Mudou de ideia no caminho.</p></>;
   const casas = moradias(c).filter((x) => x.predio.morador !== id && (de || x.predio.morador === null)), nao = (x: Erguido): string | null => { if (!de) return trava(b, x.predio); const n = naoMuda(c, id, x); return n && 'motivo' in n ? n.motivo : null; };
-  const x = casas.find((y) => onde && mesmo(y, onde)), outro = x && moradorDe(c, x.predio), caixas = [...new Set(casas.map((y) => y.area))].sort((p, q) => Number(q === c.aberta) - Number(p === c.aberta)), chegou = !de && !b.guardado && !ehTrabalhador(b.tipo), nota = (y: Erguido) => (nao(y) ? 9 : { feliz: 0, neutra: 1, brava: 2 }[carinha(c, b, y, id).cara]) + (y.predio.morador === null ? 0 : 3);
+  const x = casas.find((y) => onde && mesmo(y, onde)), outro = x && moradorDe(c, x.predio), caixas = [...new Set(casas.map((y) => y.area))].sort((p, q) => Number(q === c.aberta) - Number(p === c.aberta)), nota = (y: Erguido) => (nao(y) ? 9 : { feliz: 0, neutra: 1, brava: 2 }[carinha(c, b, y, id).cara]) + (y.predio.morador === null ? 0 : 3);
   const cuida = b.tipo === 'mecanico' && x ? alcanceDoMecanico(c, x).filter((y) => y.predio.morador !== null && y.predio.morador !== id).length : 0, pede = x ? Math.max(0, (x.predio.tipo === 'casa' ? MODELOS[x.predio.modelo].espera : 0) - melhorias(x.predio)) : 0;
   const bichoFora = x && b.pet && (x.area !== de?.area && !cabePet(c, x) ? `Esta caixa já tem 2 pets. ${b.pet.nome} vai junto, mas dorme na porta, sem efeito, até abrir uma vaga.` : nivelInteiro(x.predio, 'quintal') < 2 ? `${b.pet.nome} vai junto, mas dorme na porta, sem efeito, até o quintal ser reformado.` : null);
-  const recusar = chegou && <button className="elo" onClick={() => jogo.recusar(id)}>Recusar{pagaARecusa(c) ? `: paga ${CHEGADA.recusa} de sucata e vai embora` : ': vai embora sem pagar'}</button>;
   if (!casas.length) return (
     <>
       <Cabeca cara={<CaraDe tipo={b.tipo} />} titulo={b.nome} abaixo={de ? 'Não há outra casa' : 'Sem casa vaga na cidade'} />
-      <p>{de ? 'Construa mais uma, e ele pode mudar de graça.' : `Fica no banco até haver casa. Cabem ${BANCO}, e ninguém no banco paga imposto.`}</p>
-      <div className="acoes"><button className="tecla principal" onClick={() => { jogo.motor.tocar('clique'); jogo.irConstruir(); }}><Figura nome="construir" />Construir</button></div>
-      {recusar}
+      <p>{de ? 'Construa mais uma, e ele pode mudar de graça.' : podeEscolher(b.tipo) ? 'Ele mora na vaga da oficina até haver casa. Não paga imposto, não vai embora, e ninguém mais chega enquanto isso.' : `Fica no banco até haver casa. Cabem ${BANCO}, e ninguém no banco paga imposto.`}</p>
+      <div className="acoes"><button className="tecla principal" onClick={() => { jogo.motor.tocar('clique'); jogo.irConstruir(); }}><Figura nome="construir" />Construir uma casa</button></div>
     </>
   );
   return (
@@ -63,11 +63,24 @@ export function Morar({ jogo, c, id, onde }: DoMorador & { onde: Endereco | null
         {(outro || pede > 0 || bichoFora || b.tipo === 'mecanico') && <p className="miudo">{outro && `${outro.nome} vai para ${nomeDoLote(de!, c.aberta).toLowerCase()}. `}{pede > 0 && `Casa exigente: faltam ${pede} melhorias, −${pede * -EXIGENTE} de felicidade. `}{b.tipo === 'mecanico' && `Daqui ele cuida de ${cuida === 1 ? 'uma casa' : `${cuida} casas`} desta caixa. `}{bichoFora}</p>}
         <div className="acoes"><button className="tecla principal" onClick={() => jogo.morar(id, { area: x.area, lote: x.lote })}><Figura nome={outro ? 'replay' : 'casa'} />{outro ? `Trocar com ${outro.nome}` : de ? 'Mudar para cá' : 'Morar aqui'}</button></div>
       </div>}
-      {recusar}
     </>
   );
 }
 
+/** Morador ou trabalhador, lado a lado, com o imposto e a função de cada um. Serve à chegada e à troca, que é grátis uma vez por dia. */
+export function Rumo({ jogo, c, id }: DoMorador) {
+  const b = c.moradores.find((m) => m.id === id) ?? c.esperando.find((m) => m.id === id), f = b && FUNCOES[b.tipo];
+  if (!b || !f) return null;
+  const x = casaDe(c, id), falta = x ? esperaDoRumo(c, b) : 0, agora = x || b.rumo ? (trabalha(b) ? 'trabalhador' : 'morador') : null, modelo = x ?? moradias(c).find((y) => y.predio.morador === null && !trava(b, y.predio)) ?? null, paga = (rumo: 'morador' | 'trabalhador') => (modelo ? `${ritmo(impostoCobrado(modelo.area, modelo.predio, { ...b, rumo }))} por hora${x ? '' : ', na casa vaga'}` : rumo === 'morador' ? 'Imposto inteiro' : 'Metade do imposto');
+  const Lado = (rumo: 'morador' | 'trabalhador', nome: string, figura: NomeDaFigura, faz: string, jeito: string) => <button key={rumo} className={`tecla rumo${agora === rumo ? ' atual' : ''}`} disabled={agora === rumo && !!x} aria-pressed={agora === rumo} onClick={() => jogo.escolherRumo(id, rumo)}><i>{rumo === 'morador' ? 'Só mora' : 'Mora e trabalha'}</i><Figura nome={figura} tam={34} /><b>{nome}</b><span className="paga"><Figura nome="gude" tam={17} />{paga(rumo)}</span><small>{faz}</small><small className="mania">{jeito}</small>{agora === rumo && x && <em>Agora</em>}</button>;
+  return (
+    <>
+      <Cabeca cara={<CaraDe tipo={b.tipo} humor="feliz" />} titulo={x ? `O rumo de ${b.nome}` : `O que ${b.nome} vai ser?`} abaixo={falta > 0 ? `Já trocou hoje. Pode trocar de novo em ${duracao(falta)}` : 'Dá para trocar depois, de graça, uma vez por dia'} />
+      <div className={`rumos${falta > 0 ? ' travados' : ''}`}>{Lado('morador', 'Morador', 'casa', b.tipo === 'palhaco' ? 'Paga o imposto inteiro e alegra os vizinhos' : 'Paga o imposto inteiro', 'Não faz nada. Faz isso muito bem.')}{Lado('trabalhador', f.nome, 'chave', f.efeito, f.jeito)}</div>
+      <p className="miudo">{x ? 'A ajuda vale na caixa onde ele mora e não soma com outro igual.' : 'Os dois precisam de uma casa. A ajuda vale na caixa onde ele morar.'}</p>
+    </>
+  );
+}
 /** As consequências vêm antes do sim. */
 export function Embora({ jogo, c, id }: DoMorador) {
   const nao = naoSai(c, id), d = seSair(c, id), m = c.moradores.find((x) => x.id === id);
